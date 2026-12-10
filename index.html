@@ -586,6 +586,42 @@
     }
 
     /**
+     * Interpreta fechas dd/mm/aaaa (o aaaa-mm-dd). Devuelve Date local o null.
+     */
+    function parseDateAR(str) {
+      const s = String(str ?? "").trim();
+      let y, mo, d;
+      let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+      if (m) {
+        d = Number(m[1]);
+        mo = Number(m[2]);
+        y = Number(m[3]);
+        if (y < 100) y += 2000;
+      } else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) {
+        y = Number(m[1]);
+        mo = Number(m[2]);
+        d = Number(m[3]);
+      } else {
+        return null;
+      }
+      const date = new Date(y, mo - 1, d);
+      return date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d ? date : null;
+    }
+
+    /**
+     * Estado de vigencia de la oferta de un producto según Desde/Hasta (inclusive).
+     * Devuelve "vigente", "vencida" o "futura". Sin fechas válidas se considera vigente.
+     */
+    function offerStatus(p, now = new Date()) {
+      const desde = parseDateAR(p.desde);
+      const hasta = parseDateAR(p.hasta);
+      const hoy = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (hasta && hoy > hasta) return "vencida";
+      if (desde && hoy < desde) return "futura";
+      return "vigente";
+    }
+
+    /**
      * Elimina siempre el último carácter cuando la lectura proviene de cámara
      * y la regla está activa (si el código tiene más de 1 carácter).
      */
@@ -646,16 +682,27 @@
       const ahorroVal = parseNumOrNull(found.ahorro_cu);
       const hasOfferPrice = offerVal !== null && offerVal > 0 && (regularVal === 0 || offerVal !== regularVal);
       const hasPromoText = Boolean(found.concepto || found.llevando || found.dtos_cu || (ahorroVal !== null && ahorroVal > 0));
-      const isOffer = Boolean(found.en_oferta) || hasOfferPrice || hasPromoText;
+      const ofertaDefinida = Boolean(found.en_oferta) || hasOfferPrice || hasPromoText;
+
+      // Vigencia: una oferta vencida o que todavía no empezó NO se aplica al precio mostrado.
+      const estado = offerStatus(found);
+      const isOffer = ofertaDefinida && estado === "vigente";
+
+      // "Llevando N": el precio de oferta rige solo llevando N unidades o más.
+      const llevandoTxt = String(found.llevando ?? "").trim();
+      const llevandoNum = /^\d+$/.test(llevandoTxt) ? Number(llevandoTxt) : null;
+      const condicional = isOffer && llevandoTxt !== "" && !(llevandoNum !== null && llevandoNum <= 1);
+      const llevandoLabel = llevandoNum !== null ? `llevando ${llevandoNum}` : `llevando ${llevandoTxt}`;
 
       const extraBits = [];
       if (found.sector) extraBits.push(`Sector: <strong>${escapeHtml(found.sector)}</strong>`);
-      if (found.llevando) extraBits.push(`Llevando: <strong>${escapeHtml(found.llevando)}</strong>`);
-      if (found.dtos_cu) extraBits.push(`Dtos. CU: <strong>${escapeHtml(found.dtos_cu)}</strong>`);
-      if (ahorroVal !== null && ahorroVal > 0) {
-        extraBits.push(`Ahorro CU: <strong>${formatMoney(ahorroVal)}</strong>`);
+      if (isOffer) {
+        if (found.dtos_cu) extraBits.push(`Dtos. CU: <strong>${escapeHtml(found.dtos_cu)}</strong>`);
+        if (ahorroVal !== null && ahorroVal > 0) {
+          extraBits.push(`Ahorro CU: <strong>${formatMoney(ahorroVal)}</strong>`);
+        }
       }
-      if (found.desde || found.hasta) {
+      if (ofertaDefinida && (found.desde || found.hasta)) {
         extraBits.push(`Vigencia: <strong>${escapeHtml(found.desde || "—")}</strong> a <strong>${escapeHtml(found.hasta || "—")}</strong>`);
       }
 
@@ -664,6 +711,13 @@
             .map((b) => `<span class="bg-white/90 border border-slate-200 px-2.5 py-1 rounded-lg">${b}</span>`)
             .join("")}</div>`
         : "";
+
+      const avisoEstadoHtml =
+        ofertaDefinida && estado === "vencida"
+          ? `<p class="mt-3 text-xs sm:text-sm font-bold text-rose-700">La oferta venció el ${escapeHtml(found.hasta)}. Rige el precio regular.</p>`
+          : ofertaDefinida && estado === "futura"
+          ? `<p class="mt-3 text-xs sm:text-sm font-bold text-slate-600">La oferta empieza el ${escapeHtml(found.desde)}. Hoy rige el precio regular.</p>`
+          : "";
 
       const comboBadge = found.es_combo
         ? `<span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold bg-violet-600 text-white mr-1.5">COMBO</span>`
@@ -674,7 +728,24 @@
           regularVal > 0 && offerVal < regularVal
             ? Math.round(((regularVal - offerVal) / regularVal) * 100)
             : null;
-        const badgeText = found.concepto ? found.concepto : discountPct ? `${discountPct}% OFF` : "EN OFERTA";
+        const badgeText = found.concepto
+          ? found.concepto
+          : condicional
+          ? llevandoLabel.toUpperCase()
+          : discountPct
+          ? `${discountPct}% OFF`
+          : "EN OFERTA";
+
+        const priceHtml = condicional
+          ? `<span class="text-4xl sm:text-5xl font-black text-emerald-700">${formatMoney(offerVal)}</span>
+             <span class="text-sm sm:text-base font-extrabold text-emerald-800">c/u ${escapeHtml(llevandoLabel)}</span>
+             ${
+               regularVal > 0
+                 ? `<span class="mt-2 text-sm sm:text-base font-bold text-slate-800 bg-white border border-slate-300 rounded-xl px-3.5 py-1.5">Precio suelto (1 unidad): ${formatMoney(regularVal)}</span>`
+                 : ""
+             }`
+          : `${regularVal > 0 ? `<span class="text-sm sm:text-base line-through text-slate-400 font-semibold">Regular: ${formatMoney(regularVal)}</span>` : ""}
+             <span class="text-4xl sm:text-5xl font-black text-emerald-700">${formatMoney(offerVal)}</span>`;
 
         resultCard.className = "bg-emerald-50 rounded-2xl shadow-sm border-2 border-emerald-500 p-6 sm:p-8 text-center transition-all";
         resultCard.innerHTML = `
@@ -686,7 +757,7 @@
             ${
               discountPct
                 ? `<span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-200/80 text-emerald-900">
-                    ${discountPct}% OFF
+                    ${discountPct}% OFF${condicional ? " c/u" : ""}
                   </span>`
                 : ""
             }
@@ -696,8 +767,7 @@
             Código en base: ${escapeHtml(found.codigo_barras)}${found.codigo_interno ? ` · Int: ${escapeHtml(found.codigo_interno)}` : ""}
           </p>
           <div class="mt-4 flex flex-col items-center justify-center gap-1">
-            ${regularVal > 0 ? `<span class="text-sm sm:text-base line-through text-slate-400 font-semibold">Regular: ${formatMoney(regularVal)}</span>` : ""}
-            <span class="text-4xl sm:text-5xl font-black text-emerald-700">${formatMoney(offerVal)}</span>
+            ${priceHtml}
           </div>
           ${extraHtml}
           ${codeInfoHtml}
@@ -722,6 +792,7 @@
           <div class="mt-4">
             <span class="text-4xl sm:text-5xl font-black text-slate-900">${formatMoney(regularVal)}</span>
           </div>
+          ${avisoEstadoHtml}
           ${extraHtml}
           ${codeInfoHtml}
         `;
@@ -759,8 +830,13 @@
         const tr = document.createElement("tr");
         tr.className = "hover:bg-slate-50/80 transition-colors";
         const offerVal = parseNumOrNull(p.precio_oferta);
+        const estadoOferta = offerStatus(p);
         const offerBadge =
-          p.en_oferta || (offerVal !== null && offerVal > 0)
+          (p.en_oferta || (offerVal !== null && offerVal > 0)) && estadoOferta !== "vigente"
+            ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">${
+                estadoOferta === "vencida" ? "Vencida" : "Futura"
+              }</span>`
+            : p.en_oferta || (offerVal !== null && offerVal > 0)
             ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${
                 offerVal !== null && offerVal > 0 ? formatMoney(offerVal) : escapeHtml(p.concepto || "Promo")
               }</span>`
@@ -1025,7 +1101,7 @@
         codigo_interno: codInterno,
         codigo_proveedor: codProv,
         codigo_barras: keyCode || nombre,
-        nombre: nombre || `Artículo ${keyCode}`,
+        nombre,
         precio_regular: precioRegular ?? 0,
         en_oferta: enOferta,
         precio_oferta: precioOferta,
@@ -1066,7 +1142,7 @@
         codigo_interno: codInterno,
         codigo_proveedor: [codProv1, codProv2].filter(Boolean).join(" / "),
         codigo_barras: keyCode || nombre,
-        nombre: nombre || `Combo ${keyCode}`,
+        nombre,
         precio_regular: pvpCu ?? 0,
         en_oferta: true,
         precio_oferta: ofertaCu !== null && ofertaCu > 0 ? ofertaCu : hasOffer ? ofertaCu : null,
@@ -1080,6 +1156,47 @@
         origen: sheetLabel,
         es_combo: true
       };
+    }
+
+    // Campos que describen la oferta: viajan siempre juntos desde UNA sola hoja
+    // para no mezclar, por ejemplo, el precio de una hoja con las fechas de otra.
+    const OFFER_FIELDS = ["en_oferta", "precio_oferta", "ahorro_cu", "dtos_cu", "llevando", "concepto", "desde", "hasta"];
+
+    // Prioridad de una oferta: 0 sin oferta, 1 vencida, 2 futura, 3 vigente.
+    function offerRank(p) {
+      if (!p.en_oferta) return 0;
+      const estado = offerStatus(p);
+      return estado === "vencida" ? 1 : estado === "futura" ? 2 : 3;
+    }
+
+    function pickOffer(a, b) {
+      const ra = offerRank(a);
+      const rb = offerRank(b);
+      if (ra !== rb) return ra > rb ? a : b;
+      const pa = parseNumOrNull(a.precio_oferta);
+      const pb = parseNumOrNull(b.precio_oferta);
+      // Con ambas vigentes gana la más barata para el cliente; si no hay precio, la de la hoja más nueva
+      if (ra === 3 && pa > 0 && pb > 0 && pa !== pb) return pa < pb ? a : b;
+      return b;
+    }
+
+    /** Une dos filas del mismo producto sin pisar datos reales con celdas vacías. */
+    function mergeProducts(prev, item) {
+      const winner = pickOffer(prev, item);
+      const merged = {
+        ...prev,
+        nombre: item.nombre || prev.nombre,
+        codigo_interno: item.codigo_interno || prev.codigo_interno,
+        codigo_proveedor: item.codigo_proveedor || prev.codigo_proveedor,
+        sector: item.sector || prev.sector,
+        precio_regular: item.precio_regular > 0 ? item.precio_regular : prev.precio_regular,
+        es_combo: prev.es_combo || item.es_combo,
+        origen: `${prev.origen}+${item.origen}`
+      };
+      OFFER_FIELDS.forEach((f) => {
+        merged[f] = winner[f];
+      });
+      return merged;
     }
 
     excelFileInput.addEventListener("change", (e) => {
@@ -1120,27 +1237,14 @@
 
           allParsed.forEach((item) => {
             const k = String(item.codigo_barras).trim().toLowerCase();
-            if (!mergedMap.has(k)) {
-              mergedMap.set(k, item);
-            } else {
-              const prev = mergedMap.get(k);
-              mergedMap.set(k, {
-                ...prev,
-                ...item,
-                precio_regular: item.precio_regular > 0 ? item.precio_regular : prev.precio_regular,
-                precio_oferta: item.precio_oferta !== null && item.precio_oferta > 0 ? item.precio_oferta : prev.precio_oferta,
-                en_oferta: prev.en_oferta || item.en_oferta,
-                concepto: item.concepto || prev.concepto,
-                sector: item.sector || prev.sector,
-                desde: item.desde || prev.desde,
-                hasta: item.hasta || prev.hasta,
-                es_combo: prev.es_combo || item.es_combo,
-                origen: `${prev.origen}+${item.origen}`
-              });
-            }
+            mergedMap.set(k, mergedMap.has(k) ? mergeProducts(mergedMap.get(k), item) : item);
           });
 
-          const finalList = Array.from(mergedMap.values());
+          // Nombre de respaldo recién después de unir las hojas (así un nombre vacío no pisa uno real)
+          const finalList = Array.from(mergedMap.values()).map((p) => ({
+            ...p,
+            nombre: p.nombre || `${p.es_combo ? "Combo" : "Artículo"} ${p.codigo_barras}`
+          }));
           if (finalList.length === 0) {
             importFeedback.textContent = "No se encontraron registros válidos en las hojas del archivo.";
             return;
