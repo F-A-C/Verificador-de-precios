@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <!-- Configuración básica de codificación y viewport adaptable para móvil y kiosco -->
+  <!-- Configuración de codificación y diseño adaptable para móvil y escritorio -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Verificador de Precios y Ofertas</title>
 
-  <!-- Tipografía Inter y librerías externas para estilos, códigos de barras y planillas Excel -->
+  <!-- Fuente Inter y librerías externas (Tailwind CSS, html5-qrcode y SheetJS) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -15,12 +15,12 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <script>
-    // Configuración de tema con Tailwind CSS y fuente Inter
+    // Configuración de tipografía Inter en Tailwind CSS
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+            sans: ["Inter", "system-ui", "-apple-system", "sans-serif"]
           }
         }
       }
@@ -28,26 +28,26 @@
   </script>
 </head>
 <body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen selection:bg-blue-600 selection:text-white">
-  <!-- Contenedor principal centrado y fluido -->
+  <!-- Contenedor principal -->
   <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
 
-    <!-- Encabezado con título y navegación entre pestañas -->
+    <!-- Encabezado con navegación por pestañas -->
     <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <div class="flex items-center gap-2">
           <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Modo Móvil y Kiosco</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Verificador de Precios</span>
         </div>
         <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 mt-0.5">
           Verificador de Precios y Ofertas
         </h1>
         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Escaneá con la cámara, buscá por código o nombre y administrá tu lista desde Excel.
+          Escaneá un código de barras, buscá por texto o cargá tu Excel de 4 hojas.
         </p>
       </div>
 
-      <!-- Selector de pestañas -->
-      <nav aria-label="Secciones principales" class="grid grid-cols-2 sm:flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl shrink-0">
+      <!-- Pestañas principales -->
+      <nav aria-label="Navegación principal" class="grid grid-cols-2 sm:flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl shrink-0">
         <button
           id="tab-scanner"
           type="button"
@@ -65,33 +65,31 @@
       </nav>
     </header>
 
-    <!-- Banner informativo cuando se abre el HTML directamente desde file:// -->
+    <!-- Aviso cuando se abre desde file:// sobre la necesidad de HTTPS para usar la cámara -->
     <div id="protocol-banner" class="hidden mb-5 bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl p-4 shadow-sm">
       <div class="flex items-start gap-3">
-        <div class="mt-0.5 shrink-0 w-6 h-6 rounded-full bg-amber-200 text-amber-900 flex items-center justify-center font-extrabold text-xs">
+        <span class="mt-0.5 shrink-0 w-6 h-6 rounded-full bg-amber-200 text-amber-900 flex items-center justify-center font-extrabold text-xs">
           !
-        </div>
+        </span>
         <div class="text-xs sm:text-sm space-y-1">
-          <p class="font-bold text-amber-900">Acceso a la cámara restringido en archivos locales (file://)</p>
+          <p class="font-bold text-amber-900">Acceso a la cámara bloqueado en archivos locales (file://)</p>
           <p class="text-amber-800 leading-relaxed">
-            Estás abriendo este archivo directamente desde el almacenamiento del dispositivo. Para habilitar la cámara en el teléfono sin bloqueos, alojá este archivo <code class="bg-amber-100 px-1.5 py-0.5 rounded font-mono text-xs">index.html</code> en un servidor o hosting con <strong>HTTPS</strong> (por ejemplo, Netlify Drop, Vercel o GitHub Pages). Mientras tanto podés probar la búsqueda manual, los ejemplos y la gestión de Excel.
+            Si abrís este archivo directamente desde el almacenamiento del teléfono (<code class="bg-amber-100 px-1.5 py-0.5 rounded font-mono text-xs">file://</code>), los navegadores móviles suelen restringir el uso de la cámara. Subí este <code class="bg-amber-100 px-1.5 py-0.5 rounded font-mono text-xs">index.html</code> a un hosting con <strong>HTTPS</strong> (por ejemplo, Netlify Drop, Vercel o GitHub Pages) para habilitar la cámara en el celular. Mientras tanto podés probar la búsqueda manual, los botones rápidos y la importación de Excel.
           </p>
         </div>
       </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- PESTAÑA 1: ESCÁNER Y PRECIOS                                          -->
+    <!-- VISTA 1: ESCÁNER Y PRECIOS                                            -->
     <!-- ===================================================================== -->
     <main id="view-scanner" class="space-y-5">
-
-      <!-- Panel de escaneo por cámara, búsqueda manual y accesos rápidos -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">Escáner y consulta rápida</h2>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Cámara y búsqueda manual</h2>
             <p id="scanner-status" class="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Cámara inactiva. Activá la cámara o escribí un código o nombre.
+              Cámara apagada. Activá la cámara o ingresá un código o nombre abajo.
             </p>
           </div>
 
@@ -113,18 +111,18 @@
           </div>
         </div>
 
-        <!-- Contenedor del visor de html5-qrcode -->
+        <!-- Visor de cámara -->
         <div id="reader-wrapper" class="hidden overflow-hidden rounded-2xl border-2 border-slate-800 bg-slate-950">
           <div id="reader" class="w-full"></div>
         </div>
 
-        <!-- Formulario de búsqueda manual por código o nombre -->
+        <!-- Formulario de búsqueda manual -->
         <form id="search-form" class="flex flex-col sm:flex-row gap-2.5">
           <input
             id="search-input"
             type="text"
             autocomplete="off"
-            placeholder="Escribí un código de barras o nombre de producto..."
+            placeholder="Ingresá código de barras, código interno o nombre..."
             class="flex-1 px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base transition"
           />
           <button
@@ -135,72 +133,63 @@
           </button>
         </form>
 
-        <!-- Botones de prueba rápida -->
+        <!-- Botones de pruebas rápidas -->
         <div class="pt-1 border-t border-slate-100">
           <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
-            Pruebas rápidas (códigos de 7 y 12 dígitos y ofertas)
+            Pruebas rápidas
           </p>
           <div id="quick-samples" class="flex flex-wrap gap-2"></div>
         </div>
       </section>
 
-      <!-- Tarjeta destacada de resultado -->
+      <!-- Tarjeta de resultado -->
       <section
         id="result-card"
         aria-live="polite"
         class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 text-center transition-all"
       >
-        <div class="max-w-md mx-auto space-y-1.5">
-          <p class="text-sm sm:text-base font-semibold text-slate-600">
-            Esperando lectura o búsqueda
-          </p>
-          <p class="text-xs sm:text-sm text-slate-400">
-            Escaneá un código de barras, usá el buscador o tocá un botón de prueba rápida para ver el precio y si tiene oferta.
-          </p>
-        </div>
+        <p class="text-slate-400 text-sm">
+          Escaneá un producto o buscá un código para ver su precio, combos y ofertas.
+        </p>
       </section>
     </main>
 
     <!-- ===================================================================== -->
-    <!-- PESTAÑA 2: EXCEL Y GESTIÓN                                            -->
+    <!-- VISTA 2: EXCEL Y GESTIÓN                                              -->
     <!-- ===================================================================== -->
     <main id="view-admin" class="hidden space-y-5">
 
-      <!-- Interruptor de regla para borrar siempre el último dígito al escanear -->
+      <!-- Regla de escaneo de cámara (activada por defecto) -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
         <div class="flex items-start sm:items-center justify-between gap-4">
           <div class="space-y-1">
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">
-              Regla de lectura en cámara
-            </h2>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Regla de escaneo de cámara</h2>
             <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Cuando está activada, borra siempre el último carácter del código leído por la cámara (cuando supera 1 carácter) antes de buscarlo en el catálogo. Ideal si tu base guarda códigos de 7 o 12 dígitos y la etiqueta lee 8 o 13.
+              Elimina siempre el último dígito del código leído por la cámara antes de buscar en la base (cuando tiene más de 1 carácter).
             </p>
           </div>
 
           <label for="toggle-strip-last" class="inline-flex items-center cursor-pointer shrink-0 pt-1 sm:pt-0">
             <input id="toggle-strip-last" type="checkbox" class="sr-only peer" checked />
             <span
-              class="w-13 h-7 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-200 rounded-full peer peer-checked:bg-blue-600 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-6 after:w-6 after:shadow-sm after:transition-transform peer-checked:after:translate-x-6"
+              class="w-12 h-7 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-200 rounded-full peer peer-checked:bg-blue-600 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-6 after:w-6 after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"
             ></span>
             <span class="sr-only">Borrar siempre el último dígito al escanear</span>
           </label>
         </div>
 
-        <div id="strip-status-banner" class="rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-blue-50 text-blue-800 border border-blue-200">
-          Borrar siempre el último dígito al escanear: ACTIVADO por defecto.
+        <div id="strip-status-text" class="rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-blue-50 text-blue-800 border border-blue-200">
+          Activo: al escanear se eliminará siempre el último carácter.
         </div>
       </section>
 
-      <!-- Importación masiva desde Excel / CSV y acciones de plantilla/ejemplo -->
+      <!-- Importación multi-hoja de 4 hojas (.xlsx) -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">Importar desde Excel o CSV</h2>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Importar Excel (.xlsx) de 4 hojas</h2>
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Acepta archivos <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">.xlsx</code>,
-              <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">.xls</code> y
-              <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">.csv</code>.
+              Lee <strong>mensual</strong> (13 cols), <strong>destacado</strong> (13 cols), <strong>combo</strong> (10 cols) y <strong>pdp</strong> (13 cols).
             </p>
           </div>
 
@@ -208,31 +197,28 @@
             <button
               id="btn-download-template"
               type="button"
-              class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
             >
-              Descargar plantilla (.xlsx)
+              Descargar plantilla 4 hojas (.xlsx)
+            </button>
+            <button
+              id="btn-clear-offers"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 transition cursor-pointer"
+            >
+              Limpiar ofertas actuales
             </button>
             <button
               id="btn-reset-demo"
               type="button"
-              class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
             >
               Restaurar ejemplos
             </button>
           </div>
         </div>
 
-        <p class="text-xs text-slate-500 leading-relaxed bg-slate-50 border border-slate-200/80 rounded-xl p-3">
-          Columnas reconocidas automáticamente:
-          <span class="font-mono text-slate-700">codigo_barras / codigo / ean</span>,
-          <span class="font-mono text-slate-700">nombre / producto / descripcion</span>,
-          <span class="font-mono text-slate-700">precio_regular / precio</span>,
-          <span class="font-mono text-slate-700">en_oferta / oferta</span>,
-          <span class="font-mono text-slate-700">precio_oferta</span>,
-          <span class="font-mono text-slate-700">etiqueta_oferta / promo</span>.
-        </p>
-
-        <div>
+        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
           <input
             id="excel-file-input"
             type="file"
@@ -241,10 +227,12 @@
           />
         </div>
 
-        <p id="import-feedback" class="text-xs sm:text-sm font-medium text-slate-600 min-h-[1.25rem]"></p>
+        <div id="import-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          Listo para importar tu archivo .xlsx con las hojas <strong>mensual</strong>, <strong>destacado</strong>, <strong>combo</strong> y <strong>pdp</strong>.
+        </div>
       </section>
 
-      <!-- Formulario para agregar o actualizar un producto manualmente -->
+      <!-- Alta o edición manual de producto -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
         <div class="flex items-center justify-between gap-2">
           <h2 id="form-heading" class="text-base sm:text-lg font-bold text-slate-900">
@@ -262,7 +250,7 @@
         <form id="product-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label for="p-code" class="block text-xs font-bold text-slate-700 mb-1">
-              Código de barras (como figura en tu base)
+              Código de barras (como está en tu base)
             </label>
             <input
               id="p-code"
@@ -275,20 +263,20 @@
 
           <div>
             <label for="p-name" class="block text-xs font-bold text-slate-700 mb-1">
-              Nombre del producto
+              Artículo / Nombre del producto
             </label>
             <input
               id="p-name"
               type="text"
               required
-              placeholder="Ej. Aceite Girasol 900ml"
+              placeholder="Ej. Yerba Mate Suave 1kg"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
             />
           </div>
 
           <div>
             <label for="p-price" class="block text-xs font-bold text-slate-700 mb-1">
-              Precio regular ($)
+              Precio regular / PVP CU ($)
             </label>
             <input
               id="p-price"
@@ -303,7 +291,7 @@
 
           <div>
             <label for="p-offer-price" class="block text-xs font-bold text-slate-700 mb-1">
-              Precio de oferta ($) (opcional)
+              Precio oferta / Oferta CU ($) (opcional)
             </label>
             <input
               id="p-offer-price"
@@ -317,24 +305,24 @@
 
           <div>
             <label for="p-offer-label" class="block text-xs font-bold text-slate-700 mb-1">
-              Etiqueta de oferta (opcional)
+              Concepto / Etiqueta de oferta (opcional)
             </label>
             <input
               id="p-offer-label"
               type="text"
-              placeholder="Ej. OFERTA o 20% OFF"
+              placeholder="Ej. Promo Mes o 20% OFF"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
             />
           </div>
 
           <div class="flex items-end">
-            <label class="inline-flex items-center gap-2.5 py-2.5 cursor-pointer select-none">
+            <label class="inline-flex items-center gap-2 py-2.5 cursor-pointer select-none">
               <input
                 id="p-offer-active"
                 type="checkbox"
                 class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
               />
-              <span class="text-sm font-semibold text-slate-700">Marcar producto como en oferta</span>
+              <span class="text-sm font-semibold text-slate-700">Marcar como en oferta</span>
             </label>
           </div>
 
@@ -349,11 +337,11 @@
         </form>
       </section>
 
-      <!-- Tabla de catálogo actual con acciones de editar y borrar -->
+      <!-- Tabla del catálogo cargado -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-base sm:text-lg font-bold text-slate-900">
-            Catálogo cargado (<span id="product-count">0</span>)
+            Productos cargados (<span id="product-count">0</span>)
           </h2>
         </div>
 
@@ -362,8 +350,9 @@
             <thead>
               <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-400">
                 <th class="py-2.5 pr-3">Código</th>
-                <th class="py-2.5 pr-3">Producto</th>
-                <th class="py-2.5 pr-3">Precio regular</th>
+                <th class="py-2.5 pr-3">Artículo</th>
+                <th class="py-2.5 pr-3">Origen</th>
+                <th class="py-2.5 pr-3">Precio</th>
                 <th class="py-2.5 pr-3">Oferta</th>
                 <th class="py-2.5 text-right">Acciones</th>
               </tr>
@@ -377,101 +366,139 @@
 
   <script>
     // =========================================================================
-    // CONSTANTES Y DATOS DE EJEMPLO (INCLUYE CÓDIGOS DE 7 Y 12 DÍGITOS Y OFERTAS)
+    // CONSTANTES Y DATOS DE EJEMPLO
     // =========================================================================
-    const STORAGE_PRODUCTS_KEY = "verificador_precios_catalogo_v1";
-    const STORAGE_STRIP_KEY = "verificador_precios_borrar_ultimo_digito_v1";
+    const STORAGE_KEY = "verificador_precios_productos_v2";
+    const STRIP_KEY = "verificador_precios_borrar_ultimo_v1";
 
     const DEFAULT_PRODUCTS = [
       {
+        codigo_interno: "1001",
+        codigo_proveedor: "P-01",
         codigo_barras: "1234567",
-        nombre: "Aceite Girasol 900ml (7 dígitos · Oferta)",
-        precio_regular: 2400,
+        nombre: "Aceite Girasol 900ml (ejemplo 7 dígitos)",
+        precio_regular: 2200,
         en_oferta: true,
-        precio_oferta: 1920,
-        etiqueta_oferta: "OFERTA ESPECIAL"
+        precio_oferta: 1850,
+        ahorro_cu: 350,
+        dtos_cu: "16%",
+        llevando: "",
+        concepto: "OFERTA DEL DÍA",
+        desde: "01/12/2026",
+        hasta: "31/12/2026",
+        sector: "Almacén",
+        origen: "mensual",
+        es_combo: false
       },
       {
+        codigo_interno: "1002",
+        codigo_proveedor: "P-02",
         codigo_barras: "779089500099",
-        nombre: "Gaseosa Cola 2.25L (12 dígitos · Regular)",
-        precio_regular: 3200,
+        nombre: "Gaseosa Cola 2.25L (ejemplo 12 dígitos)",
+        precio_regular: 3100,
         en_oferta: false,
         precio_oferta: null,
-        etiqueta_oferta: ""
+        ahorro_cu: null,
+        dtos_cu: "",
+        llevando: "",
+        concepto: "",
+        desde: "",
+        hasta: "",
+        sector: "Bebidas",
+        origen: "destacado",
+        es_combo: false
       },
       {
-        codigo_barras: "779123400551",
-        nombre: "Galletitas Surtidas 400g (12 dígitos · Oferta)",
-        precio_regular: 1800,
+        codigo_interno: "C-50",
+        codigo_proveedor: "P-10",
+        codigo_barras: "200123456789",
+        nombre: "Combo Desayuno Yerba + Galletitas",
+        precio_regular: 4500,
         en_oferta: true,
-        precio_oferta: 1440,
-        etiqueta_oferta: "PROMO GÓNDOLA"
+        precio_oferta: 3800,
+        ahorro_cu: 700,
+        dtos_cu: "",
+        llevando: "",
+        concepto: "COMBO PROMO",
+        desde: "01/12/2026",
+        hasta: "20/12/2026",
+        sector: "Combos",
+        origen: "combo",
+        es_combo: true
       },
       {
-        codigo_barras: "4567891",
-        nombre: "Arroz Largo Fino 1kg (7 dígitos · Regular)",
-        precio_regular: 1550,
-        en_oferta: false,
-        precio_oferta: null,
-        etiqueta_oferta: ""
+        codigo_interno: "1004",
+        codigo_proveedor: "P-04",
+        codigo_barras: "779123400551",
+        nombre: "Galletitas Surtidas 400g",
+        precio_regular: 1650,
+        en_oferta: true,
+        precio_oferta: 1320,
+        ahorro_cu: 330,
+        dtos_cu: "20%",
+        llevando: "3",
+        concepto: "Llevá 3",
+        desde: "01/12/2026",
+        hasta: "15/12/2026",
+        sector: "Almacén",
+        origen: "pdp",
+        es_combo: false
       }
     ];
 
     // =========================================================================
-    // PERSISTENCIA EN LOCALSTORAGE CON MANEJO SEGURO DE ERRORES
+    // PERSISTENCIA EN LOCALSTORAGE
     // =========================================================================
     function loadProducts() {
       try {
-        const raw = localStorage.getItem(STORAGE_PRODUCTS_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          localStorage.setItem(STORAGE_PRODUCTS_KEY, JSON.stringify(DEFAULT_PRODUCTS));
-          return DEFAULT_PRODUCTS.map((item) => ({ ...item }));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PRODUCTS));
+          return DEFAULT_PRODUCTS.map((p) => ({ ...p }));
         }
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : DEFAULT_PRODUCTS.map((item) => ({ ...item }));
+        return Array.isArray(parsed) ? parsed : DEFAULT_PRODUCTS.map((p) => ({ ...p }));
       } catch (err) {
-        console.error("Error leyendo productos de localStorage:", err);
-        return DEFAULT_PRODUCTS.map((item) => ({ ...item }));
+        console.error("Error leyendo productos desde localStorage:", err);
+        return DEFAULT_PRODUCTS.map((p) => ({ ...p }));
       }
     }
 
     function saveProducts(list) {
       try {
-        localStorage.setItem(STORAGE_PRODUCTS_KEY, JSON.stringify(list));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
       } catch (err) {
         console.error("Error guardando productos en localStorage:", err);
       }
     }
 
-    function loadStripLastDigit() {
+    function loadStripSetting() {
       try {
-        const saved = localStorage.getItem(STORAGE_STRIP_KEY);
-        // Activado por defecto si aún no se guardó preferencia
+        const saved = localStorage.getItem(STRIP_KEY);
         if (saved === null) return true;
         return saved === "true";
-      } catch (err) {
-        console.error("Error leyendo regla de último dígito:", err);
+      } catch {
         return true;
       }
     }
 
-    function saveStripLastDigit(enabled) {
+    function saveStripSetting(val) {
       try {
-        localStorage.setItem(STORAGE_STRIP_KEY, String(Boolean(enabled)));
+        localStorage.setItem(STRIP_KEY, String(Boolean(val)));
       } catch (err) {
-        console.error("Error guardando regla de último dígito:", err);
+        console.error("Error guardando regla de escaneo:", err);
       }
     }
 
     // =========================================================================
-    // ESTADO DE LA APLICACIÓN Y REFERENCIAS AL DOM
+    // ESTADO Y ELEMENTOS DEL DOM
     // =========================================================================
     let products = loadProducts();
-    let stripLastDigit = loadStripLastDigit();
+    let stripLastDigit = loadStripSetting();
     let html5QrCode = null;
     let isScanning = false;
-    let lastScannedRaw = "";
-    let lastScannedAt = 0;
+    let lastScanCode = "";
+    let lastScanTime = 0;
 
     const tabScanner = document.getElementById("tab-scanner");
     const tabAdmin = document.getElementById("tab-admin");
@@ -486,15 +513,16 @@
 
     const searchForm = document.getElementById("search-form");
     const searchInput = document.getElementById("search-input");
-    const quickSamples = document.getElementById("quick-samples");
     const resultCard = document.getElementById("result-card");
+    const quickSamples = document.getElementById("quick-samples");
 
     const toggleStripLast = document.getElementById("toggle-strip-last");
-    const stripStatusBanner = document.getElementById("strip-status-banner");
+    const stripStatusText = document.getElementById("strip-status-text");
 
     const excelFileInput = document.getElementById("excel-file-input");
     const importFeedback = document.getElementById("import-feedback");
     const btnDownloadTemplate = document.getElementById("btn-download-template");
+    const btnClearOffers = document.getElementById("btn-clear-offers");
     const btnResetDemo = document.getElementById("btn-reset-demo");
 
     const productForm = document.getElementById("product-form");
@@ -503,7 +531,7 @@
     const catalogTbody = document.getElementById("catalog-tbody");
     const productCount = document.getElementById("product-count");
 
-    // Mostrar aviso si el usuario abrió el HTML directamente desde file://
+    // Mostrar aviso si se abre desde file://
     if (window.location.protocol === "file:") {
       protocolBanner.classList.remove("hidden");
     }
@@ -511,226 +539,210 @@
     // =========================================================================
     // UTILIDADES DE FORMATO Y REGLA DE ESCANEO
     // =========================================================================
-    function escapeHtml(value) {
-      return String(value ?? "")
+    function escapeHtml(str) {
+      return String(str ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
 
-    function formatCurrency(amount) {
-      const numeric = Number(amount);
-      if (!Number.isFinite(numeric)) return "$0";
-      return numeric.toLocaleString("es-AR", {
+    function formatMoney(num) {
+      const n = Number(num);
+      if (!Number.isFinite(n)) return "$0";
+      return n.toLocaleString("es-AR", {
         style: "currency",
         currency: "ARS",
         maximumFractionDigits: 2
       });
     }
 
-    function parseOptionalNumber(value) {
-      if (value === null || value === undefined || String(value).trim() === "") {
-        return null;
+    function parseNumOrNull(val) {
+      if (val === undefined || val === null || String(val).trim() === "") return null;
+      if (typeof val === "number") return Number.isFinite(val) ? val : null;
+      const cleaned = String(val)
+        .replace(/\$/g, "")
+        .replace(/\s+/g, "")
+        .replace(/\.(?=\d{3}(?:,|$))/g, "")
+        .replace(",", ".");
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function formatDateCell(val) {
+      if (val === undefined || val === null || val === "") return "";
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        return val.toLocaleDateString("es-AR");
       }
-      const cleaned = String(value).replace(/\$/g, "").replace(/\s+/g, "").replace(",", ".");
-      const num = Number(cleaned);
-      return Number.isFinite(num) ? num : null;
+      if (typeof val === "number" && val > 20000 && val < 90000 && window.XLSX?.SSF?.parse_date_code) {
+        const d = window.XLSX.SSF.parse_date_code(val);
+        if (d) {
+          const dd = String(d.d).padStart(2, "0");
+          const mm = String(d.m).padStart(2, "0");
+          return `${dd}/${mm}/${d.y}`;
+        }
+      }
+      return String(val).trim();
     }
 
     /**
-     * Aplica la regla de borrar siempre el último carácter al leer con cámara
-     * cuando el código tiene más de 1 carácter.
+     * Elimina siempre el último carácter cuando la lectura proviene de cámara
+     * y la regla está activa (si el código tiene más de 1 carácter).
      */
-    function processScannedCode(rawCode, fromCamera) {
-      const readCode = String(rawCode || "").trim();
-      if (fromCamera && stripLastDigit && readCode.length > 1) {
+    function applyScanRule(rawCode, fromCamera) {
+      const cleaned = String(rawCode || "").trim();
+      if (!fromCamera || !stripLastDigit) {
+        return { raw: cleaned, lookup: cleaned, stripped: false };
+      }
+      if (cleaned.length > 1) {
         return {
-          readCode,
-          lookupCode: readCode.slice(0, -1),
-          appliedStrip: true
+          raw: cleaned,
+          lookup: cleaned.slice(0, -1),
+          stripped: true
         };
       }
-      return {
-        readCode,
-        lookupCode: readCode,
-        appliedStrip: false
-      };
-    }
-
-    function findProductInCatalog(queryText) {
-      const normalized = String(queryText || "").trim().toLowerCase();
-      if (!normalized) return null;
-
-      // Prioridad 1: coincidencia exacta de código de barras
-      const exactCodeMatch = products.find(
-        (item) => String(item.codigo_barras || "").trim().toLowerCase() === normalized
-      );
-      if (exactCodeMatch) return exactCodeMatch;
-
-      // Prioridad 2: coincidencia parcial en el nombre del producto
-      return (
-        products.find((item) =>
-          String(item.nombre || "").toLowerCase().includes(normalized)
-        ) || null
-      );
+      return { raw: cleaned, lookup: cleaned, stripped: false };
     }
 
     // =========================================================================
     // RENDERIZADO DE TARJETA DE RESULTADO
     // =========================================================================
-    function renderResultCard(lookupText, scanMeta = {}) {
-      const term = String(lookupText || "").trim();
-      if (!term) {
+    function renderResultCard(queryText, meta = {}) {
+      const q = String(queryText || "").trim();
+      if (!q) {
         resultCard.className = "bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 text-center transition-all";
-        resultCard.innerHTML = `
-          <div class="max-w-md mx-auto space-y-1.5">
-            <p class="text-sm sm:text-base font-semibold text-slate-600">Ingresá un código o nombre</p>
-            <p class="text-xs sm:text-sm text-slate-400">Escribí un código de barras o nombre de producto para consultar.</p>
-          </div>
-        `;
+        resultCard.innerHTML = `<p class="text-slate-400 text-sm">Ingresá un código o nombre de producto.</p>`;
         return;
       }
 
-      const codeTraceHtml = scanMeta.appliedStrip
-        ? `
-          <div class="mt-4 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-600">
-            <span>Código leído: <strong class="font-mono text-slate-900">${escapeHtml(scanMeta.readCode)}</strong></span>
-            <span class="text-slate-400">→</span>
-            <span>Buscado sin último dígito: <strong class="font-mono text-blue-700">${escapeHtml(scanMeta.lookupCode)}</strong></span>
-          </div>
-        `
-        : `
-          <p class="text-xs text-slate-400 mt-4">
-            Código consultado: <span class="font-mono text-slate-600">${escapeHtml(term)}</span>
-          </p>
-        `;
+      const qLower = q.toLowerCase();
+      let found = products.find((p) => String(p.codigo_barras || "").trim().toLowerCase() === qLower);
+      if (!found) {
+        found = products.find((p) => String(p.codigo_interno || "").trim().toLowerCase() === qLower);
+      }
+      if (!found) {
+        found = products.find((p) => String(p.nombre || "").toLowerCase().includes(qLower));
+      }
 
-      const matched = findProductInCatalog(term);
+      const codeInfoHtml = meta.stripped
+        ? `<p class="text-xs text-slate-500 mt-4">
+            Código leído: <span class="font-mono">${escapeHtml(meta.raw)}</span> → Buscado sin último dígito: <span class="font-mono font-bold text-slate-800">${escapeHtml(meta.lookup)}</span>
+          </p>`
+        : `<p class="text-xs text-slate-400 mt-4">Código consultado: <span class="font-mono">${escapeHtml(q)}</span></p>`;
 
-      if (!matched) {
+      if (!found) {
         resultCard.className = "bg-white rounded-2xl shadow-sm border-2 border-amber-300 p-6 sm:p-8 text-center transition-all";
         resultCard.innerHTML = `
-          <div class="max-w-lg mx-auto">
-            <span class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-amber-100 text-amber-900 mb-3">
-              No encontrado
-            </span>
-            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">
-              Producto no encontrado en el catálogo
-            </h3>
-            <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
-              Consultá el precio en caja o cargalo desde la pestaña <strong>Excel y Gestión</strong>.
-            </p>
-            ${codeTraceHtml}
-          </div>
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900 mb-2">NO ENCONTRADO</span>
+          <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">Producto no registrado</h3>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">Consultá el precio en caja o cargalo en la pestaña <strong>Excel y Gestión</strong>.</p>
+          ${codeInfoHtml}
         `;
         return;
       }
 
-      const regularPrice = Number(matched.precio_regular) || 0;
-      const offerPrice = parseOptionalNumber(matched.precio_oferta);
-      const isOnOffer = Boolean(matched.en_oferta) && offerPrice !== null && offerPrice >= 0;
+      const offerVal = parseNumOrNull(found.precio_oferta);
+      const regularVal = parseNumOrNull(found.precio_regular) ?? 0;
+      const ahorroVal = parseNumOrNull(found.ahorro_cu);
+      const hasOfferPrice = offerVal !== null && offerVal > 0 && (regularVal === 0 || offerVal !== regularVal);
+      const hasPromoText = Boolean(found.concepto || found.llevando || found.dtos_cu || (ahorroVal !== null && ahorroVal > 0));
+      const isOffer = Boolean(found.en_oferta) || hasOfferPrice || hasPromoText;
 
-      if (isOnOffer) {
-        const hasDiscount = regularPrice > 0 && offerPrice < regularPrice;
-        const discountPct = hasDiscount
-          ? Math.round(((regularPrice - offerPrice) / regularPrice) * 100)
-          : null;
-        const badgeLabel = String(matched.etiqueta_oferta || "").trim()
-          ? String(matched.etiqueta_oferta).trim()
-          : discountPct
-          ? `${discountPct}% OFF`
-          : "EN OFERTA";
+      const extraBits = [];
+      if (found.sector) extraBits.push(`Sector: <strong>${escapeHtml(found.sector)}</strong>`);
+      if (found.llevando) extraBits.push(`Llevando: <strong>${escapeHtml(found.llevando)}</strong>`);
+      if (found.dtos_cu) extraBits.push(`Dtos. CU: <strong>${escapeHtml(found.dtos_cu)}</strong>`);
+      if (ahorroVal !== null && ahorroVal > 0) {
+        extraBits.push(`Ahorro CU: <strong>${formatMoney(ahorroVal)}</strong>`);
+      }
+      if (found.desde || found.hasta) {
+        extraBits.push(`Vigencia: <strong>${escapeHtml(found.desde || "—")}</strong> a <strong>${escapeHtml(found.hasta || "—")}</strong>`);
+      }
 
-        resultCard.className = "bg-emerald-50/90 rounded-2xl shadow-sm border-2 border-emerald-500 p-6 sm:p-8 text-center transition-all";
+      const extraHtml = extraBits.length
+        ? `<div class="mt-4 flex flex-wrap justify-center gap-2 text-xs text-slate-700">${extraBits
+            .map((b) => `<span class="bg-white/90 border border-slate-200 px-2.5 py-1 rounded-lg">${b}</span>`)
+            .join("")}</div>`
+        : "";
+
+      const comboBadge = found.es_combo
+        ? `<span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold bg-violet-600 text-white mr-1.5">COMBO</span>`
+        : "";
+
+      if (isOffer && hasOfferPrice) {
+        const discountPct =
+          regularVal > 0 && offerVal < regularVal
+            ? Math.round(((regularVal - offerVal) / regularVal) * 100)
+            : null;
+        const badgeText = found.concepto ? found.concepto : discountPct ? `${discountPct}% OFF` : "EN OFERTA";
+
+        resultCard.className = "bg-emerald-50 rounded-2xl shadow-sm border-2 border-emerald-500 p-6 sm:p-8 text-center transition-all";
         resultCard.innerHTML = `
-          <div class="max-w-lg mx-auto">
-            <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
-              <span class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-600 text-white shadow-xs">
-                ${escapeHtml(badgeLabel)}
-              </span>
-              ${
-                discountPct
-                  ? `<span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-200/80 text-emerald-900">
-                      ${discountPct}% OFF
-                    </span>`
-                  : ""
-              }
-            </div>
-
-            <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">
-              ${escapeHtml(matched.nombre)}
-            </h3>
-            <p class="text-xs font-mono text-slate-500 mt-1">
-              Base: ${escapeHtml(matched.codigo_barras)}
-            </p>
-
-            <div class="mt-5 flex flex-col items-center justify-center gap-1">
-              <span class="text-sm sm:text-base font-semibold text-slate-400 line-through">
-                Regular: ${formatCurrency(regularPrice)}
-              </span>
-              <span class="text-4xl sm:text-6xl font-black tracking-tight text-emerald-700">
-                ${formatCurrency(offerPrice)}
-              </span>
-            </div>
-
-            ${codeTraceHtml}
+          <div class="flex flex-wrap items-center justify-center gap-1.5 mb-2">
+            ${comboBadge}
+            <span class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold tracking-wide bg-emerald-600 text-white">
+              ${escapeHtml(badgeText)}
+            </span>
+            ${
+              discountPct
+                ? `<span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-200/80 text-emerald-900">
+                    ${discountPct}% OFF
+                  </span>`
+                : ""
+            }
           </div>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">${escapeHtml(found.nombre)}</h3>
+          <p class="text-xs font-mono text-slate-500 mt-1">
+            Código en base: ${escapeHtml(found.codigo_barras)}${found.codigo_interno ? ` · Int: ${escapeHtml(found.codigo_interno)}` : ""}
+          </p>
+          <div class="mt-4 flex flex-col items-center justify-center gap-1">
+            ${regularVal > 0 ? `<span class="text-sm sm:text-base line-through text-slate-400 font-semibold">Regular: ${formatMoney(regularVal)}</span>` : ""}
+            <span class="text-4xl sm:text-5xl font-black text-emerald-700">${formatMoney(offerVal)}</span>
+          </div>
+          ${extraHtml}
+          ${codeInfoHtml}
         `;
       } else {
-        resultCard.className = "bg-white rounded-2xl shadow-sm border-2 border-blue-200 p-6 sm:p-8 text-center transition-all";
+        const promoTag = isOffer && found.concepto ? found.concepto : "PRECIO REGULAR";
+        const tagClass = isOffer ? "bg-amber-500 text-white" : "bg-blue-100 text-blue-800";
+        const cardClass = isOffer ? "bg-amber-50/70 border-2 border-amber-400" : "bg-white border-2 border-blue-200";
+
+        resultCard.className = `${cardClass} rounded-2xl shadow-sm p-6 sm:p-8 text-center transition-all`;
         resultCard.innerHTML = `
-          <div class="max-w-lg mx-auto">
-            <span class="inline-block px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-100 text-blue-800 mb-3">
-              Precio regular
+          <div class="flex flex-wrap items-center justify-center gap-1.5 mb-2">
+            ${comboBadge}
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-bold ${tagClass}">
+              ${escapeHtml(promoTag)}
             </span>
-            <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">
-              ${escapeHtml(matched.nombre)}
-            </h3>
-            <p class="text-xs font-mono text-slate-500 mt-1">
-              Base: ${escapeHtml(matched.codigo_barras)}
-            </p>
-
-            <div class="mt-5">
-              <span class="text-4xl sm:text-6xl font-black tracking-tight text-slate-900">
-                ${formatCurrency(regularPrice)}
-              </span>
-            </div>
-
-            ${codeTraceHtml}
           </div>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">${escapeHtml(found.nombre)}</h3>
+          <p class="text-xs font-mono text-slate-500 mt-1">
+            Código en base: ${escapeHtml(found.codigo_barras)}${found.codigo_interno ? ` · Int: ${escapeHtml(found.codigo_interno)}` : ""}
+          </p>
+          <div class="mt-4">
+            <span class="text-4xl sm:text-5xl font-black text-slate-900">${formatMoney(regularVal)}</span>
+          </div>
+          ${extraHtml}
+          ${codeInfoHtml}
         `;
       }
     }
 
     // =========================================================================
-    // RENDERIZADO DE PRUEBAS RÁPIDAS Y TABLA DE CATÁLOGO
+    // PRUEBAS RÁPIDAS Y TABLA DE CATÁLOGO
     // =========================================================================
     function renderQuickSamples() {
       quickSamples.innerHTML = "";
-      const samples = products.slice(0, 4);
-
-      if (samples.length === 0) {
-        quickSamples.innerHTML = `<span class="text-xs text-slate-400">No hay productos cargados todavía.</span>`;
-        return;
-      }
-
-      samples.forEach((product) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        const offerTag = product.en_oferta ? " · OFERTA" : "";
-        button.textContent = `${product.codigo_barras} · ${product.nombre}${offerTag}`;
-        button.className =
-          "px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-blue-50 hover:text-blue-800 border border-slate-200/80 text-slate-700 transition cursor-pointer text-left";
-        button.addEventListener("click", () => {
-          searchInput.value = product.codigo_barras;
-          renderResultCard(product.codigo_barras, {
-            readCode: product.codigo_barras,
-            lookupCode: product.codigo_barras,
-            appliedStrip: false
-          });
+      products.slice(0, 4).forEach((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-blue-50 hover:text-blue-800 border border-slate-200/80 text-slate-700 transition cursor-pointer";
+        btn.textContent = `${p.codigo_barras} · ${p.nombre}`;
+        btn.addEventListener("click", () => {
+          searchInput.value = p.codigo_barras;
+          renderResultCard(p.codigo_barras, { raw: p.codigo_barras, lookup: p.codigo_barras, stripped: false });
         });
-        quickSamples.appendChild(button);
+        quickSamples.appendChild(btn);
       });
     }
 
@@ -739,83 +751,57 @@
       catalogTbody.innerHTML = "";
 
       if (products.length === 0) {
-        catalogTbody.innerHTML = `
-          <tr>
-            <td colspan="5" class="py-6 text-center text-slate-400 text-sm">
-              El catálogo está vacío. Importá un archivo Excel/CSV o cargá un producto arriba.
-            </td>
-          </tr>
-        `;
+        catalogTbody.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-slate-400">No hay productos cargados.</td></tr>`;
         return;
       }
 
-      products.forEach((product, index) => {
-        const row = document.createElement("tr");
-        row.className = "hover:bg-slate-50/80 transition-colors";
+      products.slice(0, 150).forEach((p, idx) => {
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50/80 transition-colors";
+        const offerVal = parseNumOrNull(p.precio_oferta);
+        const offerBadge =
+          p.en_oferta || (offerVal !== null && offerVal > 0)
+            ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${
+                offerVal !== null && offerVal > 0 ? formatMoney(offerVal) : escapeHtml(p.concepto || "Promo")
+              }</span>`
+            : `<span class="text-xs text-slate-400">No</span>`;
 
-        const offerPrice = parseOptionalNumber(product.precio_oferta);
-        const showOffer = Boolean(product.en_oferta) && offerPrice !== null;
-
-        const offerCellHtml = showOffer
-          ? `
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-              <span>${formatCurrency(offerPrice)}</span>
-              ${product.etiqueta_oferta ? `<span class="text-[11px] font-extrabold">· ${escapeHtml(product.etiqueta_oferta)}</span>` : ""}
-            </span>
-          `
-          : `<span class="text-xs text-slate-400 font-medium">Sin oferta</span>`;
-
-        row.innerHTML = `
-          <td class="py-3 pr-3 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">${escapeHtml(product.codigo_barras)}</td>
-          <td class="py-3 pr-3 font-semibold text-slate-900">${escapeHtml(product.nombre)}</td>
-          <td class="py-3 pr-3 font-bold text-slate-800 whitespace-nowrap">${formatCurrency(product.precio_regular)}</td>
-          <td class="py-3 pr-3 whitespace-nowrap">${offerCellHtml}</td>
-          <td class="py-3 text-right whitespace-nowrap">
-            <button
-              type="button"
-              data-edit-index="${index}"
-              class="px-2.5 py-1 rounded-lg text-xs font-bold text-blue-700 hover:bg-blue-50 mr-1 transition cursor-pointer"
-            >
-              Editar
-            </button>
-            <button
-              type="button"
-              data-delete-index="${index}"
-              class="px-2.5 py-1 rounded-lg text-xs font-bold text-rose-700 hover:bg-rose-50 transition cursor-pointer"
-            >
-              Borrar
-            </button>
+        tr.innerHTML = `
+          <td class="py-2.5 pr-3 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">${escapeHtml(p.codigo_barras)}</td>
+          <td class="py-2.5 pr-3 font-semibold text-slate-900">${escapeHtml(p.nombre)}</td>
+          <td class="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(p.origen || "manual")}</td>
+          <td class="py-2.5 pr-3 font-bold text-slate-800 whitespace-nowrap">${formatMoney(p.precio_regular)}</td>
+          <td class="py-2.5 pr-3 whitespace-nowrap">${offerBadge}</td>
+          <td class="py-2.5 text-right whitespace-nowrap">
+            <button type="button" data-edit="${idx}" class="text-blue-600 hover:underline text-xs font-bold mr-2 cursor-pointer">Editar</button>
+            <button type="button" data-del="${idx}" class="text-rose-600 hover:underline text-xs font-bold cursor-pointer">Borrar</button>
           </td>
         `;
-
-        catalogTbody.appendChild(row);
+        catalogTbody.appendChild(tr);
       });
 
-      catalogTbody.querySelectorAll("[data-edit-index]").forEach((btn) => {
+      catalogTbody.querySelectorAll("[data-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const idx = Number(btn.getAttribute("data-edit-index"));
-          const item = products[idx];
+          const item = products[Number(btn.dataset.edit)];
           if (!item) return;
-
           document.getElementById("p-code").value = item.codigo_barras || "";
           document.getElementById("p-name").value = item.nombre || "";
           document.getElementById("p-price").value = item.precio_regular ?? "";
           document.getElementById("p-offer-price").value = item.precio_oferta ?? "";
-          document.getElementById("p-offer-label").value = item.etiqueta_oferta || "";
+          document.getElementById("p-offer-label").value = item.concepto || "";
           document.getElementById("p-offer-active").checked = Boolean(item.en_oferta);
-
-          formHeading.textContent = `Editando producto: ${item.nombre}`;
+          formHeading.textContent = `Editando: ${item.nombre}`;
           btnCancelEdit.classList.remove("hidden");
           document.getElementById("p-code").focus();
           document.getElementById("product-form").scrollIntoView({ behavior: "smooth", block: "center" });
         });
       });
 
-      catalogTbody.querySelectorAll("[data-delete-index]").forEach((btn) => {
+      catalogTbody.querySelectorAll("[data-del]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const idx = Number(btn.getAttribute("data-delete-index"));
-          if (!Number.isInteger(idx) || idx < 0 || idx >= products.length) return;
-          products.splice(idx, 1);
+          const i = Number(btn.dataset.del);
+          if (i < 0 || i >= products.length) return;
+          products.splice(i, 1);
           saveProducts(products);
           renderCatalogTable();
           renderQuickSamples();
@@ -823,18 +809,14 @@
       });
     }
 
-    function syncStripRuleUI() {
+    function syncStripUI() {
       toggleStripLast.checked = stripLastDigit;
       if (stripLastDigit) {
-        stripStatusBanner.className =
-          "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-blue-50 text-blue-800 border border-blue-200";
-        stripStatusBanner.textContent =
-          "Borrar siempre el último dígito al escanear: ACTIVADO. Al leer por cámara se quita siempre el último carácter (si tiene más de 1).";
+        stripStatusText.className = "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-blue-50 text-blue-800 border border-blue-200";
+        stripStatusText.textContent = "Activo: al escanear se eliminará siempre el último carácter.";
       } else {
-        stripStatusBanner.className =
-          "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 border border-slate-200";
-        stripStatusBanner.textContent =
-          "Borrar siempre el último dígito al escanear: DESACTIVADO. Se buscará el código leído tal como lo capture la cámara.";
+        stripStatusText.className = "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 border border-slate-200";
+        stripStatusText.textContent = "Desactivado: se buscará el código completo tal como lo lea la cámara.";
       }
     }
 
@@ -845,74 +827,66 @@
     }
 
     // =========================================================================
-    // NAVEGACIÓN ENTRE PESTAÑAS
+    // PESTAÑAS Y CÁMARA
     // =========================================================================
-    function activateScannerTab() {
+    tabScanner.addEventListener("click", () => {
       viewScanner.classList.remove("hidden");
       viewAdmin.classList.add("hidden");
-      tabScanner.className =
-        "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
-      tabAdmin.className =
-        "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      tabScanner.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
+      tabAdmin.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
       renderQuickSamples();
-    }
+    });
 
-    async function activateAdminTab() {
+    tabAdmin.addEventListener("click", async () => {
       await stopCamera();
       viewAdmin.classList.remove("hidden");
       viewScanner.classList.add("hidden");
-      tabAdmin.className =
-        "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
-      tabScanner.className =
-        "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
-      syncStripRuleUI();
+      tabAdmin.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
+      tabScanner.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      syncStripUI();
       renderCatalogTable();
-    }
+    });
 
-    tabScanner.addEventListener("click", activateScannerTab);
-    tabAdmin.addEventListener("click", activateAdminTab);
+    toggleStripLast.addEventListener("change", () => {
+      stripLastDigit = toggleStripLast.checked;
+      saveStripSetting(stripLastDigit);
+      syncStripUI();
+    });
 
-    // =========================================================================
-    // ESCÁNER DE CÁMARA CON HTML5-QRCODE
-    // =========================================================================
+    searchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = searchInput.value.trim();
+      renderResultCard(val, { raw: val, lookup: val, stripped: false });
+    });
+
     async function startCamera() {
       if (isScanning) return;
-
       if (typeof window.Html5Qrcode === "undefined") {
-        scannerStatus.textContent = "No se pudo cargar la librería de cámara. Revisá tu conexión a internet.";
+        scannerStatus.textContent = "No se pudo cargar la librería de cámara.";
         return;
       }
 
       try {
         readerWrapper.classList.remove("hidden");
-        if (!html5QrCode) {
-          html5QrCode = new window.Html5Qrcode("reader");
-        }
-        scannerStatus.textContent = "Solicitando permiso de cámara...";
+        html5QrCode = html5QrCode || new window.Html5Qrcode("reader");
+        scannerStatus.textContent = "Solicitando acceso a la cámara...";
 
         await html5QrCode.start(
           { facingMode: "environment" },
-          {
-            fps: 10,
-            qrbox: { width: 260, height: 140 }
-          },
+          { fps: 10, qrbox: { width: 260, height: 140 } },
           (decodedText) => {
             const now = Date.now();
-            // Evita lecturas repetidas accidentales del mismo código en menos de 1.5s
-            if (decodedText === lastScannedRaw && now - lastScannedAt < 1500) {
-              return;
-            }
-            lastScannedRaw = decodedText;
-            lastScannedAt = now;
+            if (decodedText === lastScanCode && now - lastScanTime < 1500) return;
+            lastScanCode = decodedText;
+            lastScanTime = now;
 
-            const scanInfo = processScannedCode(decodedText, true);
-            searchInput.value = scanInfo.lookupCode;
-            renderResultCard(scanInfo.lookupCode, scanInfo);
-
+            const info = applyScanRule(decodedText, true);
+            searchInput.value = info.lookup;
+            renderResultCard(info.lookup, info);
             if (navigator.vibrate) {
               try {
-                navigator.vibrate(75);
-              } catch (_) {}
+                navigator.vibrate(80);
+              } catch {}
             }
           },
           () => {}
@@ -921,14 +895,12 @@
         isScanning = true;
         btnStartCam.classList.add("hidden");
         btnStopCam.classList.remove("hidden");
-        scannerStatus.textContent = "Cámara activa. Apuntá al código de barras del producto.";
-      } catch (err) {
-        console.error("Error al iniciar cámara:", err);
+        scannerStatus.textContent = "Cámara activa. Apuntá al código de barras.";
+      } catch {
         readerWrapper.classList.add("hidden");
         btnStopCam.classList.add("hidden");
         btnStartCam.classList.remove("hidden");
-        scannerStatus.textContent =
-          "No se pudo acceder a la cámara. Verificá los permisos del navegador y que estés usando HTTPS.";
+        scannerStatus.textContent = "No se pudo activar la cámara. Verificá los permisos del navegador y que estés usando HTTPS.";
       }
     }
 
@@ -939,229 +911,388 @@
         btnStartCam.classList.remove("hidden");
         return;
       }
-
       try {
         await html5QrCode.stop();
         await html5QrCode.clear();
-      } catch (err) {
-        console.warn("Aviso al detener cámara:", err);
-      } finally {
-        isScanning = false;
-        readerWrapper.classList.add("hidden");
-        btnStopCam.classList.add("hidden");
-        btnStartCam.classList.remove("hidden");
-        scannerStatus.textContent = "Cámara detenida.";
-      }
+      } catch {}
+      isScanning = false;
+      readerWrapper.classList.add("hidden");
+      btnStopCam.classList.add("hidden");
+      btnStartCam.classList.remove("hidden");
+      scannerStatus.textContent = "Cámara detenida.";
     }
 
     btnStartCam.addEventListener("click", startCamera);
     btnStopCam.addEventListener("click", stopCamera);
-
-    // =========================================================================
-    // BÚSQUEDA MANUAL Y GESTIÓN DE CATÁLOGO / EXCEL
-    // =========================================================================
-    searchForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const value = searchInput.value.trim();
-      renderResultCard(value, {
-        readCode: value,
-        lookupCode: value,
-        appliedStrip: false
-      });
-    });
-
-    toggleStripLast.addEventListener("change", () => {
-      stripLastDigit = toggleStripLast.checked;
-      saveStripLastDigit(stripLastDigit);
-      syncStripRuleUI();
-    });
-
     btnCancelEdit.addEventListener("click", resetProductForm);
 
-    productForm.addEventListener("submit", (event) => {
-      event.preventDefault();
+    // =========================================================================
+    // ALTA / EDICIÓN MANUAL E IMPORTACIÓN MULTI-HOJA (4 HOJAS)
+    // =========================================================================
+    productForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const codigo = document.getElementById("p-code").value.trim();
+      const nombre = document.getElementById("p-name").value.trim();
+      const precioRegular = parseNumOrNull(document.getElementById("p-price").value) ?? 0;
+      const precioOferta = parseNumOrNull(document.getElementById("p-offer-price").value);
+      const concepto = document.getElementById("p-offer-label").value.trim();
+      const enOferta = document.getElementById("p-offer-active").checked || (precioOferta !== null && precioOferta > 0);
 
-      const code = document.getElementById("p-code").value.trim();
-      const name = document.getElementById("p-name").value.trim();
-      const regularPrice = parseOptionalNumber(document.getElementById("p-price").value);
-      const offerPrice = parseOptionalNumber(document.getElementById("p-offer-price").value);
-      const offerLabel = document.getElementById("p-offer-label").value.trim();
-      const onOffer = document.getElementById("p-offer-active").checked;
+      if (!codigo || !nombre) return;
 
-      if (!code || !name || regularPrice === null) {
-        importFeedback.textContent = "Completá al menos código de barras, nombre y precio regular.";
-        return;
-      }
-
-      const newProduct = {
-        codigo_barras: code,
-        nombre: name,
-        precio_regular: regularPrice,
-        en_oferta: onOffer,
-        precio_oferta: offerPrice,
-        etiqueta_oferta: offerLabel
+      const entry = {
+        codigo_interno: "",
+        codigo_proveedor: "",
+        codigo_barras: codigo,
+        nombre,
+        precio_regular: precioRegular,
+        en_oferta: enOferta,
+        precio_oferta: precioOferta,
+        ahorro_cu: null,
+        dtos_cu: "",
+        llevando: "",
+        concepto,
+        desde: "",
+        hasta: "",
+        sector: "",
+        origen: "manual",
+        es_combo: false
       };
 
-      const existingIndex = products.findIndex(
-        (item) => String(item.codigo_barras).trim() === code
-      );
-
-      if (existingIndex >= 0) {
-        products[existingIndex] = newProduct;
-        importFeedback.textContent = `Producto "${name}" actualizado en el catálogo.`;
-      } else {
-        products.unshift(newProduct);
-        importFeedback.textContent = `Producto "${name}" agregado al catálogo.`;
-      }
+      const idx = products.findIndex((p) => String(p.codigo_barras).trim() === codigo);
+      if (idx >= 0) products[idx] = { ...products[idx], ...entry };
+      else products.unshift(entry);
 
       saveProducts(products);
       renderCatalogTable();
       renderQuickSamples();
       resetProductForm();
+      importFeedback.textContent = `Producto "${nombre}" guardado correctamente.`;
     });
 
-    // Normaliza nombres de columnas para aceptar variantes flexibles en Excel / CSV
-    function normalizeRowKeys(row) {
-      const normalized = {};
-      Object.keys(row || {}).forEach((key) => {
-        const cleanKey = String(key)
-          .trim()
-          .toLowerCase()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .replace(/[^a-z0-9]+/g, "_")
-          .replace(/^_|_$/g, "");
-        normalized[cleanKey] = row[key];
-      });
-      return normalized;
+    function findSheetByNameOrIndex(workbook, targetName, fallbackIndex) {
+      const normalizedTarget = targetName.trim().toLowerCase();
+      const byName = workbook.SheetNames.find((name) => String(name).trim().toLowerCase() === normalizedTarget);
+      if (byName) return workbook.Sheets[byName];
+      const fallbackName = workbook.SheetNames[fallbackIndex];
+      return fallbackName ? workbook.Sheets[fallbackName] : null;
     }
 
-    function parseOfferFlag(rawValue, offerPrice, regularPrice) {
-      const text = String(rawValue ?? "").trim().toLowerCase();
-      if (["si", "sí", "yes", "true", "1", "oferta", "s", "y"].includes(text)) {
-        return true;
-      }
-      if (["no", "false", "0", "n"].includes(text)) {
-        return false;
-      }
-      return offerPrice !== null && offerPrice > 0 && (regularPrice === null || offerPrice < regularPrice);
+    function sheetToMatrix(sheet) {
+      if (!sheet || typeof window.XLSX === "undefined") return [];
+      const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+      if (!rows.length) return [];
+
+      const firstRow = rows[0].map((c) => String(c).trim().toLowerCase());
+      const looksLikeHeader = firstRow.some((cell) =>
+        ["código", "codigo", "barras", "artículo", "articulo", "pvp", "precio", "oferta", "concepto", "sector"].some((k) =>
+          cell.includes(k)
+        )
+      );
+      return looksLikeHeader ? rows.slice(1) : rows;
     }
 
-    excelFileInput.addEventListener("change", (event) => {
-      const file = event.target.files && event.target.files[0];
+    function parse13ColRow(row, sheetLabel) {
+      // 0: Código interno, 1: Código proveedor, 2: Código de barras, 3: Artículo,
+      // 4: Precio regular / PVP CU, 5: Precio con oferta / Oferta CU,
+      // 6: Ahorro CU, 7: Dtos. CU, 8: Llevando, 9: Concepto, 10: Desde, 11: Hasta, 12: Sector
+      const codInterno = String(row[0] ?? "").trim();
+      const codProv = String(row[1] ?? "").trim();
+      const codBarrasRaw = String(row[2] ?? "").trim();
+      const nombre = String(row[3] ?? "").trim();
+      const precioRegular = parseNumOrNull(row[4]);
+      const precioOferta = parseNumOrNull(row[5]);
+      const ahorroCu = parseNumOrNull(row[6]);
+      const dtosCu = String(row[7] ?? "").trim();
+      const llevando = String(row[8] ?? "").trim();
+      const concepto = String(row[9] ?? "").trim();
+      const desde = formatDateCell(row[10]);
+      const hasta = formatDateCell(row[11]);
+      const sector = String(row[12] ?? "").trim();
+
+      const keyCode = codBarrasRaw || codInterno;
+      if (!keyCode && !nombre) return null;
+
+      const enOferta = Boolean(
+        (precioOferta !== null && precioOferta > 0 && (precioRegular === null || precioOferta !== precioRegular)) ||
+          concepto ||
+          llevando ||
+          dtosCu ||
+          (ahorroCu !== null && ahorroCu > 0)
+      );
+
+      return {
+        codigo_interno: codInterno,
+        codigo_proveedor: codProv,
+        codigo_barras: keyCode || nombre,
+        nombre: nombre || `Artículo ${keyCode}`,
+        precio_regular: precioRegular ?? 0,
+        en_oferta: enOferta,
+        precio_oferta: precioOferta,
+        ahorro_cu: ahorroCu,
+        dtos_cu: dtosCu,
+        llevando,
+        concepto,
+        desde,
+        hasta,
+        sector,
+        origen: sheetLabel,
+        es_combo: false
+      };
+    }
+
+    function parseCombo10ColRow(row, sheetLabel) {
+      // 0: Código Interno, 1: Código Proveedor, 2: Código Proveedor, 3: Código de Barras,
+      // 4: Artículo, 5: PVP CU, 6: Oferta CU, 7: Ahorro CU, 8: Desde, 9: HASTA
+      const codInterno = String(row[0] ?? "").trim();
+      const codProv1 = String(row[1] ?? "").trim();
+      const codProv2 = String(row[2] ?? "").trim();
+      const codBarrasRaw = String(row[3] ?? "").trim();
+      const nombre = String(row[4] ?? "").trim();
+      const pvpCu = parseNumOrNull(row[5]);
+      const ofertaCu = parseNumOrNull(row[6]);
+      const ahorroCu = parseNumOrNull(row[7]);
+      const desde = formatDateCell(row[8]);
+      const hasta = formatDateCell(row[9]);
+
+      const keyCode = codBarrasRaw || codInterno;
+      if (!keyCode && !nombre) return null;
+
+      const hasOffer =
+        (ofertaCu !== null && ofertaCu > 0 && (pvpCu === null || ofertaCu !== pvpCu)) ||
+        (ahorroCu !== null && ahorroCu > 0);
+
+      return {
+        codigo_interno: codInterno,
+        codigo_proveedor: [codProv1, codProv2].filter(Boolean).join(" / "),
+        codigo_barras: keyCode || nombre,
+        nombre: nombre || `Combo ${keyCode}`,
+        precio_regular: pvpCu ?? 0,
+        en_oferta: true,
+        precio_oferta: ofertaCu !== null && ofertaCu > 0 ? ofertaCu : hasOffer ? ofertaCu : null,
+        ahorro_cu: ahorroCu,
+        dtos_cu: "",
+        llevando: "",
+        concepto: "COMBO",
+        desde,
+        hasta,
+        sector: "Combos",
+        origen: sheetLabel,
+        es_combo: true
+      };
+    }
+
+    excelFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
       if (!file) return;
 
       if (typeof window.XLSX === "undefined") {
-        importFeedback.textContent = "No se pudo cargar SheetJS (XLSX) para leer planillas.";
+        importFeedback.textContent = "No se pudo cargar SheetJS (XLSX) para leer el archivo.";
         return;
       }
 
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = (evt) => {
         try {
-          const buffer = new Uint8Array(e.target.result);
-          const workbook = window.XLSX.read(buffer, { type: "array" });
-          const firstSheetName = workbook.SheetNames[0];
-          const sheet = workbook.Sheets[firstSheetName];
-          const rawRows = window.XLSX.utils.sheet_to_json(sheet, { defval: "" });
+          const data = new Uint8Array(evt.target.result);
+          const workbook = window.XLSX.read(data, { type: "array", cellDates: false });
 
-          const parsedProducts = rawRows
-            .map((rawRow) => {
-              const row = normalizeRowKeys(rawRow);
-              const code = String(
-                row.codigo_barras ?? row.codigo ?? row.ean ?? row.barcode ?? ""
-              ).trim();
-              const name = String(
-                row.nombre ?? row.producto ?? row.descripcion ?? ""
-              ).trim();
-              const regularPrice = parseOptionalNumber(row.precio_regular ?? row.precio);
-              const offerPrice = parseOptionalNumber(row.precio_oferta);
-              const rawOfferFlag = row.en_oferta ?? row.oferta ?? "";
-              const onOffer = parseOfferFlag(rawOfferFlag, offerPrice, regularPrice);
-              const offerLabel = String(
-                row.etiqueta_oferta ?? row.promo ?? row.etiqueta ?? ""
-              ).trim();
+          const sheetMensual = findSheetByNameOrIndex(workbook, "mensual", 0);
+          const sheetDestacado = findSheetByNameOrIndex(workbook, "destacado", 1);
+          const sheetCombo = findSheetByNameOrIndex(workbook, "combo", 2);
+          const sheetPdp = findSheetByNameOrIndex(workbook, "pdp", 3);
 
-              if (!code || !name) return null;
-
-              return {
-                codigo_barras: code,
-                nombre: name,
-                precio_regular: regularPrice !== null ? regularPrice : 0,
-                en_oferta: onOffer,
-                precio_oferta: offerPrice,
-                etiqueta_oferta: offerLabel
-              };
-            })
+          const rowsMensual = sheetToMatrix(sheetMensual)
+            .map((r) => parse13ColRow(r, "mensual"))
+            .filter(Boolean);
+          const rowsDestacado = sheetToMatrix(sheetDestacado)
+            .map((r) => parse13ColRow(r, "destacado"))
+            .filter(Boolean);
+          const rowsCombo = sheetToMatrix(sheetCombo)
+            .map((r) => parseCombo10ColRow(r, "combo"))
+            .filter(Boolean);
+          const rowsPdp = sheetToMatrix(sheetPdp)
+            .map((r) => parse13ColRow(r, "pdp"))
             .filter(Boolean);
 
-          if (parsedProducts.length === 0) {
-            importFeedback.textContent =
-              "No se encontraron filas válidas. Asegurate de incluir columnas como codigo_barras/codigo/ean y nombre/producto/descripcion.";
+          const mergedMap = new Map();
+          const allParsed = [...rowsMensual, ...rowsDestacado, ...rowsCombo, ...rowsPdp];
+
+          allParsed.forEach((item) => {
+            const k = String(item.codigo_barras).trim().toLowerCase();
+            if (!mergedMap.has(k)) {
+              mergedMap.set(k, item);
+            } else {
+              const prev = mergedMap.get(k);
+              mergedMap.set(k, {
+                ...prev,
+                ...item,
+                precio_regular: item.precio_regular > 0 ? item.precio_regular : prev.precio_regular,
+                precio_oferta: item.precio_oferta !== null && item.precio_oferta > 0 ? item.precio_oferta : prev.precio_oferta,
+                en_oferta: prev.en_oferta || item.en_oferta,
+                concepto: item.concepto || prev.concepto,
+                sector: item.sector || prev.sector,
+                desde: item.desde || prev.desde,
+                hasta: item.hasta || prev.hasta,
+                es_combo: prev.es_combo || item.es_combo,
+                origen: `${prev.origen}+${item.origen}`
+              });
+            }
+          });
+
+          const finalList = Array.from(mergedMap.values());
+          if (finalList.length === 0) {
+            importFeedback.textContent = "No se encontraron registros válidos en las hojas del archivo.";
             return;
           }
 
-          products = parsedProducts;
+          products = finalList;
           saveProducts(products);
           renderCatalogTable();
           renderQuickSamples();
-          importFeedback.textContent = `Se importaron ${products.length} productos desde "${file.name}".`;
+
+          importFeedback.innerHTML = `
+            <strong>Importación completada (${escapeHtml(file.name)}):</strong><br/>
+            • <strong>mensual:</strong> ${rowsMensual.length} filas ·
+            <strong>destacado:</strong> ${rowsDestacado.length} filas ·
+            <strong>combo:</strong> ${rowsCombo.length} filas ·
+            <strong>pdp:</strong> ${rowsPdp.length} filas<br/>
+            • <strong>Total unificado en catálogo:</strong> ${finalList.length} artículos/combos.
+          `;
         } catch (err) {
-          console.error("Error importando planilla:", err);
-          importFeedback.textContent =
-            "No se pudo leer el archivo. Verificá que sea un .xlsx, .xls o .csv válido.";
+          console.error("Error importando Excel de 4 hojas:", err);
+          importFeedback.textContent = "Error al leer el archivo .xlsx. Verificá que las hojas y columnas coincidan con el formato esperado.";
         } finally {
           excelFileInput.value = "";
         }
       };
 
-      reader.onerror = () => {
-        importFeedback.textContent = "Ocurrió un error al leer el archivo seleccionado.";
-      };
-
       reader.readAsArrayBuffer(file);
+    });
+
+    btnClearOffers.addEventListener("click", () => {
+      products = products.map((p) => ({
+        ...p,
+        en_oferta: false,
+        precio_oferta: null,
+        ahorro_cu: null,
+        dtos_cu: "",
+        llevando: "",
+        concepto: p.es_combo ? "COMBO" : ""
+      }));
+      saveProducts(products);
+      renderCatalogTable();
+      importFeedback.textContent = "Se limpiaron las ofertas vigentes de todos los productos.";
     });
 
     btnDownloadTemplate.addEventListener("click", () => {
       if (typeof window.XLSX === "undefined") {
-        importFeedback.textContent = "No se pudo generar la plantilla Excel sin la librería XLSX.";
+        importFeedback.textContent = "No se pudo generar la plantilla sin SheetJS.";
         return;
       }
 
       try {
-        const templateRows = DEFAULT_PRODUCTS.map((item) => ({
-          codigo_barras: item.codigo_barras,
-          nombre: item.nombre,
-          precio_regular: item.precio_regular,
-          en_oferta: item.en_oferta ? "SI" : "NO",
-          precio_oferta: item.precio_oferta ?? "",
-          etiqueta_oferta: item.etiqueta_oferta
-        }));
+        const wb = window.XLSX.utils.book_new();
 
-        const worksheet = window.XLSX.utils.json_to_sheet(templateRows);
-        const workbook = window.XLSX.utils.book_new();
-        window.XLSX.utils.book_append_sheet(workbook, worksheet, "Productos");
-        window.XLSX.writeFile(workbook, "plantilla_verificador_precios.xlsx");
-        importFeedback.textContent = "Plantilla plantilla_verificador_precios.xlsx descargada.";
+        const mensualData = [
+          [
+            "Código interno",
+            "Código proveedor",
+            "Código de barras",
+            "Artículo",
+            "Precio regular",
+            "Precio con oferta",
+            "Ahorro CU",
+            "Dtos. CU",
+            "Llevando",
+            "Concepto",
+            "Desde",
+            "Hasta",
+            "Sector"
+          ],
+          ["1001", "P-01", "1234567", "Aceite Girasol 900ml", 2200, 1850, 350, "16%", "", "Promo Mes", "01/12/2026", "31/12/2026", "Almacén"]
+        ];
+
+        const destacadoData = [
+          [
+            "Código Interno",
+            "Código Proveedor",
+            "Código de Barras",
+            "Artículo",
+            "PVP CU",
+            "Oferta CU",
+            "Ahorro CU",
+            "Dtos. CU",
+            "Llevando",
+            "Concepto",
+            "Desde",
+            "Hasta",
+            "Sector"
+          ],
+          ["1002", "P-02", "779089500099", "Gaseosa Cola 2.25L", 3100, "", "", "", "", "", "", "", "Bebidas"]
+        ];
+
+        const comboData = [
+          [
+            "Código Interno",
+            "Código Proveedor",
+            "Código Proveedor",
+            "Código de Barras",
+            "Artículo",
+            "PVP CU",
+            "Oferta CU",
+            "Ahorro CU",
+            "Desde",
+            "HASTA"
+          ],
+          ["C-50", "P-10", "P-11", "200123456789", "Combo Desayuno", 4500, 3800, 700, "01/12/2026", "20/12/2026"]
+        ];
+
+        const pdpData = [
+          [
+            "Código Interno",
+            "Código Proveedor",
+            "Código de Barras",
+            "Artículo",
+            "PVP CU",
+            "Oferta CU",
+            "Ahorro CU",
+            "Dtos. CU",
+            "Llevando",
+            "Concepto",
+            "Desde",
+            "Hasta",
+            "Sector"
+          ],
+          ["1004", "P-04", "779123400551", "Galletitas Surtidas 400g", 1650, 1320, 330, "20%", "3", "Llevá 3", "01/12/2026", "15/12/2026", "Almacén"]
+        ];
+
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(mensualData), "mensual");
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(destacadoData), "destacado");
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(comboData), "combo");
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(pdpData), "pdp");
+
+        window.XLSX.writeFile(wb, "plantilla_4_hojas_verificador.xlsx");
+        importFeedback.textContent = "Plantilla plantilla_4_hojas_verificador.xlsx descargada con las 4 hojas.";
       } catch (err) {
-        console.error("Error descargando plantilla:", err);
+        console.error("Error generando plantilla Excel:", err);
         importFeedback.textContent = "No se pudo descargar la plantilla Excel.";
       }
     });
 
     btnResetDemo.addEventListener("click", () => {
-      products = DEFAULT_PRODUCTS.map((item) => ({ ...item }));
+      products = DEFAULT_PRODUCTS.map((p) => ({ ...p }));
       saveProducts(products);
       renderCatalogTable();
       renderQuickSamples();
       resetProductForm();
-      importFeedback.textContent = "Se restauraron los productos de ejemplo (7 y 12 dígitos y ofertas).";
+      importFeedback.textContent = "Se restauraron los productos de ejemplo.";
     });
 
     // =========================================================================
     // INICIALIZACIÓN
     // =========================================================================
-    syncStripRuleUI();
+    syncStripUI();
     renderQuickSamples();
     renderCatalogTable();
   </script>
