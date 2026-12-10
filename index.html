@@ -225,6 +225,14 @@
           />
         </div>
 
+        <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+          <input id="import-replace-all" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+          <span>
+            <strong class="text-slate-800">Reemplazar todo el catálogo.</strong>
+            Por defecto, al importar solo se agregan los productos nuevos y se actualizan los que cambiaron; los que no estén en el archivo se conservan. Marcá esta casilla para borrar lo anterior y quedarte solo con lo del archivo.
+          </span>
+        </label>
+
         <div id="import-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
           Listo para importar tu archivo .xlsx con las hojas <strong>mensual</strong>, <strong>destacado</strong>, <strong>combo</strong>, <strong>pdp</strong> y <strong>productos</strong> (la de productos es opcional).
         </div>
@@ -552,6 +560,7 @@
 
     const excelFileInput = document.getElementById("excel-file-input");
     const importFeedback = document.getElementById("import-feedback");
+    const importReplaceAll = document.getElementById("import-replace-all");
     const btnDownloadTemplate = document.getElementById("btn-download-template");
     const btnClearOffers = document.getElementById("btn-clear-offers");
     const btnResetDemo = document.getElementById("btn-reset-demo");
@@ -1260,6 +1269,70 @@
       return merged;
     }
 
+    function productKey(p) {
+      return String(p.codigo_barras ?? "").trim().toLowerCase();
+    }
+
+    /** true si los dos productos tienen exactamente los mismos datos (ignora campos vacíos). */
+    function sameProduct(a, b) {
+      const ca = compactProduct(a);
+      const cb = compactProduct(b);
+      const ka = Object.keys(ca).sort();
+      const kb = Object.keys(cb).sort();
+      if (ka.length !== kb.length) return false;
+      return ka.every((k, i) => k === kb[i] && String(ca[k]) === String(cb[k]));
+    }
+
+    /** El catálogo es solo el de ejemplo que trae la app (nadie cargó datos propios todavía). */
+    function catalogIsDemo(list) {
+      return (
+        list.length > 0 &&
+        list.every((p) => DEFAULT_PRODUCTS.some((d) => d.codigo_barras === p.codigo_barras && d.nombre === p.nombre))
+      );
+    }
+
+    /**
+     * Compara lo importado con el catálogo actual:
+     * agrega los nuevos, reemplaza solo los que cambiaron y deja intactos los demás.
+     */
+    function mergeCatalog(current, incoming) {
+      const result = current.slice();
+      const index = new Map();
+      result.forEach((p, i) => index.set(productKey(p), i));
+      const stats = { nuevos: 0, actualizados: 0, sinCambios: 0, cambiosPrecio: [] };
+
+      incoming.forEach((item) => {
+        const k = productKey(item);
+        const i = index.get(k);
+        if (i === undefined) {
+          result.push(item);
+          index.set(k, result.length - 1);
+          stats.nuevos++;
+          return;
+        }
+        const old = result[i];
+        if (sameProduct(old, item)) {
+          stats.sinCambios++;
+          return;
+        }
+        result[i] = item;
+        stats.actualizados++;
+
+        const detalle = [];
+        if (Number(old.precio_regular) !== Number(item.precio_regular)) {
+          detalle.push(`regular ${formatMoney(old.precio_regular)} → ${formatMoney(item.precio_regular)}`);
+        }
+        const o1 = parseNumOrNull(old.precio_oferta);
+        const o2 = parseNumOrNull(item.precio_oferta);
+        if (o1 !== o2) {
+          detalle.push(`oferta ${o1 === null ? "sin oferta" : formatMoney(o1)} → ${o2 === null ? "sin oferta" : formatMoney(o2)}`);
+        }
+        if (detalle.length) stats.cambiosPrecio.push({ nombre: item.nombre, detalle: detalle.join(" · ") });
+      });
+
+      return { lista: result, stats };
+    }
+
     excelFileInput.addEventListener("change", (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -1318,10 +1391,42 @@
             return;
           }
 
-          products = finalList;
-          const guardado = saveProducts(products);
+          const reemplazarTodo = importReplaceAll.checked || catalogIsDemo(products);
+          let stats = null;
+          if (reemplazarTodo) {
+            products = finalList;
+          } else {
+            const r = mergeCatalog(products, finalList);
+            products = r.lista;
+            stats = r.stats;
+          }
+          const huboCambios = reemplazarTodo || stats.nuevos > 0 || stats.actualizados > 0;
+          const guardado = huboCambios ? saveProducts(products) : true;
           renderCatalogTable();
           renderQuickSamples();
+
+          let resumenHtml;
+          if (reemplazarTodo) {
+            resumenHtml = `• <strong>Catálogo reemplazado:</strong> ${finalList.length} artículos/combos.`;
+          } else if (!huboCambios) {
+            resumenHtml = `• <strong>Sin diferencias:</strong> los ${stats.sinCambios} productos del archivo ya estaban cargados igual. No se modificó nada.`;
+          } else {
+            const lineas = stats.cambiosPrecio
+              .slice(0, 8)
+              .map((c) => `<li>${escapeHtml(c.nombre)}: ${escapeHtml(c.detalle)}</li>`)
+              .join("");
+            const resto = stats.cambiosPrecio.length - 8;
+            resumenHtml = `
+              • <strong>${stats.nuevos}</strong> nuevos ·
+              <strong>${stats.actualizados}</strong> actualizados ·
+              <strong>${stats.sinCambios}</strong> sin cambios.
+              Catálogo total: <strong>${products.length}</strong>.
+              ${
+                lineas
+                  ? `<ul class="list-disc pl-5 mt-1.5 text-slate-700">${lineas}${resto > 0 ? `<li>y ${resto} cambios de precio más</li>` : ""}</ul>`
+                  : ""
+              }`;
+          }
 
           importFeedback.innerHTML = `
             <strong>Importación completada (${escapeHtml(file.name)}):</strong><br/>
@@ -1330,7 +1435,7 @@
             <strong>combo:</strong> ${rowsCombo.length} filas ·
             <strong>pdp:</strong> ${rowsPdp.length} filas ·
             <strong>productos:</strong> ${rowsProductos.length} filas<br/>
-            • <strong>Total unificado en catálogo:</strong> ${finalList.length} artículos/combos.
+            ${resumenHtml}
             ${
               guardado
                 ? ""
