@@ -7,12 +7,10 @@
   <title>Verificador de Precios y Ofertas</title>
 
   <!-- Fuente Inter y librerías externas (Tailwind CSS, html5-qrcode y SheetJS) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="librerias/inter.css" rel="stylesheet" />
+  <script src="librerias/tailwind.js"></script>
+  <script src="librerias/html5-qrcode.min.js"></script>
+  <script src="librerias/xlsx.full.min.js"></script>
 
   <script>
     // Configuración de tipografía Inter en Tailwind CSS
@@ -42,7 +40,7 @@
           Verificador de Precios y Ofertas
         </h1>
         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Escaneá un código de barras, buscá por texto o cargá tu Excel de 4 hojas.
+          Escaneá un código de barras, buscá por texto o cargá tu Excel con ofertas y lista de precios.
         </p>
       </div>
 
@@ -183,13 +181,13 @@
         </div>
       </section>
 
-      <!-- Importación multi-hoja de 4 hojas (.xlsx) -->
+      <!-- Importación multi-hoja (.xlsx): 4 hojas de ofertas + hoja de productos -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">Importar Excel (.xlsx) de 4 hojas</h2>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Importar Excel (.xlsx) de 5 hojas</h2>
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Lee <strong>mensual</strong> (13 cols), <strong>destacado</strong> (13 cols), <strong>combo</strong> (10 cols) y <strong>pdp</strong> (13 cols).
+              Lee <strong>mensual</strong> (13 cols), <strong>destacado</strong> (13 cols), <strong>combo</strong> (10 cols) y <strong>pdp</strong> (13 cols) son las ofertas. <strong>productos</strong> (4 cols: código interno, código de barras, descripción, precio) es la lista de precios de todo lo demás.
             </p>
           </div>
 
@@ -199,7 +197,7 @@
               type="button"
               class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
             >
-              Descargar plantilla 4 hojas (.xlsx)
+              Descargar plantilla 5 hojas (.xlsx)
             </button>
             <button
               id="btn-clear-offers"
@@ -227,8 +225,16 @@
           />
         </div>
 
+        <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+          <input id="import-replace-all" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+          <span>
+            <strong class="text-slate-800">Reemplazar todo el catálogo.</strong>
+            Por defecto, al importar solo se agregan los productos nuevos y se actualizan los que cambiaron; los que no estén en el archivo se conservan. Marcá esta casilla para borrar lo anterior y quedarte solo con lo del archivo.
+          </span>
+        </label>
+
         <div id="import-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-          Listo para importar tu archivo .xlsx con las hojas <strong>mensual</strong>, <strong>destacado</strong>, <strong>combo</strong> y <strong>pdp</strong>.
+          Listo para importar tu archivo .xlsx con las hojas <strong>mensual</strong>, <strong>destacado</strong>, <strong>combo</strong>, <strong>pdp</strong> y <strong>productos</strong> (la de productos es opcional).
         </div>
       </section>
 
@@ -449,6 +455,36 @@
     // =========================================================================
     // PERSISTENCIA EN LOCALSTORAGE
     // =========================================================================
+    // Forma completa de un producto. Al guardar se omiten los campos vacíos para ocupar menos espacio.
+    const PRODUCT_SHAPE = {
+      codigo_interno: "",
+      codigo_proveedor: "",
+      codigo_barras: "",
+      nombre: "",
+      precio_regular: 0,
+      en_oferta: false,
+      precio_oferta: null,
+      ahorro_cu: null,
+      dtos_cu: "",
+      llevando: "",
+      concepto: "",
+      desde: "",
+      hasta: "",
+      sector: "",
+      origen: "",
+      es_combo: false
+    };
+
+    function compactProduct(p) {
+      const out = {};
+      Object.keys(p).forEach((k) => {
+        const v = p[k];
+        if (v === "" || v === null || v === undefined || v === false) return;
+        out[k] = v;
+      });
+      return out;
+    }
+
     function loadProducts() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -457,18 +493,21 @@
           return DEFAULT_PRODUCTS.map((p) => ({ ...p }));
         }
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : DEFAULT_PRODUCTS.map((p) => ({ ...p }));
+        return Array.isArray(parsed) ? parsed.map((p) => ({ ...PRODUCT_SHAPE, ...p })) : DEFAULT_PRODUCTS.map((p) => ({ ...p }));
       } catch (err) {
         console.error("Error leyendo productos desde localStorage:", err);
         return DEFAULT_PRODUCTS.map((p) => ({ ...p }));
       }
     }
 
+    // Devuelve true si se guardó; false si el navegador no tiene espacio.
     function saveProducts(list) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.map(compactProduct)));
+        return true;
       } catch (err) {
         console.error("Error guardando productos en localStorage:", err);
+        return false;
       }
     }
 
@@ -521,6 +560,7 @@
 
     const excelFileInput = document.getElementById("excel-file-input");
     const importFeedback = document.getElementById("import-feedback");
+    const importReplaceAll = document.getElementById("import-replace-all");
     const btnDownloadTemplate = document.getElementById("btn-download-template");
     const btnClearOffers = document.getElementById("btn-clear-offers");
     const btnResetDemo = document.getElementById("btn-reset-demo");
@@ -586,6 +626,42 @@
     }
 
     /**
+     * Interpreta fechas dd/mm/aaaa (o aaaa-mm-dd). Devuelve Date local o null.
+     */
+    function parseDateAR(str) {
+      const s = String(str ?? "").trim();
+      let y, mo, d;
+      let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+      if (m) {
+        d = Number(m[1]);
+        mo = Number(m[2]);
+        y = Number(m[3]);
+        if (y < 100) y += 2000;
+      } else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) {
+        y = Number(m[1]);
+        mo = Number(m[2]);
+        d = Number(m[3]);
+      } else {
+        return null;
+      }
+      const date = new Date(y, mo - 1, d);
+      return date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d ? date : null;
+    }
+
+    /**
+     * Estado de vigencia de la oferta de un producto según Desde/Hasta (inclusive).
+     * Devuelve "vigente", "vencida" o "futura". Sin fechas válidas se considera vigente.
+     */
+    function offerStatus(p, now = new Date()) {
+      const desde = parseDateAR(p.desde);
+      const hasta = parseDateAR(p.hasta);
+      const hoy = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (hasta && hoy > hasta) return "vencida";
+      if (desde && hoy < desde) return "futura";
+      return "vigente";
+    }
+
+    /**
      * Elimina siempre el último carácter cuando la lectura proviene de cámara
      * y la regla está activa (si el código tiene más de 1 carácter).
      */
@@ -646,16 +722,27 @@
       const ahorroVal = parseNumOrNull(found.ahorro_cu);
       const hasOfferPrice = offerVal !== null && offerVal > 0 && (regularVal === 0 || offerVal !== regularVal);
       const hasPromoText = Boolean(found.concepto || found.llevando || found.dtos_cu || (ahorroVal !== null && ahorroVal > 0));
-      const isOffer = Boolean(found.en_oferta) || hasOfferPrice || hasPromoText;
+      const ofertaDefinida = Boolean(found.en_oferta) || hasOfferPrice || hasPromoText;
+
+      // Vigencia: una oferta vencida o que todavía no empezó NO se aplica al precio mostrado.
+      const estado = offerStatus(found);
+      const isOffer = ofertaDefinida && estado === "vigente";
+
+      // "Llevando N": el precio de oferta rige solo llevando N unidades o más.
+      const llevandoTxt = String(found.llevando ?? "").trim();
+      const llevandoNum = /^\d+$/.test(llevandoTxt) ? Number(llevandoTxt) : null;
+      const condicional = isOffer && llevandoTxt !== "" && !(llevandoNum !== null && llevandoNum <= 1);
+      const llevandoLabel = llevandoNum !== null ? `llevando ${llevandoNum}` : `llevando ${llevandoTxt}`;
 
       const extraBits = [];
       if (found.sector) extraBits.push(`Sector: <strong>${escapeHtml(found.sector)}</strong>`);
-      if (found.llevando) extraBits.push(`Llevando: <strong>${escapeHtml(found.llevando)}</strong>`);
-      if (found.dtos_cu) extraBits.push(`Dtos. CU: <strong>${escapeHtml(found.dtos_cu)}</strong>`);
-      if (ahorroVal !== null && ahorroVal > 0) {
-        extraBits.push(`Ahorro CU: <strong>${formatMoney(ahorroVal)}</strong>`);
+      if (isOffer) {
+        if (found.dtos_cu) extraBits.push(`Dtos. CU: <strong>${escapeHtml(found.dtos_cu)}</strong>`);
+        if (ahorroVal !== null && ahorroVal > 0) {
+          extraBits.push(`Ahorro CU: <strong>${formatMoney(ahorroVal)}</strong>`);
+        }
       }
-      if (found.desde || found.hasta) {
+      if (ofertaDefinida && (found.desde || found.hasta)) {
         extraBits.push(`Vigencia: <strong>${escapeHtml(found.desde || "—")}</strong> a <strong>${escapeHtml(found.hasta || "—")}</strong>`);
       }
 
@@ -664,6 +751,13 @@
             .map((b) => `<span class="bg-white/90 border border-slate-200 px-2.5 py-1 rounded-lg">${b}</span>`)
             .join("")}</div>`
         : "";
+
+      const avisoEstadoHtml =
+        ofertaDefinida && estado === "vencida"
+          ? `<p class="mt-3 text-xs sm:text-sm font-bold text-rose-700">La oferta venció el ${escapeHtml(found.hasta)}. Rige el precio regular.</p>`
+          : ofertaDefinida && estado === "futura"
+          ? `<p class="mt-3 text-xs sm:text-sm font-bold text-slate-600">La oferta empieza el ${escapeHtml(found.desde)}. Hoy rige el precio regular.</p>`
+          : "";
 
       const comboBadge = found.es_combo
         ? `<span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold bg-violet-600 text-white mr-1.5">COMBO</span>`
@@ -674,7 +768,24 @@
           regularVal > 0 && offerVal < regularVal
             ? Math.round(((regularVal - offerVal) / regularVal) * 100)
             : null;
-        const badgeText = found.concepto ? found.concepto : discountPct ? `${discountPct}% OFF` : "EN OFERTA";
+        const badgeText = found.concepto
+          ? found.concepto
+          : condicional
+          ? llevandoLabel.toUpperCase()
+          : discountPct
+          ? `${discountPct}% OFF`
+          : "EN OFERTA";
+
+        const priceHtml = condicional
+          ? `<span class="text-4xl sm:text-5xl font-black text-emerald-700">${formatMoney(offerVal)}</span>
+             <span class="text-sm sm:text-base font-extrabold text-emerald-800">c/u ${escapeHtml(llevandoLabel)}</span>
+             ${
+               regularVal > 0
+                 ? `<span class="mt-2 text-sm sm:text-base font-bold text-slate-800 bg-white border border-slate-300 rounded-xl px-3.5 py-1.5">Precio suelto (1 unidad): ${formatMoney(regularVal)}</span>`
+                 : ""
+             }`
+          : `${regularVal > 0 ? `<span class="text-sm sm:text-base line-through text-slate-400 font-semibold">Regular: ${formatMoney(regularVal)}</span>` : ""}
+             <span class="text-4xl sm:text-5xl font-black text-emerald-700">${formatMoney(offerVal)}</span>`;
 
         resultCard.className = "bg-emerald-50 rounded-2xl shadow-sm border-2 border-emerald-500 p-6 sm:p-8 text-center transition-all";
         resultCard.innerHTML = `
@@ -686,7 +797,7 @@
             ${
               discountPct
                 ? `<span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-200/80 text-emerald-900">
-                    ${discountPct}% OFF
+                    ${discountPct}% OFF${condicional ? " c/u" : ""}
                   </span>`
                 : ""
             }
@@ -696,8 +807,7 @@
             Código en base: ${escapeHtml(found.codigo_barras)}${found.codigo_interno ? ` · Int: ${escapeHtml(found.codigo_interno)}` : ""}
           </p>
           <div class="mt-4 flex flex-col items-center justify-center gap-1">
-            ${regularVal > 0 ? `<span class="text-sm sm:text-base line-through text-slate-400 font-semibold">Regular: ${formatMoney(regularVal)}</span>` : ""}
-            <span class="text-4xl sm:text-5xl font-black text-emerald-700">${formatMoney(offerVal)}</span>
+            ${priceHtml}
           </div>
           ${extraHtml}
           ${codeInfoHtml}
@@ -722,6 +832,7 @@
           <div class="mt-4">
             <span class="text-4xl sm:text-5xl font-black text-slate-900">${formatMoney(regularVal)}</span>
           </div>
+          ${avisoEstadoHtml}
           ${extraHtml}
           ${codeInfoHtml}
         `;
@@ -759,8 +870,13 @@
         const tr = document.createElement("tr");
         tr.className = "hover:bg-slate-50/80 transition-colors";
         const offerVal = parseNumOrNull(p.precio_oferta);
+        const estadoOferta = offerStatus(p);
         const offerBadge =
-          p.en_oferta || (offerVal !== null && offerVal > 0)
+          (p.en_oferta || (offerVal !== null && offerVal > 0)) && estadoOferta !== "vigente"
+            ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">${
+                estadoOferta === "vencida" ? "Vencida" : "Futura"
+              }</span>`
+            : p.en_oferta || (offerVal !== null && offerVal > 0)
             ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${
                 offerVal !== null && offerVal > 0 ? formatMoney(offerVal) : escapeHtml(p.concepto || "Promo")
               }</span>`
@@ -1025,7 +1141,7 @@
         codigo_interno: codInterno,
         codigo_proveedor: codProv,
         codigo_barras: keyCode || nombre,
-        nombre: nombre || `Artículo ${keyCode}`,
+        nombre,
         precio_regular: precioRegular ?? 0,
         en_oferta: enOferta,
         precio_oferta: precioOferta,
@@ -1036,6 +1152,36 @@
         desde,
         hasta,
         sector,
+        origen: sheetLabel,
+        es_combo: false
+      };
+    }
+
+    function parseProductosRow(row, sheetLabel) {
+      // 0: Código interno, 1: Código de barras, 2: Descripción, 3: Precio
+      const codInterno = String(row[0] ?? "").trim();
+      const codBarrasRaw = String(row[1] ?? "").trim();
+      const nombre = String(row[2] ?? "").trim();
+      const precio = parseNumOrNull(row[3]);
+
+      const keyCode = codBarrasRaw || codInterno;
+      if (!keyCode) return null;
+
+      return {
+        codigo_interno: codInterno,
+        codigo_proveedor: "",
+        codigo_barras: keyCode,
+        nombre,
+        precio_regular: precio ?? 0,
+        en_oferta: false,
+        precio_oferta: null,
+        ahorro_cu: null,
+        dtos_cu: "",
+        llevando: "",
+        concepto: "",
+        desde: "",
+        hasta: "",
+        sector: "",
         origen: sheetLabel,
         es_combo: false
       };
@@ -1066,7 +1212,7 @@
         codigo_interno: codInterno,
         codigo_proveedor: [codProv1, codProv2].filter(Boolean).join(" / "),
         codigo_barras: keyCode || nombre,
-        nombre: nombre || `Combo ${keyCode}`,
+        nombre,
         precio_regular: pvpCu ?? 0,
         en_oferta: true,
         precio_oferta: ofertaCu !== null && ofertaCu > 0 ? ofertaCu : hasOffer ? ofertaCu : null,
@@ -1080,6 +1226,111 @@
         origen: sheetLabel,
         es_combo: true
       };
+    }
+
+    // Campos que describen la oferta: viajan siempre juntos desde UNA sola hoja
+    // para no mezclar, por ejemplo, el precio de una hoja con las fechas de otra.
+    const OFFER_FIELDS = ["en_oferta", "precio_oferta", "ahorro_cu", "dtos_cu", "llevando", "concepto", "desde", "hasta"];
+
+    // Prioridad de una oferta: 0 sin oferta, 1 vencida, 2 futura, 3 vigente.
+    function offerRank(p) {
+      if (!p.en_oferta) return 0;
+      const estado = offerStatus(p);
+      return estado === "vencida" ? 1 : estado === "futura" ? 2 : 3;
+    }
+
+    function pickOffer(a, b) {
+      const ra = offerRank(a);
+      const rb = offerRank(b);
+      if (ra !== rb) return ra > rb ? a : b;
+      const pa = parseNumOrNull(a.precio_oferta);
+      const pb = parseNumOrNull(b.precio_oferta);
+      // Con ambas vigentes gana la más barata para el cliente; si no hay precio, la de la hoja más nueva
+      if (ra === 3 && pa > 0 && pb > 0 && pa !== pb) return pa < pb ? a : b;
+      return b;
+    }
+
+    /** Une dos filas del mismo producto sin pisar datos reales con celdas vacías. */
+    function mergeProducts(prev, item) {
+      const winner = pickOffer(prev, item);
+      const merged = {
+        ...prev,
+        nombre: item.nombre || prev.nombre,
+        codigo_interno: item.codigo_interno || prev.codigo_interno,
+        codigo_proveedor: item.codigo_proveedor || prev.codigo_proveedor,
+        sector: item.sector || prev.sector,
+        precio_regular: item.precio_regular > 0 ? item.precio_regular : prev.precio_regular,
+        es_combo: prev.es_combo || item.es_combo,
+        origen: `${prev.origen}+${item.origen}`
+      };
+      OFFER_FIELDS.forEach((f) => {
+        merged[f] = winner[f];
+      });
+      return merged;
+    }
+
+    function productKey(p) {
+      return String(p.codigo_barras ?? "").trim().toLowerCase();
+    }
+
+    /** true si los dos productos tienen exactamente los mismos datos (ignora campos vacíos). */
+    function sameProduct(a, b) {
+      const ca = compactProduct(a);
+      const cb = compactProduct(b);
+      const ka = Object.keys(ca).sort();
+      const kb = Object.keys(cb).sort();
+      if (ka.length !== kb.length) return false;
+      return ka.every((k, i) => k === kb[i] && String(ca[k]) === String(cb[k]));
+    }
+
+    /** El catálogo es solo el de ejemplo que trae la app (nadie cargó datos propios todavía). */
+    function catalogIsDemo(list) {
+      return (
+        list.length > 0 &&
+        list.every((p) => DEFAULT_PRODUCTS.some((d) => d.codigo_barras === p.codigo_barras && d.nombre === p.nombre))
+      );
+    }
+
+    /**
+     * Compara lo importado con el catálogo actual:
+     * agrega los nuevos, reemplaza solo los que cambiaron y deja intactos los demás.
+     */
+    function mergeCatalog(current, incoming) {
+      const result = current.slice();
+      const index = new Map();
+      result.forEach((p, i) => index.set(productKey(p), i));
+      const stats = { nuevos: 0, actualizados: 0, sinCambios: 0, cambiosPrecio: [] };
+
+      incoming.forEach((item) => {
+        const k = productKey(item);
+        const i = index.get(k);
+        if (i === undefined) {
+          result.push(item);
+          index.set(k, result.length - 1);
+          stats.nuevos++;
+          return;
+        }
+        const old = result[i];
+        if (sameProduct(old, item)) {
+          stats.sinCambios++;
+          return;
+        }
+        result[i] = item;
+        stats.actualizados++;
+
+        const detalle = [];
+        if (Number(old.precio_regular) !== Number(item.precio_regular)) {
+          detalle.push(`regular ${formatMoney(old.precio_regular)} → ${formatMoney(item.precio_regular)}`);
+        }
+        const o1 = parseNumOrNull(old.precio_oferta);
+        const o2 = parseNumOrNull(item.precio_oferta);
+        if (o1 !== o2) {
+          detalle.push(`oferta ${o1 === null ? "sin oferta" : formatMoney(o1)} → ${o2 === null ? "sin oferta" : formatMoney(o2)}`);
+        }
+        if (detalle.length) stats.cambiosPrecio.push({ nombre: item.nombre, detalle: detalle.join(" · ") });
+      });
+
+      return { lista: result, stats };
     }
 
     excelFileInput.addEventListener("change", (e) => {
@@ -1101,6 +1352,7 @@
           const sheetDestacado = findSheetByNameOrIndex(workbook, "destacado", 1);
           const sheetCombo = findSheetByNameOrIndex(workbook, "combo", 2);
           const sheetPdp = findSheetByNameOrIndex(workbook, "pdp", 3);
+          const sheetProductos = findSheetByNameOrIndex(workbook, "productos", 4);
 
           const rowsMensual = sheetToMatrix(sheetMensual)
             .map((r) => parse13ColRow(r, "mensual"))
@@ -1115,52 +1367,83 @@
             .map((r) => parse13ColRow(r, "pdp"))
             .filter(Boolean);
 
+          const rowsProductos = sheetToMatrix(sheetProductos)
+            .map((r) => parseProductosRow(r, "productos"))
+            .filter(Boolean);
+
           const mergedMap = new Map();
-          const allParsed = [...rowsMensual, ...rowsDestacado, ...rowsCombo, ...rowsPdp];
+          // Las ofertas van primero y la lista de productos al final: así su descripción y su
+          // precio regular son los que quedan, y las ofertas se conservan encima.
+          const allParsed = [...rowsMensual, ...rowsDestacado, ...rowsCombo, ...rowsPdp, ...rowsProductos];
 
           allParsed.forEach((item) => {
             const k = String(item.codigo_barras).trim().toLowerCase();
-            if (!mergedMap.has(k)) {
-              mergedMap.set(k, item);
-            } else {
-              const prev = mergedMap.get(k);
-              mergedMap.set(k, {
-                ...prev,
-                ...item,
-                precio_regular: item.precio_regular > 0 ? item.precio_regular : prev.precio_regular,
-                precio_oferta: item.precio_oferta !== null && item.precio_oferta > 0 ? item.precio_oferta : prev.precio_oferta,
-                en_oferta: prev.en_oferta || item.en_oferta,
-                concepto: item.concepto || prev.concepto,
-                sector: item.sector || prev.sector,
-                desde: item.desde || prev.desde,
-                hasta: item.hasta || prev.hasta,
-                es_combo: prev.es_combo || item.es_combo,
-                origen: `${prev.origen}+${item.origen}`
-              });
-            }
+            mergedMap.set(k, mergedMap.has(k) ? mergeProducts(mergedMap.get(k), item) : item);
           });
 
-          const finalList = Array.from(mergedMap.values());
+          // Nombre de respaldo recién después de unir las hojas (así un nombre vacío no pisa uno real)
+          const finalList = Array.from(mergedMap.values()).map((p) => ({
+            ...p,
+            nombre: p.nombre || `${p.es_combo ? "Combo" : "Artículo"} ${p.codigo_barras}`
+          }));
           if (finalList.length === 0) {
             importFeedback.textContent = "No se encontraron registros válidos en las hojas del archivo.";
             return;
           }
 
-          products = finalList;
-          saveProducts(products);
+          const reemplazarTodo = importReplaceAll.checked || catalogIsDemo(products);
+          let stats = null;
+          if (reemplazarTodo) {
+            products = finalList;
+          } else {
+            const r = mergeCatalog(products, finalList);
+            products = r.lista;
+            stats = r.stats;
+          }
+          const huboCambios = reemplazarTodo || stats.nuevos > 0 || stats.actualizados > 0;
+          const guardado = huboCambios ? saveProducts(products) : true;
           renderCatalogTable();
           renderQuickSamples();
+
+          let resumenHtml;
+          if (reemplazarTodo) {
+            resumenHtml = `• <strong>Catálogo reemplazado:</strong> ${finalList.length} artículos/combos.`;
+          } else if (!huboCambios) {
+            resumenHtml = `• <strong>Sin diferencias:</strong> los ${stats.sinCambios} productos del archivo ya estaban cargados igual. No se modificó nada.`;
+          } else {
+            const lineas = stats.cambiosPrecio
+              .slice(0, 8)
+              .map((c) => `<li>${escapeHtml(c.nombre)}: ${escapeHtml(c.detalle)}</li>`)
+              .join("");
+            const resto = stats.cambiosPrecio.length - 8;
+            resumenHtml = `
+              • <strong>${stats.nuevos}</strong> nuevos ·
+              <strong>${stats.actualizados}</strong> actualizados ·
+              <strong>${stats.sinCambios}</strong> sin cambios.
+              Catálogo total: <strong>${products.length}</strong>.
+              ${
+                lineas
+                  ? `<ul class="list-disc pl-5 mt-1.5 text-slate-700">${lineas}${resto > 0 ? `<li>y ${resto} cambios de precio más</li>` : ""}</ul>`
+                  : ""
+              }`;
+          }
 
           importFeedback.innerHTML = `
             <strong>Importación completada (${escapeHtml(file.name)}):</strong><br/>
             • <strong>mensual:</strong> ${rowsMensual.length} filas ·
             <strong>destacado:</strong> ${rowsDestacado.length} filas ·
             <strong>combo:</strong> ${rowsCombo.length} filas ·
-            <strong>pdp:</strong> ${rowsPdp.length} filas<br/>
-            • <strong>Total unificado en catálogo:</strong> ${finalList.length} artículos/combos.
+            <strong>pdp:</strong> ${rowsPdp.length} filas ·
+            <strong>productos:</strong> ${rowsProductos.length} filas<br/>
+            ${resumenHtml}
+            ${
+              guardado
+                ? ""
+                : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (catálogo demasiado grande). Funciona ahora, pero se perderá al cerrar o recargar la página.</strong>'
+            }
           `;
         } catch (err) {
-          console.error("Error importando Excel de 4 hojas:", err);
+          console.error("Error importando Excel:", err);
           importFeedback.textContent = "Error al leer el archivo .xlsx. Verificá que las hojas y columnas coincidan con el formato esperado.";
         } finally {
           excelFileInput.value = "";
@@ -1267,13 +1550,20 @@
           ["1004", "P-04", "779123400551", "Galletitas Surtidas 400g", 1650, 1320, 330, "20%", "3", "Llevá 3", "01/12/2026", "15/12/2026", "Almacén"]
         ];
 
+        const productosData = [
+          ["Código interno", "Código de barras", "Descripción", "Precio"],
+          ["2001", "779000000011", "Fideos Spaghetti 500g", 1450],
+          ["2002", "779000000028", "Arroz Largo Fino 1kg", 1900]
+        ];
+
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(mensualData), "mensual");
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(destacadoData), "destacado");
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(comboData), "combo");
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(pdpData), "pdp");
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(productosData), "productos");
 
-        window.XLSX.writeFile(wb, "plantilla_4_hojas_verificador.xlsx");
-        importFeedback.textContent = "Plantilla plantilla_4_hojas_verificador.xlsx descargada con las 4 hojas.";
+        window.XLSX.writeFile(wb, "plantilla_5_hojas_verificador.xlsx");
+        importFeedback.textContent = "Plantilla plantilla_5_hojas_verificador.xlsx descargada con las 5 hojas.";
       } catch (err) {
         console.error("Error generando plantilla Excel:", err);
         importFeedback.textContent = "No se pudo descargar la plantilla Excel.";
@@ -1295,6 +1585,14 @@
     syncStripUI();
     renderQuickSamples();
     renderCatalogTable();
+  </script>
+  <script>
+    // Guarda la app para usarla sin conexión (requiere HTTPS o localhost; no funciona desde file://)
+    if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch((err) => console.error("No se pudo registrar el service worker:", err));
+      });
+    }
   </script>
 </body>
 </html>
