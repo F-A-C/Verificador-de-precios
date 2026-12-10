@@ -1102,10 +1102,105 @@
       syncStripUI();
     });
 
+    // Búsqueda por texto: sin tildes ni mayúsculas, y la descripción debe contener TODAS las palabras.
+    function normalizeText(t) {
+      return String(t ?? "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function searchByText(query) {
+      const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
+      if (!tokens.length) return [];
+      const q = tokens.join(" ");
+      const found = [];
+      for (const p of products) {
+        const n = normalizeText(p.nombre);
+        if (tokens.every((t) => n.includes(t))) found.push({ p, n });
+      }
+      // Primero los que empiezan con lo escrito, después el resto por orden alfabético
+      found.sort((a, b) => Number(b.n.startsWith(q)) - Number(a.n.startsWith(q)) || a.n.localeCompare(b.n));
+      return found.map((r) => r.p);
+    }
+
+    let lastSearch = { query: "", results: [] };
+
+    function showProductCard(p, fromList) {
+      renderResultCard(p.codigo_barras, {
+        raw: p.codigo_barras,
+        lookup: p.codigo_barras,
+        stripped: false,
+        candidates: [p.codigo_barras]
+      });
+      if (!fromList) return;
+      resultCard.insertAdjacentHTML(
+        "afterbegin",
+        `<button type="button" id="btn-back-results" class="mb-3 text-xs font-bold text-blue-700 hover:underline cursor-pointer">← Volver a los resultados (${lastSearch.results.length})</button>`
+      );
+      document.getElementById("btn-back-results").addEventListener("click", () => {
+        renderSearchResults(lastSearch.query, lastSearch.results);
+      });
+    }
+
+    function renderSearchResults(query, results) {
+      lastSearch = { query, results };
+      const MAX = 30;
+      resultCard.className = "bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 text-left transition-all";
+      resultCard.innerHTML = `
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+          ${results.length} resultados para “${escapeHtml(query)}”
+        </p>
+        <div id="search-results-list" class="divide-y divide-slate-100"></div>
+        ${
+          results.length > MAX
+            ? `<p class="mt-3 text-xs text-slate-500">Se muestran los primeros ${MAX}. Escribí más palabras para afinar la búsqueda.</p>`
+            : ""
+        }`;
+
+      const list = document.getElementById("search-results-list");
+      results.slice(0, MAX).forEach((p) => {
+        const r = getPriceSummary(p);
+        const esOferta = r.kind !== "regular";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "w-full flex items-center justify-between gap-3 py-3 text-left hover:bg-slate-50 transition cursor-pointer";
+        btn.innerHTML = `
+          <span class="min-w-0">
+            <span class="block text-sm font-semibold text-slate-900">
+              ${p.es_combo ? '<span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-600 text-white align-middle">COMBO</span>' : ""}${escapeHtml(p.nombre)}
+            </span>
+            <span class="block text-xs font-mono text-slate-400">${escapeHtml(p.codigo_barras)}</span>
+          </span>
+          <span class="shrink-0 text-right">
+            <span class="block text-base font-black ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.price)}</span>
+            ${esOferta ? `<span class="block text-[11px] font-bold text-emerald-700">${escapeHtml(r.label)}</span>` : ""}
+          </span>`;
+        btn.addEventListener("click", () => showProductCard(p, true));
+        list.appendChild(btn);
+      });
+    }
+
     searchForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const val = searchInput.value.trim();
-      renderResultCard(val, { raw: val, lookup: val, stripped: false });
+      const meta = { raw: val, lookup: val, stripped: false };
+
+      // 1) Si es un código de barras o interno exacto, va directo al producto
+      if (!val || findProduct([val], false)) {
+        renderResultCard(val, meta);
+        return;
+      }
+      // 2) Si no, se busca en las descripciones (también encuentra combos por alguno de sus productos)
+      const results = searchByText(val);
+      if (results.length === 1) {
+        lastSearch = { query: val, results };
+        showProductCard(results[0], false);
+      } else if (results.length > 1) {
+        renderSearchResults(val, results);
+      } else {
+        renderResultCard(val, meta);
+      }
     });
 
     async function startCamera() {
