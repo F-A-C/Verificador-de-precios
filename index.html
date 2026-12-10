@@ -40,7 +40,7 @@
           Verificador de Precios y Ofertas
         </h1>
         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Escaneá un código de barras, buscá por texto o cargá tu Excel de 4 hojas.
+          Escaneá un código de barras, buscá por texto o cargá tu Excel con ofertas y lista de precios.
         </p>
       </div>
 
@@ -181,13 +181,13 @@
         </div>
       </section>
 
-      <!-- Importación multi-hoja de 4 hojas (.xlsx) -->
+      <!-- Importación multi-hoja (.xlsx): 4 hojas de ofertas + hoja de productos -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">Importar Excel (.xlsx) de 4 hojas</h2>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Importar Excel (.xlsx) de 5 hojas</h2>
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Lee <strong>mensual</strong> (13 cols), <strong>destacado</strong> (13 cols), <strong>combo</strong> (10 cols) y <strong>pdp</strong> (13 cols).
+              Lee <strong>mensual</strong> (13 cols), <strong>destacado</strong> (13 cols), <strong>combo</strong> (10 cols) y <strong>pdp</strong> (13 cols) son las ofertas. <strong>productos</strong> (4 cols: código interno, código de barras, descripción, precio) es la lista de precios de todo lo demás.
             </p>
           </div>
 
@@ -197,7 +197,7 @@
               type="button"
               class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
             >
-              Descargar plantilla 4 hojas (.xlsx)
+              Descargar plantilla 5 hojas (.xlsx)
             </button>
             <button
               id="btn-clear-offers"
@@ -226,7 +226,7 @@
         </div>
 
         <div id="import-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-          Listo para importar tu archivo .xlsx con las hojas <strong>mensual</strong>, <strong>destacado</strong>, <strong>combo</strong> y <strong>pdp</strong>.
+          Listo para importar tu archivo .xlsx con las hojas <strong>mensual</strong>, <strong>destacado</strong>, <strong>combo</strong>, <strong>pdp</strong> y <strong>productos</strong> (la de productos es opcional).
         </div>
       </section>
 
@@ -447,6 +447,36 @@
     // =========================================================================
     // PERSISTENCIA EN LOCALSTORAGE
     // =========================================================================
+    // Forma completa de un producto. Al guardar se omiten los campos vacíos para ocupar menos espacio.
+    const PRODUCT_SHAPE = {
+      codigo_interno: "",
+      codigo_proveedor: "",
+      codigo_barras: "",
+      nombre: "",
+      precio_regular: 0,
+      en_oferta: false,
+      precio_oferta: null,
+      ahorro_cu: null,
+      dtos_cu: "",
+      llevando: "",
+      concepto: "",
+      desde: "",
+      hasta: "",
+      sector: "",
+      origen: "",
+      es_combo: false
+    };
+
+    function compactProduct(p) {
+      const out = {};
+      Object.keys(p).forEach((k) => {
+        const v = p[k];
+        if (v === "" || v === null || v === undefined || v === false) return;
+        out[k] = v;
+      });
+      return out;
+    }
+
     function loadProducts() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -455,18 +485,21 @@
           return DEFAULT_PRODUCTS.map((p) => ({ ...p }));
         }
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : DEFAULT_PRODUCTS.map((p) => ({ ...p }));
+        return Array.isArray(parsed) ? parsed.map((p) => ({ ...PRODUCT_SHAPE, ...p })) : DEFAULT_PRODUCTS.map((p) => ({ ...p }));
       } catch (err) {
         console.error("Error leyendo productos desde localStorage:", err);
         return DEFAULT_PRODUCTS.map((p) => ({ ...p }));
       }
     }
 
+    // Devuelve true si se guardó; false si el navegador no tiene espacio.
     function saveProducts(list) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.map(compactProduct)));
+        return true;
       } catch (err) {
         console.error("Error guardando productos en localStorage:", err);
+        return false;
       }
     }
 
@@ -1115,6 +1148,36 @@
       };
     }
 
+    function parseProductosRow(row, sheetLabel) {
+      // 0: Código interno, 1: Código de barras, 2: Descripción, 3: Precio
+      const codInterno = String(row[0] ?? "").trim();
+      const codBarrasRaw = String(row[1] ?? "").trim();
+      const nombre = String(row[2] ?? "").trim();
+      const precio = parseNumOrNull(row[3]);
+
+      const keyCode = codBarrasRaw || codInterno;
+      if (!keyCode) return null;
+
+      return {
+        codigo_interno: codInterno,
+        codigo_proveedor: "",
+        codigo_barras: keyCode,
+        nombre,
+        precio_regular: precio ?? 0,
+        en_oferta: false,
+        precio_oferta: null,
+        ahorro_cu: null,
+        dtos_cu: "",
+        llevando: "",
+        concepto: "",
+        desde: "",
+        hasta: "",
+        sector: "",
+        origen: sheetLabel,
+        es_combo: false
+      };
+    }
+
     function parseCombo10ColRow(row, sheetLabel) {
       // 0: Código Interno, 1: Código Proveedor, 2: Código Proveedor, 3: Código de Barras,
       // 4: Artículo, 5: PVP CU, 6: Oferta CU, 7: Ahorro CU, 8: Desde, 9: HASTA
@@ -1216,6 +1279,7 @@
           const sheetDestacado = findSheetByNameOrIndex(workbook, "destacado", 1);
           const sheetCombo = findSheetByNameOrIndex(workbook, "combo", 2);
           const sheetPdp = findSheetByNameOrIndex(workbook, "pdp", 3);
+          const sheetProductos = findSheetByNameOrIndex(workbook, "productos", 4);
 
           const rowsMensual = sheetToMatrix(sheetMensual)
             .map((r) => parse13ColRow(r, "mensual"))
@@ -1230,8 +1294,14 @@
             .map((r) => parse13ColRow(r, "pdp"))
             .filter(Boolean);
 
+          const rowsProductos = sheetToMatrix(sheetProductos)
+            .map((r) => parseProductosRow(r, "productos"))
+            .filter(Boolean);
+
           const mergedMap = new Map();
-          const allParsed = [...rowsMensual, ...rowsDestacado, ...rowsCombo, ...rowsPdp];
+          // Las ofertas van primero y la lista de productos al final: así su descripción y su
+          // precio regular son los que quedan, y las ofertas se conservan encima.
+          const allParsed = [...rowsMensual, ...rowsDestacado, ...rowsCombo, ...rowsPdp, ...rowsProductos];
 
           allParsed.forEach((item) => {
             const k = String(item.codigo_barras).trim().toLowerCase();
@@ -1249,7 +1319,7 @@
           }
 
           products = finalList;
-          saveProducts(products);
+          const guardado = saveProducts(products);
           renderCatalogTable();
           renderQuickSamples();
 
@@ -1258,11 +1328,17 @@
             • <strong>mensual:</strong> ${rowsMensual.length} filas ·
             <strong>destacado:</strong> ${rowsDestacado.length} filas ·
             <strong>combo:</strong> ${rowsCombo.length} filas ·
-            <strong>pdp:</strong> ${rowsPdp.length} filas<br/>
+            <strong>pdp:</strong> ${rowsPdp.length} filas ·
+            <strong>productos:</strong> ${rowsProductos.length} filas<br/>
             • <strong>Total unificado en catálogo:</strong> ${finalList.length} artículos/combos.
+            ${
+              guardado
+                ? ""
+                : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (catálogo demasiado grande). Funciona ahora, pero se perderá al cerrar o recargar la página.</strong>'
+            }
           `;
         } catch (err) {
-          console.error("Error importando Excel de 4 hojas:", err);
+          console.error("Error importando Excel:", err);
           importFeedback.textContent = "Error al leer el archivo .xlsx. Verificá que las hojas y columnas coincidan con el formato esperado.";
         } finally {
           excelFileInput.value = "";
@@ -1369,13 +1445,20 @@
           ["1004", "P-04", "779123400551", "Galletitas Surtidas 400g", 1650, 1320, 330, "20%", "3", "Llevá 3", "01/12/2026", "15/12/2026", "Almacén"]
         ];
 
+        const productosData = [
+          ["Código interno", "Código de barras", "Descripción", "Precio"],
+          ["2001", "779000000011", "Fideos Spaghetti 500g", 1450],
+          ["2002", "779000000028", "Arroz Largo Fino 1kg", 1900]
+        ];
+
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(mensualData), "mensual");
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(destacadoData), "destacado");
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(comboData), "combo");
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(pdpData), "pdp");
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(productosData), "productos");
 
-        window.XLSX.writeFile(wb, "plantilla_4_hojas_verificador.xlsx");
-        importFeedback.textContent = "Plantilla plantilla_4_hojas_verificador.xlsx descargada con las 4 hojas.";
+        window.XLSX.writeFile(wb, "plantilla_5_hojas_verificador.xlsx");
+        importFeedback.textContent = "Plantilla plantilla_5_hojas_verificador.xlsx descargada con las 5 hojas.";
       } catch (err) {
         console.error("Error generando plantilla Excel:", err);
         importFeedback.textContent = "No se pudo descargar la plantilla Excel.";
