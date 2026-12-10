@@ -157,28 +157,12 @@
     <!-- ===================================================================== -->
     <main id="view-admin" class="hidden space-y-5">
 
-      <!-- Regla de escaneo de cámara (activada por defecto) -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div class="flex items-start sm:items-center justify-between gap-4">
-          <div class="space-y-1">
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">Regla de escaneo de cámara</h2>
-            <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Elimina siempre el último dígito del código leído por la cámara antes de buscar en la base (cuando tiene más de 1 carácter).
-            </p>
-          </div>
-
-          <label for="toggle-strip-last" class="inline-flex items-center cursor-pointer shrink-0 pt-1 sm:pt-0">
-            <input id="toggle-strip-last" type="checkbox" class="sr-only peer" checked />
-            <span
-              class="w-12 h-7 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-200 rounded-full peer peer-checked:bg-blue-600 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-6 after:w-6 after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"
-            ></span>
-            <span class="sr-only">Borrar siempre el último dígito al escanear</span>
-          </label>
-        </div>
-
-        <div id="strip-status-text" class="rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-blue-50 text-blue-800 border border-blue-200">
-          Activo: al escanear se eliminará siempre el último carácter.
-        </div>
+      <!-- Búsqueda de códigos escaneados (automática) -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-2">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Búsqueda por código de barras</h2>
+        <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+          Al escanear o escribir un código largo (8 dígitos o más), la app busca primero el <strong>código completo</strong> y, si no lo encuentra, lo busca <strong>sin el último dígito</strong>. No hace falta configurar nada.
+        </p>
       </section>
 
       <!-- Importación multi-hoja (.xlsx): 4 hojas de ofertas + hoja de productos -->
@@ -375,8 +359,7 @@
     // CONSTANTES Y DATOS DE EJEMPLO
     // =========================================================================
     const STORAGE_KEY = "verificador_precios_productos_v2";
-    const STRIP_KEY = "verificador_precios_borrar_ultimo_v1";
-
+    
     const DEFAULT_PRODUCTS = [
       {
         codigo_interno: "1001",
@@ -511,29 +494,10 @@
       }
     }
 
-    function loadStripSetting() {
-      try {
-        const saved = localStorage.getItem(STRIP_KEY);
-        if (saved === null) return true;
-        return saved === "true";
-      } catch {
-        return true;
-      }
-    }
-
-    function saveStripSetting(val) {
-      try {
-        localStorage.setItem(STRIP_KEY, String(Boolean(val)));
-      } catch (err) {
-        console.error("Error guardando regla de escaneo:", err);
-      }
-    }
-
     // =========================================================================
     // ESTADO Y ELEMENTOS DEL DOM
     // =========================================================================
     let products = loadProducts();
-    let stripLastDigit = loadStripSetting();
     let html5QrCode = null;
     let isScanning = false;
     let lastScanCode = "";
@@ -555,8 +519,6 @@
     const resultCard = document.getElementById("result-card");
     const quickSamples = document.getElementById("quick-samples");
 
-    const toggleStripLast = document.getElementById("toggle-strip-last");
-    const stripStatusText = document.getElementById("strip-status-text");
 
     const excelFileInput = document.getElementById("excel-file-input");
     const importFeedback = document.getElementById("import-feedback");
@@ -607,6 +569,22 @@
         .replace(",", ".");
       const n = Number(cleaned);
       return Number.isFinite(n) ? n : null;
+    }
+
+    /**
+     * Descuentos: una celda de Excel con formato % llega como 0.16 y debe mostrarse "16%".
+     * Los números menores a 1 se multiplican por 100; los demás ya se entienden como porcentaje (16 → "16%").
+     * Un texto que ya trae el símbolo ("16%") se deja igual.
+     */
+    function formatPercentCell(val) {
+      if (val === undefined || val === null) return "";
+      let num = null;
+      if (typeof val === "number") num = val;
+      else if (/^\s*\d+([.,]\d+)?\s*$/.test(String(val))) num = Number(String(val).replace(",", "."));
+      if (num === null) return String(val).trim();
+      if (!Number.isFinite(num) || num <= 0) return "";
+      const pct = num < 1 ? num * 100 : num;
+      return `${Math.round(pct * 100) / 100}%`;
     }
 
     function formatDateCell(val) {
@@ -662,20 +640,25 @@
     }
 
     /**
-     * Elimina siempre el último carácter cuando la lectura proviene de cámara
-     * y la regla está activa (si el código tiene más de 1 carácter).
+     * Códigos a probar para un código leído o escrito: primero el completo y, si es un código
+     * numérico largo (8 dígitos o más), también sin el último dígito. El mínimo de 8 evita que un
+     * código interno corto ("1001") termine coincidiendo con otro producto ("100").
      */
+    function codeCandidates(code) {
+      const cleaned = String(code || "").trim();
+      return /^\d{8,}$/.test(cleaned) ? [cleaned, cleaned.slice(0, -1)] : [cleaned];
+    }
+
     function applyScanRule(rawCode, fromCamera) {
       const cleaned = String(rawCode || "").trim();
-      if (!fromCamera) {
-        return { raw: cleaned, lookup: cleaned, stripped: false, fromCamera: false, candidates: [cleaned] };
-      }
-      // Se prueba primero el código tal cual lo leyó la cámara y, si no está, sin el último dígito.
-      if (stripLastDigit && cleaned.length > 1) {
-        const sinUltimo = cleaned.slice(0, -1);
-        return { raw: cleaned, lookup: sinUltimo, stripped: true, fromCamera: true, candidates: [cleaned, sinUltimo] };
-      }
-      return { raw: cleaned, lookup: cleaned, stripped: false, fromCamera: true, candidates: [cleaned] };
+      const candidates = codeCandidates(cleaned);
+      return {
+        raw: cleaned,
+        lookup: candidates[candidates.length - 1],
+        stripped: candidates.length > 1,
+        fromCamera: Boolean(fromCamera),
+        candidates
+      };
     }
 
     /** Para comparar códigos numéricos ignorando ceros a la izquierda ("0779..." = "779..."). */
@@ -827,7 +810,7 @@
       const found = hit ? hit.product : null;
 
       let codeInfoHtml;
-      if (meta.fromCamera) {
+      if (meta.fromCamera || candidates.length > 1) {
         const sinUltimo = meta.stripped && (!hit || hit.matched !== meta.raw);
         codeInfoHtml =
           hit && sinUltimo
@@ -870,7 +853,7 @@
       const extraBits = [];
       if (found.sector) extraBits.push(`Sector: <strong>${escapeHtml(found.sector)}</strong>`);
       if (isOffer) {
-        if (found.dtos_cu) extraBits.push(`Dtos. CU: <strong>${escapeHtml(found.dtos_cu)}</strong>`);
+        if (found.dtos_cu) extraBits.push(`Dtos. CU: <strong>${escapeHtml(formatPercentCell(found.dtos_cu))}</strong>`);
         if (ahorroVal !== null && ahorroVal > 0) {
           extraBits.push(`Ahorro CU: <strong>${formatMoney(ahorroVal)}</strong>`);
         }
@@ -1058,17 +1041,6 @@
       });
     }
 
-    function syncStripUI() {
-      toggleStripLast.checked = stripLastDigit;
-      if (stripLastDigit) {
-        stripStatusText.className = "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-blue-50 text-blue-800 border border-blue-200";
-        stripStatusText.textContent = "Activo: al escanear se eliminará siempre el último carácter.";
-      } else {
-        stripStatusText.className = "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 border border-slate-200";
-        stripStatusText.textContent = "Desactivado: se buscará el código completo tal como lo lea la cámara.";
-      }
-    }
-
     function resetProductForm() {
       productForm.reset();
       formHeading.textContent = "Agregar o actualizar producto";
@@ -1092,14 +1064,7 @@
       viewScanner.classList.add("hidden");
       tabAdmin.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
       tabScanner.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
-      syncStripUI();
       renderCatalogTable();
-    });
-
-    toggleStripLast.addEventListener("change", () => {
-      stripLastDigit = toggleStripLast.checked;
-      saveStripSetting(stripLastDigit);
-      syncStripUI();
     });
 
     // Búsqueda por texto: sin tildes ni mayúsculas, y la descripción debe contener TODAS las palabras.
@@ -1184,10 +1149,10 @@
     searchForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const val = searchInput.value.trim();
-      const meta = { raw: val, lookup: val, stripped: false };
+      const meta = applyScanRule(val, false);
 
-      // 1) Si es un código de barras o interno exacto, va directo al producto
-      if (!val || findProduct([val], false)) {
+      // 1) Si es un código de barras o interno (completo o sin el último dígito), va directo al producto
+      if (!val || findProduct(meta.candidates, false)) {
         renderResultCard(val, meta);
         return;
       }
@@ -1352,7 +1317,7 @@
       const precioRegular = parseNumOrNull(row[4]);
       const precioOferta = parseNumOrNull(row[5]);
       const ahorroCu = parseNumOrNull(row[6]);
-      const dtosCu = String(row[7] ?? "").trim();
+      const dtosCu = formatPercentCell(row[7]);
       const llevando = String(row[8] ?? "").trim();
       const concepto = String(row[9] ?? "").trim();
       const desde = formatDateCell(row[10]);
@@ -1815,7 +1780,6 @@
     // =========================================================================
     // INICIALIZACIÓN
     // =========================================================================
-    syncStripUI();
     renderQuickSamples();
     renderCatalogTable();
   </script>
