@@ -1398,5 +1398,13 @@
     renderQuickSamples();
     renderCatalogTable();
   </script>
+  <script>
+    // Guarda la app para usarla sin conexión (requiere HTTPS o localhost; no funciona desde file://)
+    if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch((err) => console.error("No se pudo registrar el service worker:", err));
+      });
+    }
+  </script>
 </body>
 </html>
