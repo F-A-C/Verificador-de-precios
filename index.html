@@ -823,7 +823,7 @@
     // =========================================================================
     let audioCtx = null;
     let popupTimer = null;
-    const SCAN_POPUP_MS = 5000; // cuánto dura el mensaje en pantalla
+    const SCAN_POPUP_MS = 10000; // cuánto dura el mensaje en pantalla (10 segundos)
 
     /** Prepara el audio. Hay que llamarlo desde un toque del usuario (botón "Activar cámara"). */
     function ensureAudio() {
@@ -887,7 +887,7 @@
       if (el) el.classList.add("hidden");
     }
 
-    /** Mensaje a pantalla completa con el precio. Se cierra solo a los 5 segundos o al tocarlo. */
+    /** Mensaje a pantalla completa con el precio. Se cierra solo a los 10 segundos o al tocarlo. */
     function showScanPopup(product, rawCode) {
       const el = document.getElementById("scan-popup");
       const box = document.getElementById("scan-popup-box");
