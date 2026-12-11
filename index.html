@@ -1328,18 +1328,87 @@
       return copia;
     }
 
+    /** Pasa un texto a una forma "como suena", para que Milcau = Milkaut, servesa = cerveza, etc. */
+    function phonetic(t) {
+      return normalizeText(t)
+        .replace(/ch/g, "x")
+        .replace(/qu/g, "c")
+        .replace(/k/g, "c")
+        .replace(/c(?=[ei])/g, "s")
+        .replace(/g(?=[ei])/g, "j")
+        .replace(/z/g, "s")
+        .replace(/v/g, "b")
+        .replace(/w/g, "u")
+        .replace(/ll/g, "y")
+        .replace(/h/g, "")
+        .replace(/([a-z])\1+/g, "$1");
+    }
+    const phoneticCache = new WeakMap();
+    function phoneticName(p) {
+      let v = phoneticCache.get(p);
+      if (v === undefined) {
+        v = phonetic(p.nombre);
+        phoneticCache.set(p, v);
+      }
+      return v;
+    }
+    /** Distancia de edición entre dos palabras cortas (letras de más, de menos o cambiadas). */
+    function editDistance(a, b) {
+      if (Math.abs(a.length - b.length) > 2) return 3;
+      let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+      for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) {
+          cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        prev = cur;
+      }
+      return prev[b.length];
+    }
+    /**
+     * Busca por descripción. Primero exacta, después "como suena" (k/c, v/b, z/s, h muda...),
+     * y si todavía no hay nada, tolera una o dos letras equivocadas. El arreglo devuelto trae
+     * la propiedad aproximada = true solo cuando hubo que tolerar letras equivocadas.
+     */
     function searchByText(query) {
       const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
       if (!tokens.length) return [];
       const q = tokens.join(" ");
+      const ptokens = phonetic(query).split(/\s+/).filter(Boolean);
       const found = [];
       for (const p of products) {
         const n = normalizeText(p.nombre);
-        if (tokens.every((t) => n.includes(t))) found.push({ p, n });
+        if (tokens.every((t) => n.includes(t))) found.push({ p, n, rank: Number(n.startsWith(q)) + 1 });
+        else {
+          const pn = phoneticName(p);
+          if (ptokens.every((t) => pn.includes(t))) {
+            found.push({ p, n, rank: 0 });
+          }
+        }
+      }
+      let aproximada = false;
+      if (!found.length && ptokens.some((t) => t.length >= 3)) {
+        // Sin coincidencias: se aceptan palabras parecidas (hasta 1 letra de diferencia, 2 si la palabra es larga)
+        for (const p of products) {
+          const palabras = phoneticName(p).split(/[^a-z0-9]+/).filter(Boolean);
+          let total = 0;
+          const ok = ptokens.every((t) => {
+            if (t.length < 3) return palabras.some((w) => w.startsWith(t));
+            const tol = t.length >= 7 ? 2 : 1;
+            const mejor = Math.min(...palabras.map((w) => Math.min(editDistance(t, w.slice(0, t.length)), editDistance(t, w))));
+            total += mejor;
+            return mejor <= tol;
+          });
+          // Cuanto menos diferencia total, más arriba en la lista
+          if (ok) found.push({ p, n: normalizeText(p.nombre), rank: -total });
+        }
+        aproximada = found.length > 0;
       }
       // Primero los que empiezan con lo escrito, después el resto por orden alfabético
-      found.sort((a, b) => Number(b.n.startsWith(q)) - Number(a.n.startsWith(q)) || a.n.localeCompare(b.n));
-      return found.map((r) => r.p);
+      found.sort((a, b) => b.rank - a.rank || a.n.localeCompare(b.n));
+      const res = found.map((r) => r.p);
+      res.aproximada = aproximada;
+      return res;
     }
 
     let lastSearch = { query: "", results: [] };
@@ -1369,6 +1438,7 @@
         <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
           ${results.length} resultados para “${escapeHtml(query)}”
         </p>
+        ${results.aproximada ? '<p class="text-xs font-semibold text-amber-700 mb-1">Resultados aproximados: no hay una coincidencia exacta, se muestran nombres parecidos.</p>' : ""}
         <div id="search-results-list" class="divide-y divide-slate-100"></div>
         ${
           results.length > MAX
@@ -1378,7 +1448,7 @@
 
       const list = document.getElementById("search-results-list");
       results.slice(0, MAX).forEach((p) => {
-        const r = getPriceSummary(p);
+        const r = getPriceSummary(withSiblingOffer(p));
         const esOferta = r.kind !== "regular";
         const btn = document.createElement("button");
         btn.type = "button";
@@ -1937,6 +2007,7 @@
               }`;
           }
 
+          const avisosImport = checkOfferRows([...rowsMensual, ...rowsDestacado, ...rowsCombo, ...rowsPdp]);
           importFeedback.innerHTML = `
             <strong>Importación completada (${escapeHtml(file.name)}):</strong><br/>
             • <strong>mensual:</strong> ${rowsMensual.length} filas ·
@@ -1950,8 +2021,9 @@
                 ? ""
                 : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (catálogo demasiado grande). Funciona ahora, pero se perderá al cerrar o recargar la página.</strong>'
             }
+            ${avisosHtml(avisosImport, "<p class='mt-1'>No se publicó automáticamente. Si el archivo está bien, publicá con el botón <strong>Publicar catálogo</strong>.</p>")}
           `;
-          autoPublish(importFeedback);
+          if (!avisosImport.length) autoPublish(importFeedback);
         } catch (err) {
           console.error("Error importando Excel:", err);
           importFeedback.textContent = "Error al leer el archivo .xlsx. Verificá que las hojas y columnas coincidan con el formato esperado.";
@@ -2081,6 +2153,23 @@
 
     let lastSharedSync = 0;
     /** Dispositivos que no son administrador: se quedan con el catálogo publicado más reciente. */
+    const DIAS_AVISO_CATALOGO = 3;
+    /** Texto con la fecha del catálogo y, si es viejo, un aviso en color. */
+    function showCatalogAge(prefijo, iso) {
+      const fecha = formatPublishedDate(iso);
+      catalogStatus.className = "mt-3 text-[11px] text-slate-400";
+      if (!fecha) {
+        catalogStatus.textContent = "";
+        return;
+      }
+      const dias = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+      if (dias >= DIAS_AVISO_CATALOGO) {
+        catalogStatus.className = "mt-3 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2";
+        catalogStatus.textContent = `⚠ ${prefijo} (${fecha}). Hace ${dias} días que no se actualiza: los precios pueden estar desactualizados.`;
+      } else {
+        catalogStatus.textContent = `${prefijo} (${fecha})`;
+      }
+    }
     async function syncSharedCatalog() {
       if (isAdmin) return;
       lastSharedSync = Date.now();
@@ -2088,9 +2177,9 @@
       const fecha = formatPublishedDate(data ? data.actualizado : lsGet(SHARED_KEY));
       if (data) {
         if (lsGet(SHARED_KEY) !== data.actualizado) applySharedCatalog(data);
-        catalogStatus.textContent = `Catálogo actualizado el ${fecha}`;
+        showCatalogAge("Catálogo actualizado el", data.actualizado);
       } else {
-        catalogStatus.textContent = fecha ? `Sin conexión: se usa la última copia (${fecha})` : "";
+        showCatalogAge("Sin conexión: se usa la última copia del", lsGet(SHARED_KEY));
       }
     }
 
@@ -2311,6 +2400,20 @@
             .join("");
           const resto = stats.cambios.length - 10;
 
+          const bruscos = stats.cambios.filter((c) => Number(c.antes) > 0 && Math.abs(c.despues - c.antes) / c.antes > 0.5);
+          const avisosPrecios = [];
+          if (bruscos.length) {
+            avisosPrecios.push(
+              `<strong>${bruscos.length}</strong> precios cambiaron más de 50 %: ${escapeHtml(
+                bruscos
+                  .slice(0, 3)
+                  .map((c) => `${c.nombre} (${formatMoney(c.antes)} → ${formatMoney(c.despues)})`)
+                  .join("; ")
+              )}${bruscos.length > 3 ? "…" : ""}`
+            );
+          }
+          if (stats.sinPrecio) avisosPrecios.push(`<strong>${stats.sinPrecio}</strong> filas sin un precio válido (se ignoraron)`);
+          if (noEsHoy) avisosPrecios.push("la fecha del archivo no es la de hoy");
           priceFeedback.innerHTML = `
             <strong>Precios cargados (${escapeHtml(file.name)}):</strong><br/>
             • <strong>${stats.actualizados}</strong> actualizados (${stats.cambios.length} con cambio de precio) ·
@@ -2324,8 +2427,9 @@
             ${fechaHtml}
             ${lineas ? `<ul class="list-disc pl-5 mt-1.5 text-slate-700">${lineas}${resto > 0 ? `<li>y ${resto} cambios de precio más</li>` : ""}</ul>` : ""}
             ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
+            ${avisosHtml(avisosPrecios, "<p class='mt-1'>No se publicó automáticamente. Si el archivo está bien, publicá con el botón <strong>Publicar catálogo</strong>.</p>")}
           `;
-          autoPublish(priceFeedback);
+          if (!avisosPrecios.length) autoPublish(priceFeedback);
         } catch (err) {
           console.error("Error leyendo el Excel de precios:", err);
           priceFeedback.textContent = "Error al leer el archivo. Verificá que tenga las 6 columnas: código interno, código de barras, descripción, precio, fecha y sector.";
@@ -2342,6 +2446,47 @@
     const offersFileInput = document.getElementById("offers-file-input");
     const offersClearOld = document.getElementById("offers-clear-old");
     const offersFeedback = document.getElementById("offers-feedback");
+
+    /**
+     * Revisa las filas de ofertas de un Excel y devuelve avisos (texto HTML) sobre errores probables.
+     * Solo avisa: no cambia ni descarta nada.
+     */
+    function checkOfferRows(rows) {
+      const grupos = {
+        masCara: { txt: "con la oferta igual o más cara que el precio regular", items: [] },
+        sinPrecio: { txt: "marcadas como oferta pero sin precio de oferta", items: [] },
+        fechaMala: { txt: "con una fecha que no se entiende (Desde/Hasta)", items: [] },
+        fechasAlReves: { txt: "donde la fecha Hasta es anterior a la fecha Desde", items: [] },
+        descuentoGrande: { txt: "con más de 60 % de descuento (revisá que no sea un error de tipeo)", items: [] }
+      };
+      rows.forEach((r) => {
+        const nombre = String(r.nombre || r.codigo_barras || "").trim();
+        const reg = parseNumOrNull(r.precio_regular);
+        const of = parseNumOrNull(r.precio_oferta);
+        if (of !== null && of > 0 && reg !== null && reg > 0) {
+          if (of >= reg) grupos.masCara.items.push(nombre);
+          else if ((reg - of) / reg > 0.6) grupos.descuentoGrande.items.push(nombre);
+        }
+        if (r.en_oferta && !(of !== null && of > 0)) grupos.sinPrecio.items.push(nombre);
+        const d = r.desde ? parseDateAR(r.desde) : null;
+        const h = r.hasta ? parseDateAR(r.hasta) : null;
+        if ((r.desde && !d) || (r.hasta && !h)) grupos.fechaMala.items.push(nombre);
+        else if (d && h && h.getTime() < d.getTime()) grupos.fechasAlReves.items.push(nombre);
+      });
+      return Object.values(grupos)
+        .filter((g) => g.items.length)
+        .map((g) => `<strong>${g.items.length}</strong> filas ${g.txt}: ${escapeHtml(g.items.slice(0, 3).join("; "))}${g.items.length > 3 ? "…" : ""}`);
+    }
+
+    /** Arma el bloque de avisos para mostrar en el resumen (vacío si no hay avisos). */
+    function avisosHtml(lista, extra) {
+      if (!lista.length) return "";
+      return `<div class="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-amber-900">
+        <p class="font-bold">⚠ Revisá estos puntos del archivo:</p>
+        <ul class="list-disc pl-5 mt-1">${lista.map((l) => `<li>${l}</li>`).join("")}</ul>
+        ${extra || ""}
+      </div>`;
+    }
 
     /**
      * Aplica las ofertas del archivo al catálogo (modifica `products`):
@@ -2447,6 +2592,7 @@
           renderQuickSamples();
 
           const vencidas = todas.filter((r) => offerStatus(r) === "vencida").length;
+          const avisos = checkOfferRows(todas);
           offersFeedback.innerHTML = `
             <strong>Ofertas cargadas (${escapeHtml(file.name)}):</strong><br/>
             • <strong>mensual:</strong> ${rowsMensual.length} ·
@@ -2459,8 +2605,9 @@
             }
             ${vencidas ? `<br/><span class="font-bold text-amber-700">⚠ ${vencidas} filas del archivo ya tienen la oferta vencida (según su fecha "Hasta").</span>` : ""}
             ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
+            ${avisosHtml(avisos, "<p class='mt-1'>No se publicó automáticamente. Si el archivo está bien, publicá con el botón <strong>Publicar catálogo</strong>.</p>")}
           `;
-          autoPublish(offersFeedback);
+          if (!avisos.length) autoPublish(offersFeedback);
         } catch (err) {
           console.error("Error leyendo el Excel de ofertas:", err);
           offersFeedback.textContent = "Error al leer el archivo. Verificá que tenga las hojas mensual, destacado, combo y pdp.";
