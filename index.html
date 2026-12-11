@@ -1022,6 +1022,7 @@
           document.getElementById("p-offer-price").value = item.precio_oferta ?? "";
           document.getElementById("p-offer-label").value = item.concepto || "";
           document.getElementById("p-offer-active").checked = Boolean(item.en_oferta);
+          editingCode = String(item.codigo_barras).trim();
           formHeading.textContent = `Editando: ${item.nombre}`;
           btnCancelEdit.classList.remove("hidden");
           document.getElementById("p-code").focus();
@@ -1043,6 +1044,7 @@
 
     function resetProductForm() {
       productForm.reset();
+      editingCode = null;
       formHeading.textContent = "Agregar o actualizar producto";
       btnCancelEdit.classList.add("hidden");
     }
@@ -1243,6 +1245,63 @@
     // =========================================================================
     // ALTA / EDICIÓN MANUAL E IMPORTACIÓN MULTI-HOJA (4 HOJAS)
     // =========================================================================
+    // Código del producto que se está editando (para poder cambiarle el código sin duplicarlo)
+    let editingCode = null;
+
+    /**
+     * Arma el producto a guardar desde el formulario.
+     * Si ya existe, se conservan todos los datos que el formulario no muestra
+     * (código interno, sector, fechas, descuento, llevando, origen...) y solo se cambian los campos editados.
+     */
+    function buildProductFromForm(existing, f) {
+      if (!existing) {
+        return {
+          ...PRODUCT_SHAPE,
+          codigo_barras: f.codigo,
+          nombre: f.nombre,
+          precio_regular: f.precioRegular,
+          en_oferta: f.enOferta,
+          precio_oferta: f.precioOferta,
+          concepto: f.concepto,
+          origen: "manual"
+        };
+      }
+
+      const merged = {
+        ...PRODUCT_SHAPE,
+        ...existing,
+        codigo_barras: f.codigo,
+        nombre: f.nombre,
+        precio_regular: f.precioRegular,
+        en_oferta: f.enOferta,
+        precio_oferta: f.precioOferta,
+        concepto: f.concepto
+      };
+
+      const preciosCambiaron =
+        (Number(existing.precio_regular) || 0) !== f.precioRegular || parseNumOrNull(existing.precio_oferta) !== f.precioOferta;
+
+      if (!f.enOferta) {
+        // Se sacó la oferta: no deben quedar restos que sigan mostrándola
+        merged.concepto = "";
+        merged.ahorro_cu = null;
+        merged.dtos_cu = "";
+        merged.llevando = "";
+        merged.desde = "";
+        merged.hasta = "";
+      } else if (preciosCambiaron) {
+        // El ahorro y el descuento que venían del Excel ya no corresponden a los precios nuevos
+        if (f.precioOferta > 0 && f.precioRegular > f.precioOferta) {
+          merged.ahorro_cu = Math.round((f.precioRegular - f.precioOferta) * 100) / 100;
+          merged.dtos_cu = `${Math.round(((f.precioRegular - f.precioOferta) / f.precioRegular) * 100)}%`;
+        } else {
+          merged.ahorro_cu = null;
+          merged.dtos_cu = "";
+        }
+      }
+      return merged;
+    }
+
     productForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const codigo = document.getElementById("p-code").value.trim();
@@ -1254,34 +1313,34 @@
 
       if (!codigo || !nombre) return;
 
-      const entry = {
-        codigo_interno: "",
-        codigo_proveedor: "",
-        codigo_barras: codigo,
-        nombre,
-        precio_regular: precioRegular,
-        en_oferta: enOferta,
-        precio_oferta: precioOferta,
-        ahorro_cu: null,
-        dtos_cu: "",
-        llevando: "",
-        concepto,
-        desde: "",
-        hasta: "",
-        sector: "",
-        origen: "manual",
-        es_combo: false
-      };
+      const mismoCodigo = (p, c) => String(p.codigo_barras).trim() === c;
+      const idx = products.findIndex((p) => mismoCodigo(p, editingCode ?? codigo));
 
-      const idx = products.findIndex((p) => String(p.codigo_barras).trim() === codigo);
-      if (idx >= 0) products[idx] = { ...products[idx], ...entry };
+      // Si al editar se cambió el código por uno que ya usa otro producto, no se guarda
+      if (editingCode !== null && codigo !== editingCode && products.some((p) => mismoCodigo(p, codigo))) {
+        importFeedback.textContent = `No se guardó: el código ${codigo} ya pertenece a otro producto.`;
+        return;
+      }
+
+      const entry = buildProductFromForm(idx >= 0 ? products[idx] : null, {
+        codigo,
+        nombre,
+        precioRegular,
+        precioOferta,
+        concepto,
+        enOferta
+      });
+
+      if (idx >= 0) products[idx] = entry;
       else products.unshift(entry);
 
-      saveProducts(products);
+      const guardado = saveProducts(products);
       renderCatalogTable();
       renderQuickSamples();
       resetProductForm();
-      importFeedback.textContent = `Producto "${nombre}" guardado correctamente.`;
+      importFeedback.textContent = guardado
+        ? `Producto "${nombre}" ${idx >= 0 ? "actualizado" : "agregado"} correctamente.`
+        : "No se pudo guardar en este dispositivo (sin espacio). El cambio se perderá al recargar.";
     });
 
     function findSheetByNameOrIndex(workbook, targetName, fallbackIndex) {
