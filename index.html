@@ -939,7 +939,12 @@
         return { ...base, kind: "regular", label: "Precio regular", aviso, avisoTipo };
       }
       const pct = regular > 0 && oferta < regular ? Math.round(((regular - oferta) / regular) * 100) : null;
-      const lle = String(p.llevando ?? "").trim();
+      let lle = String(p.llevando ?? "").trim();
+      // "1 unidad", "unidad" o "1" es una oferta común: no se muestra como "llevando"
+      if (/^(1\s*)?(u|un|unid|unidad|unidades)\.?$|^1$/i.test(lle)) lle = "";
+      // "x kg" / "kg": el precio es por kilo
+      const porKg = /^(x\s*)?kg\.?$/i.test(lle);
+      if (porKg) lle = "";
       const units = parseUnits(lle);
       if (units) {
         const total = Math.round(oferta * units * 100) / 100;
@@ -961,7 +966,7 @@
         // Texto que no se pudo interpretar como cantidad (ej. "2x1"): se muestra tal cual, sin calcular totales
         return { ...base, kind: "llevando", price: oferta, pct, pill: `Llevando ${lle}`, label: `c/u llevando ${lle}` };
       }
-      return { ...base, kind: "oferta", price: oferta, pct, label: p.concepto || "OFERTA" };
+      return { ...base, kind: "oferta", price: oferta, pct, label: porKg ? "Precio por kg" : p.concepto || "OFERTA" };
     }
 
     function hideScanPopup() {
