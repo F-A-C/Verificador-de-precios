@@ -5,6 +5,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Verificador de Precios y Ofertas</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="icon" type="image/png" href="icono-192.png" />
+  <link rel="apple-touch-icon" href="icono-192.png" />
 
   <!-- Fuente Inter y librerías externas (Tailwind CSS, html5-qrcode y SheetJS) -->
   <link href="librerias/inter.css" rel="stylesheet" />
@@ -114,6 +118,16 @@
           <div id="reader" class="w-full"></div>
         </div>
 
+        <!-- Linterna y zoom (solo si la cámara lo permite) -->
+        <div id="cam-tools" class="hidden flex flex-wrap items-center gap-3">
+          <button id="btn-torch" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 cursor-pointer">🔦 Linterna</button>
+          <label class="hidden flex items-center gap-2 text-xs font-bold text-slate-600">
+            Zoom
+            <input id="zoom-range" type="range" min="1" max="5" step="0.1" value="1" class="w-40 accent-blue-600" />
+          </label>
+        </div>
+
+
         <!-- Formulario de búsqueda manual -->
         <form id="search-form" class="flex flex-col sm:flex-row gap-2.5">
           <input
@@ -138,6 +152,7 @@
           </p>
           <div id="quick-samples" class="flex flex-wrap gap-2"></div>
           <p id="catalog-status" class="mt-3 text-[11px] text-slate-400"></p>
+          <button id="btn-install" type="button" class="hidden mt-3 px-4 py-2 rounded-xl text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 cursor-pointer">📲 Instalar la app en este celular</button>
         </div>
       </section>
 
@@ -150,6 +165,15 @@
         <p class="text-slate-400 text-sm">
           Escaneá un producto o buscá un código para ver su precio, combos y ofertas.
         </p>
+      </section>
+
+      <!-- Últimos productos consultados -->
+      <section id="history-section" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Últimos consultados</h2>
+          <button id="btn-history-clear" type="button" class="text-xs font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Borrar</button>
+        </div>
+        <div id="history-list" class="divide-y divide-slate-100"></div>
       </section>
     </main>
 
@@ -275,6 +299,37 @@
 
         <div id="import-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
           Listo para importar tu archivo .xlsx con las hojas <strong>mensual</strong>, <strong>destacado</strong>, <strong>combo</strong>, <strong>pdp</strong> y <strong>productos</strong> (la de productos es opcional).
+        </div>
+      </section>
+
+      <!-- Deshacer la última carga -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Deshacer la última carga</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+            Antes de cada carga de Excel (ofertas, 5 hojas, precios del día) se guarda una copia del catálogo en este dispositivo. Si el archivo venía mal, podés volver a la versión anterior.
+          </p>
+        </div>
+        <p id="undo-info" class="text-xs sm:text-sm text-slate-700"></p>
+        <button id="btn-undo" type="button" disabled class="opacity-50 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-white shadow-sm transition cursor-pointer">
+          ↩ Volver a la versión anterior
+        </button>
+        <div id="undo-feedback"></div>
+      </section>
+
+      <!-- Códigos no encontrados -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Códigos no encontrados</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+            Los códigos que se escanearon o buscaron en <strong>este dispositivo</strong> y no estaban en el catálogo. Sirven para saber qué falta cargar en el Excel. Salen de la lista solos cuando el producto se carga.
+          </p>
+        </div>
+        <p id="notfound-info" class="text-xs sm:text-sm text-slate-700"></p>
+        <ul id="notfound-list" class="text-xs sm:text-sm max-h-64 overflow-y-auto divide-y divide-slate-100"></ul>
+        <div class="flex gap-2">
+          <button id="btn-notfound-copy" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer disabled:opacity-50">Copiar lista</button>
+          <button id="btn-notfound-clear" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer disabled:opacity-50">Borrar lista</button>
         </div>
       </section>
 
@@ -1042,6 +1097,11 @@
     // RENDERIZADO DE TARJETA DE RESULTADO
     // =========================================================================
     function renderResultCard(queryText, meta = {}) {
+      renderResultCardInner(queryText, meta);
+      afterResultCard(queryText, meta);
+    }
+
+    function renderResultCardInner(queryText, meta = {}) {
       const q = String(queryText || "").trim();
       if (!q) {
         resultCard.className = "bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 text-center transition-all";
@@ -1244,18 +1304,7 @@
       catalogTbody.querySelectorAll("[data-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const item = products[Number(btn.dataset.edit)];
-          if (!item) return;
-          document.getElementById("p-code").value = item.codigo_barras || "";
-          document.getElementById("p-name").value = item.nombre || "";
-          document.getElementById("p-price").value = item.precio_regular ?? "";
-          document.getElementById("p-offer-price").value = item.precio_oferta ?? "";
-          document.getElementById("p-offer-label").value = item.concepto || "";
-          document.getElementById("p-offer-active").checked = Boolean(item.en_oferta);
-          editingCode = String(item.codigo_barras).trim();
-          formHeading.textContent = `Editando: ${item.nombre}`;
-          btnCancelEdit.classList.remove("hidden");
-          document.getElementById("p-code").focus();
-          document.getElementById("product-form").scrollIntoView({ behavior: "smooth", block: "center" });
+          if (item) startEditProduct(item);
         });
       });
 
@@ -1269,6 +1318,178 @@
           renderQuickSamples();
         });
       });
+    }
+
+    /** Carga un producto en el formulario para editarlo (desde la tabla o desde el resultado del escáner). */
+    function startEditProduct(item) {
+      document.getElementById("p-code").value = item.codigo_barras || "";
+      document.getElementById("p-name").value = item.nombre || "";
+      document.getElementById("p-price").value = item.precio_regular ?? "";
+      document.getElementById("p-offer-price").value = item.precio_oferta ?? "";
+      document.getElementById("p-offer-label").value = item.concepto || "";
+      document.getElementById("p-offer-active").checked = Boolean(item.en_oferta);
+      editingCode = String(item.codigo_barras).trim();
+      formHeading.textContent = `Editando: ${item.nombre}`;
+      btnCancelEdit.classList.remove("hidden");
+      document.getElementById("p-code").focus();
+      document.getElementById("product-form").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    // =========================================================================
+    // HISTORIAL, CÓDIGOS NO ENCONTRADOS Y RESPALDO (deshacer)
+    // =========================================================================
+    const HIST_KEY = "verificador_historial_v1";
+    const NOHALLADOS_KEY = "verificador_no_encontrados_v1";
+
+    function leerJson(key, vacio) {
+      try {
+        const v = JSON.parse(lsGet(key) || "null");
+        return v ?? vacio;
+      } catch {
+        return vacio;
+      }
+    }
+
+    /** Anota en este dispositivo lo que se consultó y los códigos que no estaban en el catálogo. */
+    function registrarConsulta(hit, q, meta) {
+      const crudo = String(meta.raw || q || "").trim();
+      if (hit) {
+        const hist = leerJson(HIST_KEY, []).filter((h) => h.c !== hit.product.codigo_barras);
+        hist.unshift({ c: hit.product.codigo_barras, n: hit.product.nombre, t: Date.now() });
+        lsSet(HIST_KEY, JSON.stringify(hist.slice(0, 20)));
+      } else if (/^\d{6,}$/.test(crudo)) {
+        const mapa = leerJson(NOHALLADOS_KEY, {});
+        const prev = mapa[crudo] || { veces: 0 };
+        mapa[crudo] = { veces: prev.veces + 1, t: Date.now() };
+        // Máximo 200 códigos: se descartan los más viejos
+        const claves = Object.keys(mapa).sort((a, b) => mapa[b].t - mapa[a].t).slice(0, 200);
+        const nuevo = {};
+        claves.forEach((k) => (nuevo[k] = mapa[k]));
+        lsSet(NOHALLADOS_KEY, JSON.stringify(nuevo));
+      }
+    }
+
+    function renderHistory() {
+      const box = document.getElementById("history-list");
+      const sec = document.getElementById("history-section");
+      const hist = leerJson(HIST_KEY, []);
+      sec.classList.toggle("hidden", !hist.length);
+      box.innerHTML = "";
+      hist.forEach((h) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "w-full flex items-center justify-between gap-3 py-2.5 text-left hover:bg-slate-50 transition cursor-pointer";
+        const hora = new Date(h.t).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        btn.innerHTML = `<span class="min-w-0 text-sm font-semibold text-slate-800 truncate">${escapeHtml(h.n)}</span><span class="shrink-0 text-[11px] text-slate-400">${hora}</span>`;
+        btn.addEventListener("click", () => {
+          const p = products.find((x) => x.codigo_barras === h.c);
+          if (p) showProductCard(p, false);
+          else renderResultCard(h.c, { raw: h.c, lookup: h.c, stripped: false, candidates: [h.c] });
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+        box.appendChild(btn);
+      });
+    }
+
+    /** Se llama después de mostrar cada resultado: registra la consulta y agrega el botón de editar al administrador. */
+    function afterResultCard(queryText, meta) {
+      const q = String(queryText || "").trim();
+      if (!q) return;
+      const candidates = meta.candidates && meta.candidates.length ? meta.candidates : [q];
+      const hit = findProduct(candidates, !meta.fromCamera);
+      registrarConsulta(hit, q, meta);
+      renderHistory();
+      if (hit && isAdmin) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-blue-700 hover:bg-blue-50 transition cursor-pointer";
+        btn.textContent = "✎ Editar este producto";
+        btn.addEventListener("click", () => {
+          tabAdmin.click();
+          startEditProduct(hit.product);
+        });
+        resultCard.appendChild(btn);
+      }
+    }
+
+    function renderNotFound() {
+      const mapa = leerJson(NOHALLADOS_KEY, {});
+      // Si el código ya se cargó después, sale de la lista
+      const pendientes = Object.keys(mapa).filter((c) => !findProduct(applyScanRule(c, true).candidates, false));
+      const box = document.getElementById("notfound-list");
+      const info = document.getElementById("notfound-info");
+      pendientes.sort((a, b) => mapa[b].t - mapa[a].t);
+      info.textContent = pendientes.length
+        ? `${pendientes.length} códigos escaneados en este dispositivo que no están en el catálogo:`
+        : "No hay códigos pendientes. Acá aparecen los códigos que se escanean y no se encuentran.";
+      box.innerHTML = pendientes
+        .map((c) => {
+          const m = mapa[c];
+          const fecha = new Date(m.t).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+          return `<li class="flex justify-between gap-3 py-1"><span class="font-mono text-slate-800">${escapeHtml(c)}</span><span class="text-slate-400">${m.veces} ${m.veces === 1 ? "vez" : "veces"} · ${fecha}</span></li>`;
+        })
+        .join("");
+      document.getElementById("btn-notfound-copy").disabled = !pendientes.length;
+      document.getElementById("btn-notfound-clear").disabled = !pendientes.length;
+      return pendientes;
+    }
+
+    // ----- Respaldo antes de cada carga, para poder deshacer (se guarda en IndexedDB: tiene mucho más espacio) -----
+    function idbAbrir() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open("verificador_respaldo", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("r");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function idbGuardar(valor) {
+      const db = await idbAbrir();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("r", "readwrite");
+        tx.objectStore("r").put(valor, "ultimo");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    async function idbLeer() {
+      const db = await idbAbrir();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction("r").objectStore("r").get("ultimo");
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    /** Copia el catálogo tal como está ahora (antes de cambiarlo). */
+    function tomarRespaldo() {
+      return products.map((p) => ({ ...p }));
+    }
+    /** Guarda la copia como "la última", solo si la carga realmente cambió algo. */
+    function confirmarRespaldo(copia, etiqueta) {
+      if (!isAdmin || !copia || typeof indexedDB === "undefined") return;
+      idbGuardar({ ts: Date.now(), etiqueta, productos: copia }).then(refreshUndoUI, () => {});
+    }
+    function refreshUndoUI() {
+      const info = document.getElementById("undo-info");
+      const btn = document.getElementById("btn-undo");
+      if (typeof indexedDB === "undefined") {
+        info.textContent = "Este navegador no permite guardar copias para deshacer.";
+        btn.disabled = true;
+        return;
+      }
+      idbLeer().then(
+        (r) => {
+          btn.disabled = !r;
+          btn.classList.toggle("opacity-50", !r);
+          info.textContent = r
+            ? `Hay una copia del catálogo de antes de «${r.etiqueta}» (${formatPublishedDate(new Date(r.ts).toISOString())}, ${r.productos.length} productos).`
+            : "Todavía no hay una copia: se guarda sola antes de cada carga de Excel.";
+        },
+        () => {
+          info.textContent = "No se pudo leer la copia guardada.";
+          btn.disabled = true;
+        }
+      );
     }
 
     function resetProductForm() {
@@ -1291,6 +1512,7 @@
 
     tabAdmin.addEventListener("click", async () => {
       await stopCamera();
+      renderNotFound();
       viewAdmin.classList.remove("hidden");
       viewScanner.classList.add("hidden");
       tabAdmin.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
@@ -1530,6 +1752,7 @@
         );
 
         isScanning = true;
+        setupCamTools();
         btnStartCam.classList.add("hidden");
         btnStopCam.classList.remove("hidden");
         scannerStatus.textContent = "Cámara activa. Apuntá al código de barras.";
@@ -1543,6 +1766,7 @@
 
     async function stopCamera() {
       hideScanPopup();
+      camTools.classList.add("hidden");
       if (!html5QrCode || !isScanning) {
         readerWrapper.classList.add("hidden");
         btnStopCam.classList.add("hidden");
@@ -1972,6 +2196,7 @@
 
           const reemplazarTodo = importReplaceAll.checked || catalogIsDemo(products);
           let stats = null;
+          const copiaImport = tomarRespaldo();
           if (reemplazarTodo) {
             products = finalList;
           } else {
@@ -1980,6 +2205,7 @@
             stats = r.stats;
           }
           const huboCambios = reemplazarTodo || stats.nuevos > 0 || stats.actualizados > 0;
+          if (huboCambios) confirmarRespaldo(copiaImport, "importar el Excel de 5 hojas");
           const guardado = huboCambios ? saveProducts(products) : true;
           renderCatalogTable();
           renderQuickSamples();
@@ -2374,8 +2600,10 @@
             return;
           }
 
+          const copiaPrecios = tomarRespaldo();
           const stats = applyPriceUpdates(rows, priceAddNew.checked);
           const huboCambios = stats.actualizados + stats.nuevos > 0;
+          if (huboCambios) confirmarRespaldo(copiaPrecios, "actualizar los precios del día");
           const guardado = huboCambios ? saveProducts(products) : true;
           renderCatalogTable();
           renderQuickSamples();
@@ -2585,8 +2813,10 @@
             return;
           }
 
+          const copiaOfertas = tomarRespaldo();
           const stats = applyOffersOnly(todas, offersClearOld.checked);
           const huboCambios = stats.nuevos + stats.actualizados + stats.quitadas > 0;
+          if (huboCambios) confirmarRespaldo(copiaOfertas, "cargar las ofertas");
           const guardado = huboCambios ? saveProducts(products) : true;
           renderCatalogTable();
           renderQuickSamples();
@@ -2619,6 +2849,7 @@
     });
 
     btnClearOffers.addEventListener("click", () => {
+      confirmarRespaldo(tomarRespaldo(), "limpiar las ofertas");
       products = products.map((p) => ({
         ...p,
         en_oferta: false,
@@ -2736,6 +2967,7 @@
     });
 
     btnResetDemo.addEventListener("click", () => {
+      confirmarRespaldo(tomarRespaldo(), "restaurar los productos de ejemplo");
       products = DEFAULT_PRODUCTS.map((p) => ({ ...p }));
       saveProducts(products);
       renderCatalogTable();
@@ -2747,6 +2979,110 @@
     // =========================================================================
     // INICIALIZACIÓN
     // =========================================================================
+    document.getElementById("btn-undo").addEventListener("click", async () => {
+      const fb = document.getElementById("undo-feedback");
+      try {
+        const r = await idbLeer();
+        if (!r) return;
+        const fecha = formatPublishedDate(new Date(r.ts).toISOString());
+        if (!window.confirm(`¿Volver al catálogo de antes de «${r.etiqueta}» (${fecha})?\n\nLos cambios hechos desde entonces se pierden (podés volver a deshacer para recuperarlos).`)) return;
+        const actual = tomarRespaldo();
+        products = r.productos.map((p) => ({ ...PRODUCT_SHAPE, ...p }));
+        const guardado = saveProducts(products);
+        await idbGuardar({ ts: Date.now(), etiqueta: "volver atrás", productos: actual });
+        renderCatalogTable();
+        renderQuickSamples();
+        refreshUndoUI();
+        fb.className = "text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5";
+        fb.innerHTML = `<strong>Listo:</strong> el catálogo volvió a la versión de antes de «${escapeHtml(r.etiqueta)}» (${r.productos.length} productos).${
+          guardado ? "" : ' <strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo.</strong>'
+        }`;
+        autoPublish(fb);
+      } catch (err) {
+        console.error("Error al deshacer:", err);
+        fb.textContent = "No se pudo volver atrás.";
+      }
+    });
+
+    document.getElementById("btn-notfound-copy").addEventListener("click", async () => {
+      const lista = renderNotFound().join("\n");
+      try {
+        await navigator.clipboard.writeText(lista);
+        document.getElementById("notfound-info").textContent = "Lista copiada. Pegala donde la necesites.";
+      } catch {
+        window.prompt("Copiá la lista de códigos:", lista.replace(/\n/g, " "));
+      }
+    });
+    document.getElementById("btn-notfound-clear").addEventListener("click", () => {
+      lsRemove(NOHALLADOS_KEY);
+      renderNotFound();
+    });
+    document.getElementById("btn-history-clear").addEventListener("click", () => {
+      lsRemove(HIST_KEY);
+      renderHistory();
+    });
+
+    // ----- Linterna y zoom de la cámara -----
+    const camTools = document.getElementById("cam-tools");
+    const btnTorch = document.getElementById("btn-torch");
+    const zoomRange = document.getElementById("zoom-range");
+    let torchOn = false;
+    function setupCamTools() {
+      camTools.classList.add("hidden");
+      btnTorch.classList.add("hidden");
+      zoomRange.parentElement.classList.add("hidden");
+      torchOn = false;
+      try {
+        const caps = html5QrCode.getRunningTrackCameraCapabilities();
+        const torch = caps.torchFeature();
+        if (torch.isSupported()) {
+          btnTorch.classList.remove("hidden");
+          btnTorch.textContent = "🔦 Linterna: apagada";
+          btnTorch.onclick = async () => {
+            try {
+              torchOn = !torchOn;
+              await torch.apply(torchOn);
+              btnTorch.textContent = `🔦 Linterna: ${torchOn ? "encendida" : "apagada"}`;
+            } catch {
+              torchOn = !torchOn;
+            }
+          };
+        }
+        const zoom = caps.zoomFeature();
+        if (zoom.isSupported()) {
+          zoomRange.min = zoom.min();
+          zoomRange.max = zoom.max();
+          zoomRange.step = zoom.step() || 0.1;
+          zoomRange.value = zoom.value() ?? zoom.min();
+          zoomRange.parentElement.classList.remove("hidden");
+          zoomRange.oninput = () => zoom.apply(Number(zoomRange.value)).catch(() => {});
+        }
+        if (torch.isSupported() || zoom.isSupported()) camTools.classList.remove("hidden");
+      } catch {
+        // Esta cámara o navegador no permite linterna ni zoom
+      }
+    }
+
+    // ----- Instalar la app en el celular -----
+    let eventoInstalar = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      eventoInstalar = e;
+      document.getElementById("btn-install").classList.remove("hidden");
+    });
+    document.getElementById("btn-install").addEventListener("click", async () => {
+      if (!eventoInstalar) return;
+      eventoInstalar.prompt();
+      await eventoInstalar.userChoice.catch(() => {});
+      eventoInstalar = null;
+      document.getElementById("btn-install").classList.add("hidden");
+    });
+    window.addEventListener("appinstalled", () => document.getElementById("btn-install").classList.add("hidden"));
+
+    renderHistory();
+    refreshUndoUI();
+    renderNotFound();
+
     renderQuickSamples();
     renderCatalogTable();
 
