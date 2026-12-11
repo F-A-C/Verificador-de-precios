@@ -1,6 +1,6 @@
 // Service worker: deja la app y sus librerías guardadas para usarla sin conexión.
 // Al cambiar archivos, subí el número de VERSION para que los celulares actualicen la copia.
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `verificador-precios-${VERSION}`;
 
 const ARCHIVOS = [
@@ -40,6 +40,9 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+
+  // El catálogo publicado siempre se pide a internet (la app guarda su propia copia)
+  if (new URL(req.url).pathname.endsWith("/catalogo.json")) return;
 
   // La página: primero la red (así llegan las actualizaciones); sin conexión, la copia guardada.
   if (req.mode === "navigate") {
