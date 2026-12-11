@@ -222,6 +222,34 @@
         </div>
       </section>
 
+      <!-- Actualización diaria de precios (Excel de 6 columnas) -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Actualizar precios del día</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Cargá el Excel con los cambios de precio (primera hoja). Columnas, en este orden:
+            <strong>código interno</strong>, <strong>código de barras</strong>, <strong>descripción</strong>, <strong>precio</strong>, <strong>fecha</strong> y <strong>sector</strong>.
+            Solo se cambia el precio de los productos que cambiaron; el resto del catálogo y las ofertas no se tocan.
+          </p>
+        </div>
+
+        <input
+          id="price-file-input"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer cursor-pointer"
+        />
+
+        <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+          <input id="price-add-new" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+          Agregar los productos del archivo que todavía no estén en el catálogo
+        </label>
+
+        <div id="price-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          Listo para cargar el archivo de precios del día.
+        </div>
+      </section>
+
       <!-- Alta o edición manual de producto -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
         <div class="flex items-center justify-between gap-2">
@@ -1648,6 +1676,169 @@
         }
       };
 
+      reader.readAsArrayBuffer(file);
+    });
+
+    // =========================================================================
+    // ACTUALIZACIÓN DIARIA DE PRECIOS (Excel de 6 columnas)
+    // =========================================================================
+    const priceFileInput = document.getElementById("price-file-input");
+    const priceAddNew = document.getElementById("price-add-new");
+    const priceFeedback = document.getElementById("price-feedback");
+
+    function parsePrecioRow(row) {
+      // 0: Código interno, 1: Código de barras, 2: Descripción, 3: Precio, 4: Fecha, 5: Sector
+      const codInterno = String(row[0] ?? "").trim();
+      const codBarras = String(row[1] ?? "").trim();
+      if (!codInterno && !codBarras) return null;
+      return {
+        codInterno,
+        codBarras,
+        nombre: String(row[2] ?? "").trim(),
+        precio: parseNumOrNull(row[3]),
+        fecha: formatDateCell(row[4]),
+        sector: String(row[5] ?? "").trim()
+      };
+    }
+
+    /**
+     * Aplica los precios del archivo al catálogo (modifica `products`).
+     * Solo toca el precio regular (y lo que depende de él), el sector y el código interno si faltaba.
+     */
+    function applyPriceUpdates(rows, addNew) {
+      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, sinPrecio: 0, noEncontrados: [], cambios: [] };
+
+      rows.forEach((r) => {
+        if (r.precio === null || r.precio <= 0) {
+          stats.sinPrecio++;
+          return;
+        }
+        const candidatos = [...codeCandidates(r.codBarras), r.codInterno].filter(Boolean);
+        const hit = findProduct(candidatos, false);
+
+        if (!hit) {
+          if (!addNew) {
+            stats.noEncontrados.push(r.nombre || r.codBarras || r.codInterno);
+            return;
+          }
+          const codigo = r.codBarras || r.codInterno;
+          products.unshift({
+            ...PRODUCT_SHAPE,
+            codigo_interno: r.codInterno,
+            codigo_barras: codigo,
+            nombre: r.nombre || `Artículo ${codigo}`,
+            precio_regular: r.precio,
+            sector: r.sector,
+            origen: "precios"
+          });
+          stats.nuevos++;
+          return;
+        }
+
+        const p = hit.product;
+        let cambio = false;
+
+        if (Number(p.precio_regular) !== r.precio) {
+          stats.cambios.push({ nombre: p.nombre, antes: p.precio_regular, despues: r.precio });
+          p.precio_regular = r.precio;
+          cambio = true;
+          // El ahorro y el descuento de una oferta dependen del precio regular
+          const oferta = parseNumOrNull(p.precio_oferta);
+          if (oferta !== null && oferta > 0) {
+            if (r.precio > oferta) {
+              p.ahorro_cu = Math.round((r.precio - oferta) * 100) / 100;
+              p.dtos_cu = `${Math.round(((r.precio - oferta) / r.precio) * 100)}%`;
+            } else {
+              p.ahorro_cu = null;
+              p.dtos_cu = "";
+            }
+          }
+        }
+        if (r.sector && r.sector !== p.sector) {
+          p.sector = r.sector;
+          cambio = true;
+        }
+        if (r.codInterno && !p.codigo_interno) {
+          p.codigo_interno = r.codInterno;
+          cambio = true;
+        }
+        if (cambio) stats.actualizados++;
+        else stats.sinCambios++;
+      });
+
+      return stats;
+    }
+
+    priceFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      if (typeof window.XLSX === "undefined") {
+        priceFeedback.textContent = "No se pudo cargar SheetJS (XLSX) para leer el archivo.";
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const workbook = window.XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = sheetToMatrix(sheet)
+            .map(parsePrecioRow)
+            .filter(Boolean);
+
+          if (!rows.length) {
+            priceFeedback.textContent = "No se encontraron filas con código en la primera hoja del archivo.";
+            return;
+          }
+
+          const stats = applyPriceUpdates(rows, priceAddNew.checked);
+          const huboCambios = stats.actualizados + stats.nuevos > 0;
+          const guardado = huboCambios ? saveProducts(products) : true;
+          renderCatalogTable();
+          renderQuickSamples();
+
+          // Fechas que trae el archivo, y aviso si alguna no es de hoy
+          const fechas = [...new Set(rows.map((r) => r.fecha).filter(Boolean))];
+          const hoy = new Date();
+          const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+          const noEsHoy = fechas.some((f) => {
+            const d = parseDateAR(f);
+            return !d || d.getTime() !== hoy0;
+          });
+          const fechaHtml = fechas.length
+            ? `<br/>• Fecha del archivo: <strong>${escapeHtml(fechas.slice(0, 3).join(", "))}${fechas.length > 3 ? "…" : ""}</strong>${
+                noEsHoy ? ' <span class="font-bold text-amber-700">(no es de hoy, revisá que sea el archivo correcto)</span>' : ""
+              }`
+            : "";
+
+          const lineas = stats.cambios
+            .slice(0, 10)
+            .map((c) => `<li>${escapeHtml(c.nombre)}: ${formatMoney(c.antes)} → <strong>${formatMoney(c.despues)}</strong></li>`)
+            .join("");
+          const resto = stats.cambios.length - 10;
+
+          priceFeedback.innerHTML = `
+            <strong>Precios cargados (${escapeHtml(file.name)}):</strong><br/>
+            • <strong>${stats.actualizados}</strong> actualizados (${stats.cambios.length} con cambio de precio) ·
+            <strong>${stats.sinCambios}</strong> sin cambios${stats.nuevos ? ` · <strong>${stats.nuevos}</strong> productos nuevos` : ""}
+            ${stats.sinPrecio ? `<br/>• <strong>${stats.sinPrecio}</strong> filas sin un precio válido (se ignoraron)` : ""}
+            ${
+              stats.noEncontrados.length
+                ? `<br/>• <strong>${stats.noEncontrados.length}</strong> no están en el catálogo (se ignoraron): ${escapeHtml(stats.noEncontrados.slice(0, 5).join(", "))}${stats.noEncontrados.length > 5 ? "…" : ""}`
+                : ""
+            }
+            ${fechaHtml}
+            ${lineas ? `<ul class="list-disc pl-5 mt-1.5 text-slate-700">${lineas}${resto > 0 ? `<li>y ${resto} cambios de precio más</li>` : ""}</ul>` : ""}
+            ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
+          `;
+        } catch (err) {
+          console.error("Error leyendo el Excel de precios:", err);
+          priceFeedback.textContent = "Error al leer el archivo. Verificá que tenga las 6 columnas: código interno, código de barras, descripción, precio, fecha y sector.";
+        } finally {
+          priceFileInput.value = "";
+        }
+      };
       reader.readAsArrayBuffer(file);
     });
 
