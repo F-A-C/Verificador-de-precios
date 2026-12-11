@@ -45,7 +45,7 @@
       </div>
 
       <!-- Pestañas principales -->
-      <nav aria-label="Navegación principal" class="grid grid-cols-2 sm:flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl shrink-0">
+      <nav id="main-nav" aria-label="Navegación principal" class="grid grid-cols-2 sm:flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl shrink-0">
         <button
           id="tab-scanner"
           type="button"
@@ -137,6 +137,7 @@
             Pruebas rápidas
           </p>
           <div id="quick-samples" class="flex flex-wrap gap-2"></div>
+          <p id="catalog-status" class="mt-3 text-[11px] text-slate-400"></p>
         </div>
       </section>
 
@@ -156,6 +157,61 @@
     <!-- VISTA 2: EXCEL Y GESTIÓN                                              -->
     <!-- ===================================================================== -->
     <main id="view-admin" class="hidden space-y-5">
+
+      <!-- Catálogo compartido: publicación en GitHub -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Catálogo compartido</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+            Al publicar, el catálogo de este dispositivo queda guardado en GitHub (<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">catalogo.json</code>) y todos los que abran el link lo usan. No incluye el código de proveedor. Los cambios tardan uno o dos minutos en verse.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input
+            id="gh-token-input"
+            type="password"
+            autocomplete="off"
+            placeholder="Clave de GitHub (github_pat_...)"
+            class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-mono"
+          />
+          <button id="btn-save-token" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer">Guardar clave</button>
+          <button id="btn-remove-token" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer">Quitar clave</button>
+        </div>
+        <p id="token-status" class="text-xs font-semibold text-slate-500"></p>
+
+        <details class="text-xs sm:text-sm text-slate-600">
+          <summary class="cursor-pointer font-bold text-blue-700">¿Cómo creo la clave?</summary>
+          <ol class="list-decimal pl-5 mt-2 space-y-1 leading-relaxed">
+            <li>En GitHub: tu foto → <strong>Settings</strong> → <strong>Developer settings</strong> → <strong>Personal access tokens</strong> → <strong>Fine-grained tokens</strong> → <strong>Generate new token</strong>.</li>
+            <li><strong>Repository access:</strong> "Only select repositories" y elegí solo <strong>Verificador-de-precios</strong>.</li>
+            <li><strong>Permissions → Repository permissions → Contents:</strong> "Read and write". Nada más.</li>
+            <li>Elegí una fecha de vencimiento larga, generá la clave y pegala acá. Queda guardada solo en este dispositivo.</li>
+          </ol>
+        </details>
+
+        <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+          <input id="auto-publish" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+          Publicar automáticamente después de importar un Excel o cargar los precios del día
+        </label>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-publish" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition cursor-pointer">Publicar catálogo ahora</button>
+          <button id="btn-pull" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer">Traer el catálogo publicado</button>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:text-sm text-slate-600">
+          <p class="font-bold text-slate-700">Link para compartir</p>
+          <div class="mt-1 flex flex-col sm:flex-row gap-2 sm:items-center">
+            <code id="share-link" class="flex-1 break-all font-mono text-xs"></code>
+            <button id="btn-copy-link" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 transition cursor-pointer">Copiar</button>
+          </div>
+        </div>
+
+        <div id="publish-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          Guardá la clave y publicá el catálogo para compartirlo.
+        </div>
+      </section>
 
       <!-- Búsqueda de códigos escaneados (automática) -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-2">
@@ -387,6 +443,42 @@
     // CONSTANTES Y DATOS DE EJEMPLO
     // =========================================================================
     const STORAGE_KEY = "verificador_precios_productos_v2";
+    // Catálogo compartido (se publica en el repositorio de GitHub y se lee desde la misma página)
+    const GH_REPO = "F-A-C/Verificador-de-precios";
+    const GH_BRANCH = "main";
+    const GH_PATH = "catalogo.json";
+    const ADMIN_KEY = "verificador_admin_v1";
+    const TOKEN_KEY = "verificador_gh_token_v1";
+    const AUTO_KEY = "verificador_auto_publicar_v1";
+    const SHARED_KEY = "verificador_catalogo_publicado_v1";
+    const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
+
+    function lsGet(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    }
+    function lsSet(key, val) {
+      try {
+        localStorage.setItem(key, val);
+      } catch {}
+    }
+    function lsRemove(key) {
+      try {
+        localStorage.removeItem(key);
+      } catch {}
+    }
+
+    // Modo administrador: se activa una vez abriendo el link con #admin (o si ya hay una clave guardada)
+    if (/admin/i.test(window.location.hash)) {
+      lsSet(ADMIN_KEY, "1");
+      try {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch {}
+    }
+    let isAdmin = lsGet(ADMIN_KEY) === "1" || Boolean(lsGet(TOKEN_KEY));
     
     const DEFAULT_PRODUCTS = [
       {
@@ -515,6 +607,7 @@
     function saveProducts(list) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(list.map(compactProduct)));
+        if (isAdmin) lsSet(DIRTY_KEY, "1");
         return true;
       } catch (err) {
         console.error("Error guardando productos en localStorage:", err);
@@ -1740,6 +1833,7 @@
                 : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (catálogo demasiado grande). Funciona ahora, pero se perderá al cerrar o recargar la página.</strong>'
             }
           `;
+          autoPublish(importFeedback);
         } catch (err) {
           console.error("Error importando Excel:", err);
           importFeedback.textContent = "Error al leer el archivo .xlsx. Verificá que las hojas y columnas coincidan con el formato esperado.";
@@ -1749,6 +1843,215 @@
       };
 
       reader.readAsArrayBuffer(file);
+    });
+
+    // =========================================================================
+    // CATÁLOGO COMPARTIDO (publicar en GitHub / leer lo publicado)
+    // =========================================================================
+    const publishFeedback = document.getElementById("publish-feedback");
+    const ghTokenInput = document.getElementById("gh-token-input");
+    const tokenStatus = document.getElementById("token-status");
+    const btnSaveToken = document.getElementById("btn-save-token");
+    const btnRemoveToken = document.getElementById("btn-remove-token");
+    const autoPublishBox = document.getElementById("auto-publish");
+    const btnPublish = document.getElementById("btn-publish");
+    const btnPull = document.getElementById("btn-pull");
+    const catalogStatus = document.getElementById("catalog-status");
+
+    const getGhToken = () => (lsGet(TOKEN_KEY) || "").trim();
+    const isDirty = () => lsGet(DIRTY_KEY) === "1";
+
+    function toBase64Utf8(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(bin);
+    }
+
+    /** Arma el contenido a publicar. No incluye el código de proveedor. */
+    function buildSharedPayload(list) {
+      const productos = list.map((p) => {
+        const c = compactProduct(p);
+        delete c.codigo_proveedor;
+        return c;
+      });
+      return { version: 1, actualizado: new Date().toISOString(), total: productos.length, productos };
+    }
+
+    function ghErrorMessage(status) {
+      if (status === 401) return "La clave no es válida o venció. Creá una nueva y guardala.";
+      if (status === 403 || status === 404) return "La clave no tiene permiso de escritura sobre el repositorio (Contents: Read and write).";
+      if (status === 409 || status === 422) return "El archivo cambió mientras se publicaba. Probá de nuevo.";
+      return `GitHub respondió con el error ${status}.`;
+    }
+
+    /** Sube catalogo.json al repositorio. Devuelve { ok, msg }. */
+    async function publishCatalog() {
+      const token = getGhToken();
+      if (!token) return { ok: false, msg: "Falta la clave de GitHub." };
+      if (!products.length) return { ok: false, msg: "No hay productos para publicar." };
+
+      const payload = buildSharedPayload(products);
+      const content = toBase64Utf8(JSON.stringify(payload));
+      const base = `https://api.github.com/repos/${GH_REPO}/contents`;
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+      };
+
+      try {
+        for (let intento = 0; intento < 2; intento++) {
+          // Se lista la carpeta raíz para obtener el "sha" del archivo actual (sirve aunque el archivo sea grande)
+          const lista = await fetch(`${base}/?ref=${GH_BRANCH}&t=${Date.now()}`, { headers, cache: "no-store" });
+          if (!lista.ok) return { ok: false, msg: ghErrorMessage(lista.status) };
+          const archivos = await lista.json();
+          const actual = Array.isArray(archivos) ? archivos.find((f) => f.name === GH_PATH) : null;
+
+          const put = await fetch(`${base}/${GH_PATH}`, {
+            method: "PUT",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: `Actualizar catálogo (${payload.total} productos)`,
+              content,
+              branch: GH_BRANCH,
+              ...(actual ? { sha: actual.sha } : {})
+            })
+          });
+          if (put.ok) {
+            lsRemove(DIRTY_KEY);
+            return { ok: true, msg: `Catálogo publicado: ${payload.total} productos. Los demás lo verán en uno o dos minutos.` };
+          }
+          if (put.status !== 409 && put.status !== 422) return { ok: false, msg: ghErrorMessage(put.status) };
+        }
+        return { ok: false, msg: ghErrorMessage(409) };
+      } catch (err) {
+        console.error("Error publicando el catálogo:", err);
+        return { ok: false, msg: "No se pudo conectar con GitHub. Revisá la conexión." };
+      }
+    }
+
+    /** Lee el catálogo publicado. Devuelve el objeto o null si no existe / no hay conexión. */
+    async function fetchSharedCatalog() {
+      try {
+        const r = await fetch(`${GH_PATH}?t=${Date.now()}`, { cache: "no-store" });
+        if (!r.ok) return null;
+        const data = await r.json();
+        return data && Array.isArray(data.productos) && data.actualizado ? data : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function applySharedCatalog(data) {
+      products = data.productos.map((p) => ({ ...PRODUCT_SHAPE, ...p }));
+      saveProducts(products);
+      lsSet(SHARED_KEY, data.actualizado);
+      lsRemove(DIRTY_KEY);
+      renderCatalogTable();
+      renderQuickSamples();
+    }
+
+    function formatPublishedDate(iso) {
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime())
+        ? ""
+        : d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+
+    let lastSharedSync = 0;
+    /** Dispositivos que no son administrador: se quedan con el catálogo publicado más reciente. */
+    async function syncSharedCatalog() {
+      if (isAdmin) return;
+      lastSharedSync = Date.now();
+      const data = await fetchSharedCatalog();
+      const fecha = formatPublishedDate(data ? data.actualizado : lsGet(SHARED_KEY));
+      if (data) {
+        if (lsGet(SHARED_KEY) !== data.actualizado) applySharedCatalog(data);
+        catalogStatus.textContent = `Catálogo actualizado el ${fecha}`;
+      } else {
+        catalogStatus.textContent = fecha ? `Sin conexión: se usa la última copia (${fecha})` : "";
+      }
+    }
+
+    /** Después de importar un Excel: publica solo si hay clave, está activado y hay cambios sin publicar. */
+    function autoPublish(feedbackEl) {
+      if (!isAdmin || !getGhToken() || !autoPublishBox.checked || !isDirty()) return;
+      const linea = document.createElement("p");
+      linea.className = "mt-2 text-xs font-semibold text-slate-600";
+      linea.textContent = "Publicando el catálogo compartido...";
+      feedbackEl.appendChild(linea);
+      publishCatalog().then((r) => {
+        linea.className = `mt-2 text-xs font-bold ${r.ok ? "text-emerald-700" : "text-rose-700"}`;
+        linea.textContent = r.ok ? `✓ ${r.msg}` : `⚠ No se publicó: ${r.msg}`;
+        refreshPublishUI();
+      });
+    }
+
+    function refreshPublishUI() {
+      const hayClave = Boolean(getGhToken());
+      tokenStatus.textContent = hayClave ? "✓ Clave guardada en este dispositivo." : "Todavía no hay una clave guardada.";
+      tokenStatus.className = `text-xs font-semibold ${hayClave ? "text-emerald-700" : "text-slate-500"}`;
+      btnRemoveToken.classList.toggle("hidden", !hayClave);
+      btnPublish.disabled = !hayClave;
+      btnPublish.classList.toggle("opacity-50", !hayClave);
+      const ultima = lsGet(SHARED_KEY);
+      publishFeedback.textContent = isDirty()
+        ? "Hay cambios sin publicar."
+        : ultima
+        ? `Todo publicado. Última versión: ${formatPublishedDate(ultima)}`
+        : "Guardá la clave y publicá el catálogo para compartirlo.";
+    }
+
+    btnSaveToken.addEventListener("click", () => {
+      const t = ghTokenInput.value.trim();
+      if (!t) return;
+      lsSet(TOKEN_KEY, t);
+      lsSet(ADMIN_KEY, "1");
+      isAdmin = true;
+      ghTokenInput.value = "";
+      refreshPublishUI();
+    });
+
+    btnRemoveToken.addEventListener("click", () => {
+      lsRemove(TOKEN_KEY);
+      refreshPublishUI();
+    });
+
+    autoPublishBox.addEventListener("change", () => lsSet(AUTO_KEY, autoPublishBox.checked ? "1" : "0"));
+
+    btnPublish.addEventListener("click", async () => {
+      publishFeedback.textContent = "Publicando...";
+      btnPublish.disabled = true;
+      const r = await publishCatalog();
+      refreshPublishUI();
+      publishFeedback.innerHTML = r.ok
+        ? `<strong class="text-emerald-700">✓ ${escapeHtml(r.msg)}</strong>`
+        : `<strong class="text-rose-700">⚠ No se publicó:</strong> ${escapeHtml(r.msg)}`;
+    });
+
+    btnPull.addEventListener("click", async () => {
+      if (!window.confirm("Se reemplazará el catálogo de este dispositivo por el que está publicado. ¿Continuar?")) return;
+      publishFeedback.textContent = "Buscando el catálogo publicado...";
+      const data = await fetchSharedCatalog();
+      if (!data) {
+        publishFeedback.textContent = "No hay un catálogo publicado o no se pudo leer.";
+        return;
+      }
+      applySharedCatalog(data);
+      refreshPublishUI();
+      publishFeedback.innerHTML = `<strong class="text-emerald-700">✓ Catálogo traído: ${data.productos.length} productos (${escapeHtml(formatPublishedDate(data.actualizado))}).</strong>`;
+    });
+
+    document.getElementById("btn-copy-link").addEventListener("click", async () => {
+      const link = document.getElementById("share-link").textContent;
+      try {
+        await navigator.clipboard.writeText(link);
+        document.getElementById("btn-copy-link").textContent = "¡Copiado!";
+        setTimeout(() => (document.getElementById("btn-copy-link").textContent = "Copiar"), 1500);
+      } catch {}
     });
 
     // =========================================================================
@@ -1904,6 +2207,7 @@
             ${lineas ? `<ul class="list-disc pl-5 mt-1.5 text-slate-700">${lineas}${resto > 0 ? `<li>y ${resto} cambios de precio más</li>` : ""}</ul>` : ""}
             ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
           `;
+          autoPublish(priceFeedback);
         } catch (err) {
           console.error("Error leyendo el Excel de precios:", err);
           priceFeedback.textContent = "Error al leer el archivo. Verificá que tenga las 6 columnas: código interno, código de barras, descripción, precio, fecha y sector.";
@@ -2045,6 +2349,20 @@
     // =========================================================================
     renderQuickSamples();
     renderCatalogTable();
+
+    // Catálogo compartido: modo administrador y sincronización
+    document.getElementById("share-link").textContent = window.location.origin + window.location.pathname;
+    autoPublishBox.checked = lsGet(AUTO_KEY) !== "0";
+    refreshPublishUI();
+    if (!isAdmin) {
+      // Los demás dispositivos solo consultan: no ven la pestaña de gestión
+      document.getElementById("main-nav").classList.add("hidden");
+      syncSharedCatalog();
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && Date.now() - lastSharedSync > 60000) syncSharedCatalog();
+      });
+      setInterval(syncSharedCatalog, 10 * 60 * 1000);
+    }
   </script>
   <!-- Mensaje a pantalla completa con el precio al escanear (toque para cerrar) -->
   <div id="scan-popup" class="hidden" role="status" aria-live="assertive" onclick="hideScanPopup()">
