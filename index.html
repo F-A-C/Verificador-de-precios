@@ -730,6 +730,7 @@
     // =========================================================================
     let audioCtx = null;
     let popupTimer = null;
+    const SCAN_POPUP_MS = 5000; // cuánto dura el mensaje en pantalla
 
     /** Prepara el audio. Hay que llamarlo desde un toque del usuario (botón "Activar cámara"). */
     function ensureAudio() {
@@ -743,24 +744,29 @@
 
     /** Pitido corto si se encontró el producto; dos tonos graves si no. */
     function beep(encontrado) {
+      ensureAudio();
       if (!audioCtx) return;
-      try {
-        const t0 = audioCtx.currentTime;
-        const tonos = encontrado ? [[1800, 0, 0.12]] : [[330, 0, 0.16], [240, 0.2, 0.24]];
-        tonos.forEach(([freq, inicio, dur]) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = "square";
-          osc.frequency.value = freq;
-          gain.gain.setValueAtTime(0.0001, t0 + inicio);
-          gain.gain.exponentialRampToValueAtTime(0.25, t0 + inicio + 0.01);
-          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + inicio + dur);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(t0 + inicio);
-          osc.stop(t0 + inicio + dur + 0.02);
-        });
-      } catch {}
+      const sonar = () => {
+        try {
+          const t0 = audioCtx.currentTime;
+          const tonos = encontrado ? [[1800, 0, 0.18]] : [[330, 0, 0.2], [240, 0.25, 0.3]];
+          tonos.forEach(([freq, inicio, dur]) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "square";
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.0001, t0 + inicio);
+            gain.gain.exponentialRampToValueAtTime(0.4, t0 + inicio + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + inicio + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t0 + inicio);
+            osc.stop(t0 + inicio + dur + 0.02);
+          });
+        } catch {}
+      };
+      if (audioCtx.state === "running") sonar();
+      else audioCtx.resume().then(sonar).catch(() => {});
     }
 
     /** Precio que corresponde mostrar hoy (misma regla que la tarjeta de resultado). */
@@ -788,38 +794,45 @@
       if (el) el.classList.add("hidden");
     }
 
-    /** Ventana flotante con el precio, por encima de la cámara. Se cierra sola o al tocarla. */
+    /** Mensaje a pantalla completa con el precio. Se cierra solo a los 5 segundos o al tocarlo. */
     function showScanPopup(product, rawCode) {
       const el = document.getElementById("scan-popup");
       const box = document.getElementById("scan-popup-box");
+      const bar = document.getElementById("scan-popup-bar");
       if (!el || !box) return;
 
       if (!product) {
-        box.className = "pointer-events-auto mx-auto max-w-sm rounded-2xl shadow-2xl border-2 border-amber-400 bg-amber-50 px-5 py-4 text-center cursor-pointer";
+        el.className = "fixed inset-0 z-50 flex items-center justify-center p-6 bg-amber-100 cursor-pointer";
         box.innerHTML = `
-          <p class="text-xs font-extrabold tracking-wide text-amber-900">NO ENCONTRADO</p>
-          <p class="mt-1 text-sm font-semibold text-slate-700">Código leído: <span class="font-mono">${escapeHtml(rawCode)}</span></p>
-          <p class="mt-1 text-xs text-slate-500">Consultá el precio en caja.</p>`;
+          <p class="text-2xl sm:text-4xl font-extrabold tracking-wide text-amber-900">NO ENCONTRADO</p>
+          <p class="mt-4 text-lg sm:text-2xl font-semibold text-slate-700">Código leído: <span class="font-mono">${escapeHtml(rawCode)}</span></p>
+          <p class="mt-3 text-base sm:text-xl text-slate-500">Consultá el precio en caja.</p>`;
       } else {
         const r = getPriceSummary(product);
         const esOferta = r.kind !== "regular";
-        box.className = `pointer-events-auto mx-auto max-w-sm rounded-2xl shadow-2xl border-2 px-5 py-4 text-center cursor-pointer ${
-          esOferta ? "border-emerald-500 bg-emerald-50" : "border-blue-300 bg-white"
-        }`;
+        el.className = `fixed inset-0 z-50 flex items-center justify-center p-6 cursor-pointer ${esOferta ? "bg-emerald-100" : "bg-white"}`;
         box.innerHTML = `
-          <p class="text-sm font-bold text-slate-800 leading-snug">${escapeHtml(product.nombre)}</p>
-          <p class="mt-1 text-4xl font-black ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.price)}</p>
-          <p class="mt-0.5 text-xs font-extrabold ${esOferta ? "text-emerald-800" : "text-blue-800"}">${escapeHtml(r.label)}</p>
+          <p class="text-xl sm:text-4xl font-bold text-slate-800 leading-snug">${product.es_combo ? '<span class="inline-block mr-2 px-3 py-0.5 rounded-full text-base sm:text-xl font-extrabold bg-violet-600 text-white align-middle">COMBO</span>' : ""}${escapeHtml(product.nombre)}</p>
+          <p class="mt-5 text-7xl sm:text-9xl font-black leading-none ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.price)}</p>
+          <p class="mt-4 text-xl sm:text-3xl font-extrabold ${esOferta ? "text-emerald-800" : "text-blue-800"}">${escapeHtml(r.label)}</p>
           ${
             r.kind === "llevando" && r.regular > 0
-              ? `<p class="mt-1 text-sm font-bold text-slate-700">Precio suelto (1 unidad): ${formatMoney(r.regular)}</p>`
+              ? `<p class="mt-4 text-lg sm:text-2xl font-bold text-slate-700">Precio suelto (1 unidad): ${formatMoney(r.regular)}</p>`
               : ""
           }`;
       }
 
-      el.classList.remove("hidden");
+      // Barra que se va vaciando para mostrar cuánto falta
+      if (bar) {
+        bar.style.transition = "none";
+        bar.style.width = "100%";
+        void bar.offsetWidth;
+        bar.style.transition = `width ${SCAN_POPUP_MS}ms linear`;
+        bar.style.width = "0%";
+      }
+
       clearTimeout(popupTimer);
-      popupTimer = setTimeout(hideScanPopup, 4500);
+      popupTimer = setTimeout(hideScanPopup, SCAN_POPUP_MS);
     }
 
     // =========================================================================
@@ -2033,9 +2046,12 @@
     renderQuickSamples();
     renderCatalogTable();
   </script>
-  <!-- Ventana flotante con el precio al escanear -->
-  <div id="scan-popup" class="hidden fixed inset-x-0 top-3 z-50 px-3 pointer-events-none" role="status" aria-live="polite">
-    <div id="scan-popup-box" onclick="hideScanPopup()"></div>
+  <!-- Mensaje a pantalla completa con el precio al escanear (toque para cerrar) -->
+  <div id="scan-popup" class="hidden" role="status" aria-live="assertive" onclick="hideScanPopup()">
+    <div id="scan-popup-box" class="w-full max-w-3xl text-center"></div>
+    <div class="absolute bottom-0 left-0 right-0 h-2 bg-black/10">
+      <div id="scan-popup-bar" class="h-full bg-slate-700/60" style="width:100%"></div>
+    </div>
   </div>
 
   <script>
