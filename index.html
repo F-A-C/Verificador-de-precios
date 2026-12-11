@@ -862,23 +862,79 @@
       else audioCtx.resume().then(sonar).catch(() => {});
     }
 
-    /** Precio que corresponde mostrar hoy (misma regla que la tarjeta de resultado). */
+    /** Cantidad de unidades de una oferta por cantidad: "3", "pack 6", "x6", "6 unidades", "Llevá 2" → número (mayor a 1). */
+    function parseUnits(txt) {
+      const t = String(txt ?? "").trim();
+      if (!t) return null;
+      const m =
+        t.match(/^(\d+)(?:\s*(?:u|un|unid|unidad|unidades)\.?)?$/i) ||
+        t.match(/^packs?\s*(?:de|x)?\s*(\d+)/i) ||
+        t.match(/^x\s*(\d+)$/i) ||
+        t.match(/^llev[aá]\s*(\d+)/i);
+      const n = m ? Number(m[1]) : null;
+      return n && n > 1 ? n : null;
+    }
+
+    function unitsLabel(n) {
+      return n === 6 ? "Pack de 6 unidades" : `Llevando ${n} unidades`;
+    }
+
+    function unitsTotalText(n, total) {
+      return n === 6 ? `El pack de 6 por ${formatMoney(total)}` : `Las ${n} unidades por ${formatMoney(total)}`;
+    }
+
+    /**
+     * Precio que corresponde mostrar hoy y cómo presentarlo:
+     * - regular: sin oferta vigente.
+     * - oferta: precio de oferta por 1 unidad, con % de descuento sobre el regular.
+     * - llevando: precio de oferta c/u llevando N unidades (o pack), con el total por las N.
+     */
     function getPriceSummary(p) {
       const regular = parseNumOrNull(p.precio_regular) ?? 0;
       const oferta = parseNumOrNull(p.precio_oferta);
       const ahorro = parseNumOrNull(p.ahorro_cu);
       const hayPrecioOferta = oferta !== null && oferta > 0 && (regular === 0 || oferta !== regular);
       const definida = Boolean(p.en_oferta) || hayPrecioOferta || Boolean(p.concepto || p.llevando || p.dtos_cu || (ahorro !== null && ahorro > 0));
-      const vigente = definida && offerStatus(p) === "vigente";
+      const estado = offerStatus(p);
+      const vigente = definida && estado === "vigente";
+      const base = { price: regular, regular, pct: null, units: null, total: null, pill: "", totalText: "", isPack: false, regularTotal: 0, aviso: "", avisoTipo: "" };
       if (!(vigente && hayPrecioOferta)) {
-        return { kind: "regular", price: regular, regular, label: "Precio regular" };
+        // Oferta vencida o que todavía no empezó: rige el precio regular, pero se avisa y con qué fecha
+        let aviso = "";
+        let avisoTipo = "";
+        if (definida && estado === "vencida") {
+          aviso = `La oferta${hayPrecioOferta ? ` de ${formatMoney(oferta)}` : ""} venció el ${p.hasta}`;
+          avisoTipo = "vencida";
+        } else if (definida && estado === "futura") {
+          aviso = `La oferta empieza el ${p.desde}`;
+          avisoTipo = "futura";
+        }
+        return { ...base, kind: "regular", label: "Precio regular", aviso, avisoTipo };
       }
+      const pct = regular > 0 && oferta < regular ? Math.round(((regular - oferta) / regular) * 100) : null;
       const lle = String(p.llevando ?? "").trim();
-      const num = /^\d+$/.test(lle) ? Number(lle) : null;
-      const condicional = lle !== "" && !(num !== null && num <= 1);
-      return condicional
-        ? { kind: "llevando", price: oferta, regular, label: `c/u llevando ${num ?? lle}` }
-        : { kind: "oferta", price: oferta, regular, label: p.concepto || "OFERTA" };
+      const units = parseUnits(lle);
+      if (units) {
+        const total = Math.round(oferta * units * 100) / 100;
+        return {
+          ...base,
+          kind: "llevando",
+          price: oferta,
+          pct,
+          units,
+          total,
+          pill: unitsLabel(units),
+          isPack: units === 6,
+          regularTotal: Math.round(regular * units * 100) / 100,
+          totalText: unitsTotalText(units, total),
+          label: units === 6 ? "precio por pack de 6" : `c/u llevando ${units}`
+        };
+      }
+      if (lle !== "" && !/^[01]$/.test(lle)) {
+        // Texto que no se pudo interpretar como cantidad (ej. "2x1"): se muestra tal cual, sin calcular totales
+        return { ...base, kind: "llevando", price: oferta, pct, pill: `Llevando ${lle}`, label: `c/u llevando ${lle}` };
+      }
+      return { ...base, kind: "oferta", price: oferta, pct, label: p.concepto || "OFERTA" };
     }
 
     function hideScanPopup() {
@@ -904,15 +960,37 @@
         const r = getPriceSummary(product);
         const esOferta = r.kind !== "regular";
         el.className = `fixed inset-0 z-50 flex items-center justify-center p-6 cursor-pointer ${esOferta ? "bg-emerald-100" : "bg-white"}`;
+
+        const nombre = `<p class="text-xl sm:text-4xl font-bold text-slate-800 leading-snug">${product.es_combo ? '<span class="inline-block mr-2 px-3 py-0.5 rounded-full text-base sm:text-xl font-extrabold bg-violet-600 text-white align-middle">COMBO</span>' : ""}${escapeHtml(product.nombre)}</p>`;
+        const pill = r.pill ? `<p class="mt-4"><span class="inline-block px-5 py-1.5 rounded-full text-lg sm:text-3xl font-extrabold tracking-wide bg-emerald-700 text-white">${escapeHtml(r.pill.toUpperCase())}</span></p>` : "";
+        const pct = r.pct ? `<p class="mt-2 text-2xl sm:text-5xl font-black text-emerald-800">${r.pct}% de descuento</p>` : "";
+        const aviso = r.aviso
+          ? `<p class="mt-5 inline-block text-xl sm:text-4xl font-extrabold rounded-2xl px-6 py-2 border-2 ${r.avisoTipo === "vencida" ? "text-rose-700 bg-rose-50 border-rose-300" : "text-slate-700 bg-slate-100 border-slate-300"}">${escapeHtml(r.aviso)}</p>`
+          : "";
+
+        let cuerpo;
+        if (r.isPack) {
+          // Pack (ej. cervezas por 6): precio grande = pack completo; el precio por unidad queda chico
+          cuerpo = `
+            ${r.regularTotal > 0 ? `<p class="mt-4 text-xl sm:text-3xl font-semibold text-slate-500">Precio regular del pack: <span class="line-through">${formatMoney(r.regularTotal)}</span></p>` : ""}
+            ${pct}
+            <p class="mt-3 text-7xl sm:text-9xl font-black leading-none text-emerald-700">${formatMoney(r.total)}</p>
+            <p class="mt-3 text-2xl sm:text-5xl font-extrabold text-emerald-800">precio por pack de ${r.units}</p>
+            <p class="mt-5 inline-block text-xl sm:text-4xl font-extrabold text-slate-800 bg-white border-2 border-emerald-400 rounded-2xl px-6 py-2">${formatMoney(r.price)} cada unidad</p>`;
+        } else {
+          cuerpo = `
+            ${esOferta && r.regular > 0 ? `<p class="mt-4 text-xl sm:text-3xl font-semibold text-slate-500">Precio regular${r.pill ? " (1 unidad)" : ""}: <span class="line-through">${formatMoney(r.regular)}</span></p>` : ""}
+            ${pct}
+            <p class="mt-3 text-7xl sm:text-9xl font-black leading-none ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.price)}${r.pill ? '<span class="text-3xl sm:text-5xl font-extrabold"> c/u</span>' : ""}</p>
+            ${r.totalText ? `<p class="mt-5 inline-block text-xl sm:text-4xl font-extrabold text-slate-800 bg-white border-2 border-emerald-400 rounded-2xl px-6 py-2">${escapeHtml(r.totalText)}</p>` : ""}`;
+        }
+
         box.innerHTML = `
-          <p class="text-xl sm:text-4xl font-bold text-slate-800 leading-snug">${product.es_combo ? '<span class="inline-block mr-2 px-3 py-0.5 rounded-full text-base sm:text-xl font-extrabold bg-violet-600 text-white align-middle">COMBO</span>' : ""}${escapeHtml(product.nombre)}</p>
-          <p class="mt-5 text-7xl sm:text-9xl font-black leading-none ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.price)}</p>
-          <p class="mt-4 text-xl sm:text-3xl font-extrabold ${esOferta ? "text-emerald-800" : "text-blue-800"}">${escapeHtml(r.label)}</p>
-          ${
-            r.kind === "llevando" && r.regular > 0
-              ? `<p class="mt-4 text-lg sm:text-2xl font-bold text-slate-700">Precio suelto (1 unidad): ${formatMoney(r.regular)}</p>`
-              : ""
-          }`;
+          ${nombre}
+          ${pill}
+          ${cuerpo}
+          ${aviso}
+          ${!esOferta ? '<p class="mt-4 text-xl sm:text-3xl font-extrabold text-blue-800">Precio regular</p>' : r.kind === "oferta" ? `<p class="mt-4 text-xl sm:text-3xl font-extrabold text-emerald-800">${escapeHtml(r.label)}</p>` : ""}`;
       }
 
       // Barra que se va vaciando para mostrar cuánto falta
@@ -978,16 +1056,10 @@
       const estado = offerStatus(found);
       const isOffer = ofertaDefinida && estado === "vigente";
 
-      // "Llevando N": el precio de oferta rige solo llevando N unidades o más.
-      const llevandoTxt = String(found.llevando ?? "").trim();
-      const llevandoNum = /^\d+$/.test(llevandoTxt) ? Number(llevandoTxt) : null;
-      const condicional = isOffer && llevandoTxt !== "" && !(llevandoNum !== null && llevandoNum <= 1);
-      const llevandoLabel = llevandoNum !== null ? `llevando ${llevandoNum}` : `llevando ${llevandoTxt}`;
-
       const extraBits = [];
       if (found.sector) extraBits.push(`Sector: <strong>${escapeHtml(found.sector)}</strong>`);
       if (isOffer) {
-        if (found.dtos_cu) extraBits.push(`Dtos. CU: <strong>${escapeHtml(formatPercentCell(found.dtos_cu))}</strong>`);
+        if (found.dtos_cu && !hasOfferPrice) extraBits.push(`Dtos. CU: <strong>${escapeHtml(formatPercentCell(found.dtos_cu))}</strong>`);
         if (ahorroVal !== null && ahorroVal > 0) {
           extraBits.push(`Ahorro CU: <strong>${formatMoney(ahorroVal)}</strong>`);
         }
@@ -1002,40 +1074,38 @@
             .join("")}</div>`
         : "";
 
-      const avisoEstadoHtml =
-        ofertaDefinida && estado === "vencida"
-          ? `<p class="mt-3 text-xs sm:text-sm font-bold text-rose-700">La oferta venció el ${escapeHtml(found.hasta)}. Rige el precio regular.</p>`
-          : ofertaDefinida && estado === "futura"
-          ? `<p class="mt-3 text-xs sm:text-sm font-bold text-slate-600">La oferta empieza el ${escapeHtml(found.desde)}. Hoy rige el precio regular.</p>`
-          : "";
+      const avisoR = getPriceSummary(found);
+      const avisoEstadoHtml = avisoR.aviso
+        ? `<p class="mt-3 inline-block rounded-xl px-3.5 py-1.5 text-sm sm:text-base font-extrabold ${
+            avisoR.avisoTipo === "vencida" ? "bg-rose-50 border border-rose-300 text-rose-700" : "bg-slate-100 border border-slate-300 text-slate-700"
+          }">${escapeHtml(avisoR.aviso)}. Rige el precio regular.</p>`
+        : "";
 
       const comboBadge = found.es_combo
         ? `<span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold bg-violet-600 text-white mr-1.5">COMBO</span>`
         : "";
 
       if (isOffer && hasOfferPrice) {
-        const discountPct =
-          regularVal > 0 && offerVal < regularVal
-            ? Math.round(((regularVal - offerVal) / regularVal) * 100)
-            : null;
-        const badgeText = found.concepto
-          ? found.concepto
-          : condicional
-          ? llevandoLabel.toUpperCase()
-          : discountPct
-          ? `${discountPct}% OFF`
-          : "EN OFERTA";
+        const r = getPriceSummary(found);
+        const badgeText = found.concepto || "EN OFERTA";
+        const pill = r.pill
+          ? `<span class="inline-block px-4 py-1.5 rounded-full text-sm sm:text-base font-extrabold tracking-wide bg-emerald-700 text-white">${escapeHtml(r.pill.toUpperCase())}</span>`
+          : "";
+        const pctHtml = r.pct ? `<span class="text-xl sm:text-2xl font-black text-emerald-800">${r.pct}% de descuento</span>` : "";
 
-        const priceHtml = condicional
-          ? `<span class="text-4xl sm:text-5xl font-black text-emerald-700">${formatMoney(offerVal)}</span>
-             <span class="text-sm sm:text-base font-extrabold text-emerald-800">c/u ${escapeHtml(llevandoLabel)}</span>
-             ${
-               regularVal > 0
-                 ? `<span class="mt-2 text-sm sm:text-base font-bold text-slate-800 bg-white border border-slate-300 rounded-xl px-3.5 py-1.5">Precio suelto (1 unidad): ${formatMoney(regularVal)}</span>`
-                 : ""
-             }`
-          : `${regularVal > 0 ? `<span class="text-sm sm:text-base line-through text-slate-400 font-semibold">Regular: ${formatMoney(regularVal)}</span>` : ""}
-             <span class="text-4xl sm:text-5xl font-black text-emerald-700">${formatMoney(offerVal)}</span>`;
+        // Pack (ej. cervezas por 6): el precio grande es el del PACK completo; el precio por unidad queda como dato chico
+        const priceBlock = r.isPack
+          ? `${pill}
+            ${r.regularTotal > 0 ? `<span class="text-sm sm:text-base text-slate-500 font-semibold">Precio regular del pack: <span class="line-through">${formatMoney(r.regularTotal)}</span></span>` : ""}
+            ${pctHtml}
+            <span class="text-4xl sm:text-6xl font-black text-emerald-700">${formatMoney(r.total)}</span>
+            <span class="text-base sm:text-xl font-extrabold text-emerald-800">precio por pack de ${r.units}</span>
+            <span class="mt-1 text-sm sm:text-base font-bold text-slate-700 bg-white border border-emerald-300 rounded-xl px-4 py-1.5">${formatMoney(offerVal)} cada unidad</span>`
+          : `${pill}
+            ${regularVal > 0 ? `<span class="text-sm sm:text-base text-slate-500 font-semibold">Precio regular${r.pill ? " (1 unidad)" : ""}: <span class="line-through">${formatMoney(regularVal)}</span></span>` : ""}
+            ${pctHtml}
+            <span class="text-4xl sm:text-6xl font-black text-emerald-700">${formatMoney(offerVal)}${r.pill ? '<span class="text-lg sm:text-2xl font-extrabold"> c/u</span>' : ""}</span>
+            ${r.totalText ? `<span class="mt-1 text-base sm:text-xl font-extrabold text-slate-800 bg-white border border-emerald-300 rounded-xl px-4 py-1.5">${escapeHtml(r.totalText)}</span>` : ""}`;
 
         resultCard.className = "bg-emerald-50 rounded-2xl shadow-sm border-2 border-emerald-500 p-6 sm:p-8 text-center transition-all";
         resultCard.innerHTML = `
@@ -1044,20 +1114,13 @@
             <span class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold tracking-wide bg-emerald-600 text-white">
               ${escapeHtml(badgeText)}
             </span>
-            ${
-              discountPct
-                ? `<span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-200/80 text-emerald-900">
-                    ${discountPct}% OFF${condicional ? " c/u" : ""}
-                  </span>`
-                : ""
-            }
           </div>
           <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">${escapeHtml(found.nombre)}</h3>
           <p class="text-xs font-mono text-slate-500 mt-1">
             Código en base: ${escapeHtml(found.codigo_barras)}${found.codigo_interno ? ` · Int: ${escapeHtml(found.codigo_interno)}` : ""}
           </p>
-          <div class="mt-4 flex flex-col items-center justify-center gap-1">
-            ${priceHtml}
+          <div class="mt-4 flex flex-col items-center justify-center gap-1.5">
+            ${priceBlock}
           </div>
           ${extraHtml}
           ${codeInfoHtml}
@@ -1124,7 +1187,7 @@
         const offerBadge =
           (p.en_oferta || (offerVal !== null && offerVal > 0)) && estadoOferta !== "vigente"
             ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">${
-                estadoOferta === "vencida" ? "Vencida" : "Futura"
+                estadoOferta === "vencida" ? `Vencida ${escapeHtml(p.hasta || "")}`.trim() : `Desde ${escapeHtml(p.desde || "")}`.trim()
               }</span>`
             : p.en_oferta || (offerVal !== null && offerVal > 0)
             ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${
@@ -1274,8 +1337,9 @@
             <span class="block text-xs font-mono text-slate-400">${escapeHtml(p.codigo_barras)}</span>
           </span>
           <span class="shrink-0 text-right">
-            <span class="block text-base font-black ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.price)}</span>
-            ${esOferta ? `<span class="block text-[11px] font-bold text-emerald-700">${escapeHtml(r.label)}</span>` : ""}
+            <span class="block text-base font-black ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.isPack ? r.total : r.price)}</span>
+            ${esOferta ? `<span class="block text-[11px] font-bold text-emerald-700">${escapeHtml(r.label)}${r.isPack ? ` (${formatMoney(r.price)} c/u)` : ""}</span>` : ""}
+            ${r.avisoTipo === "vencida" ? `<span class="block text-[11px] font-bold text-rose-700">Oferta vencida el ${escapeHtml(p.hasta)}</span>` : ""}
           </span>`;
         btn.addEventListener("click", () => showProductCard(p, true));
         list.appendChild(btn);
