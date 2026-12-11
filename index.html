@@ -1046,7 +1046,7 @@
 
       const candidates = meta.candidates && meta.candidates.length ? meta.candidates : [q];
       const hit = findProduct(candidates, !meta.fromCamera);
-      const found = hit ? hit.product : null;
+      const found = hit ? withSiblingOffer(hit.product) : null;
 
       let codeInfoHtml;
       if (meta.fromCamera || candidates.length > 1) {
@@ -1301,6 +1301,28 @@
         .replace(/[\u0300-\u036f]/g, "");
     }
 
+    /**
+     * Un mismo artículo puede tener varios códigos de barras y la oferta venir solo en uno.
+     * Si el producto no tiene oferta propia, toma la de otro producto con el mismo código interno
+     * (la vigente y, entre varias, la más barata). Devuelve una copia: no cambia lo guardado.
+     */
+    function withSiblingOffer(p) {
+      if (!p) return p;
+      const interno = String(p.codigo_interno || "").trim();
+      if (!interno || offerRank(p) >= 3) return p;
+      let mejor = p;
+      for (const x of products) {
+        if (x === p || String(x.codigo_interno || "").trim() !== interno) continue;
+        if (offerRank(x) > 0) mejor = pickOffer(mejor, x);
+      }
+      if (mejor === p) return p;
+      const copia = { ...p };
+      OFFER_FIELDS.forEach((f) => {
+        copia[f] = mejor[f];
+      });
+      return copia;
+    }
+
     function searchByText(query) {
       const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
       if (!tokens.length) return [];
@@ -1422,7 +1444,7 @@
             searchInput.value = hit ? hit.matched : info.lookup;
             renderResultCard(info.lookup, info);
             beep(Boolean(hit));
-            showScanPopup(hit ? hit.product : null, info.raw);
+            showScanPopup(hit ? withSiblingOffer(hit.product) : null, info.raw);
             if (navigator.vibrate) {
               try {
                 navigator.vibrate(80);
