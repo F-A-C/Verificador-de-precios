@@ -278,6 +278,33 @@
         </div>
       </section>
 
+      <!-- Cargar solo las ofertas (4 hojas) -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar solo las ofertas</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+            Excel con las 4 hojas de ofertas: <strong>mensual</strong>, <strong>destacado</strong> y <strong>pdp</strong> (13 columnas cada una) y <strong>combo</strong> (10 columnas).
+            Solo se cargan las ofertas: <strong>no se cambian los precios regulares ni los demás datos</strong> de los productos que ya están cargados.
+          </p>
+        </div>
+
+        <input
+          id="offers-file-input"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-amber-50 file:text-amber-800 hover:file:bg-amber-100 file:cursor-pointer cursor-pointer"
+        />
+
+        <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+          <input id="offers-clear-old" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer" />
+          <span>Quitar las ofertas anteriores que no estén en este archivo (así quedan solo las ofertas del archivo nuevo)</span>
+        </label>
+
+        <div id="offers-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          Listo para cargar el archivo de ofertas.
+        </div>
+      </section>
+
       <!-- Actualización diaria de precios (Excel de 6 columnas) -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
         <div>
@@ -2277,6 +2304,141 @@
           priceFeedback.textContent = "Error al leer el archivo. Verificá que tenga las 6 columnas: código interno, código de barras, descripción, precio, fecha y sector.";
         } finally {
           priceFileInput.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    // =========================================================================
+    // CARGAR SOLO LAS OFERTAS (4 hojas)
+    // =========================================================================
+    const offersFileInput = document.getElementById("offers-file-input");
+    const offersClearOld = document.getElementById("offers-clear-old");
+    const offersFeedback = document.getElementById("offers-feedback");
+
+    /**
+     * Aplica las ofertas del archivo al catálogo (modifica `products`):
+     * solo cambian los campos de oferta; el precio regular y el resto de los datos no se tocan.
+     */
+    function applyOffersOnly(rows, clearOthers) {
+      // Una sola oferta por producto aunque esté en varias hojas (gana la vigente y la más barata)
+      const porCodigo = new Map();
+      rows.forEach((it) => {
+        const k = productKey(it);
+        porCodigo.set(k, porCodigo.has(k) ? mergeProducts(porCodigo.get(k), it) : it);
+      });
+
+      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, quitadas: 0, total: porCodigo.size };
+      const tocados = new Set();
+
+      porCodigo.forEach((item) => {
+        const candidatos = [...codeCandidates(item.codigo_barras), item.codigo_interno].filter(Boolean);
+        const hit = findProduct(candidatos, false);
+
+        if (!hit) {
+          const nuevo = {
+            ...PRODUCT_SHAPE,
+            ...item,
+            nombre: item.nombre || `${item.es_combo ? "Combo" : "Artículo"} ${item.codigo_barras}`
+          };
+          products.unshift(nuevo);
+          tocados.add(nuevo);
+          stats.nuevos++;
+          return;
+        }
+
+        const p = hit.product;
+        tocados.add(p);
+        const antes = compactProduct(p);
+        OFFER_FIELDS.forEach((f) => {
+          p[f] = item[f];
+        });
+        p.es_combo = Boolean(p.es_combo || item.es_combo);
+        if (!p.sector && item.sector) p.sector = item.sector;
+        if (!p.codigo_interno && item.codigo_interno) p.codigo_interno = item.codigo_interno;
+        if (!(Number(p.precio_regular) > 0) && item.precio_regular > 0) p.precio_regular = item.precio_regular;
+        if (sameProduct(antes, p)) stats.sinCambios++;
+        else stats.actualizados++;
+      });
+
+      if (clearOthers) {
+        products.forEach((p) => {
+          if (tocados.has(p)) return;
+          const tieneOferta =
+            p.en_oferta || p.precio_oferta !== null || p.ahorro_cu !== null || p.dtos_cu || p.llevando || p.concepto || p.desde || p.hasta;
+          if (!tieneOferta) return;
+          p.en_oferta = false;
+          p.precio_oferta = null;
+          p.ahorro_cu = null;
+          p.dtos_cu = "";
+          p.llevando = "";
+          p.concepto = "";
+          p.desde = "";
+          p.hasta = "";
+          stats.quitadas++;
+        });
+      }
+      return stats;
+    }
+
+    offersFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      if (typeof window.XLSX === "undefined") {
+        offersFeedback.textContent = "No se pudo cargar SheetJS (XLSX) para leer el archivo.";
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const workbook = window.XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
+          const hoja = (nombre, i) => findSheetByNameOrIndex(workbook, nombre, i);
+          const leer13 = (sheet, etiqueta) =>
+            sheetToMatrix(sheet)
+              .map((r) => parse13ColRow(r, etiqueta))
+              .filter(Boolean);
+
+          const rowsMensual = leer13(hoja("mensual", 0), "mensual");
+          const rowsDestacado = leer13(hoja("destacado", 1), "destacado");
+          const rowsCombo = sheetToMatrix(hoja("combo", 2))
+            .map((r) => parseCombo10ColRow(r, "combo"))
+            .filter(Boolean);
+          const rowsPdp = leer13(hoja("pdp", 3), "pdp");
+          const todas = [...rowsMensual, ...rowsDestacado, ...rowsCombo, ...rowsPdp];
+
+          if (!todas.length) {
+            offersFeedback.textContent = "No se encontraron ofertas en las hojas del archivo (mensual, destacado, combo y pdp).";
+            return;
+          }
+
+          const stats = applyOffersOnly(todas, offersClearOld.checked);
+          const huboCambios = stats.nuevos + stats.actualizados + stats.quitadas > 0;
+          const guardado = huboCambios ? saveProducts(products) : true;
+          renderCatalogTable();
+          renderQuickSamples();
+
+          const vencidas = todas.filter((r) => offerStatus(r) === "vencida").length;
+          offersFeedback.innerHTML = `
+            <strong>Ofertas cargadas (${escapeHtml(file.name)}):</strong><br/>
+            • <strong>mensual:</strong> ${rowsMensual.length} ·
+            <strong>destacado:</strong> ${rowsDestacado.length} ·
+            <strong>combo:</strong> ${rowsCombo.length} ·
+            <strong>pdp:</strong> ${rowsPdp.length} filas<br/>
+            • <strong>${stats.actualizados}</strong> productos con la oferta actualizada ·
+            <strong>${stats.sinCambios}</strong> sin cambios${stats.nuevos ? ` · <strong>${stats.nuevos}</strong> productos nuevos` : ""}${
+              stats.quitadas ? ` · <strong>${stats.quitadas}</strong> ofertas anteriores quitadas` : ""
+            }
+            ${vencidas ? `<br/><span class="font-bold text-amber-700">⚠ ${vencidas} filas del archivo ya tienen la oferta vencida (según su fecha "Hasta").</span>` : ""}
+            ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
+          `;
+          autoPublish(offersFeedback);
+        } catch (err) {
+          console.error("Error leyendo el Excel de ofertas:", err);
+          offersFeedback.textContent = "Error al leer el archivo. Verificá que tenga las hojas mensual, destacado, combo y pdp.";
+        } finally {
+          offersFileInput.value = "";
         }
       };
       reader.readAsArrayBuffer(file);
