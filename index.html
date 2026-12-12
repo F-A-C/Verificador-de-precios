@@ -36,6 +36,7 @@
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen selection:bg-blue-600 selection:text-white">
+  <button id="btn-salir-cliente" type="button" aria-label="Salir del modo cliente (tocar 3 veces)" class="modo-cliente-only fixed top-2 right-2 z-[60] w-9 h-9 rounded-full bg-black/10 text-black/30 text-xs">✕</button>
   <!-- Contenedor principal -->
   <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
 
@@ -2074,7 +2075,11 @@
         );
 
         isScanning = true;
-        setupCamTools();
+        try {
+          setupCamTools(); // la linterna y el zoom son un extra: si fallan, la cámara sigue funcionando
+        } catch (err) {
+          console.error("Linterna/zoom no disponibles:", err);
+        }
         btnStartCam.classList.add("hidden");
         btnStopCam.classList.remove("hidden");
         scannerStatus.textContent = "Cámara activa. Apuntá al código de barras.";
@@ -3489,7 +3494,6 @@
       setInterval(syncSharedCatalog, 10 * 60 * 1000);
     }
   </script>
-  <button id="btn-salir-cliente" type="button" aria-label="Salir del modo cliente (tocar 3 veces)" class="modo-cliente-only fixed top-2 right-2 z-[60] w-9 h-9 rounded-full bg-black/10 text-black/30 text-xs">✕</button>
   <!-- Mensaje a pantalla completa con el precio al escanear (toque para cerrar) -->
   <div id="scan-popup" class="hidden" role="status" aria-live="assertive" onclick="hideScanPopup()">
     <div id="scan-popup-box" class="w-full max-w-3xl text-center"></div>
