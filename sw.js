@@ -1,11 +1,14 @@
 // Service worker: deja la app y sus librerías guardadas para usarla sin conexión.
 // Al cambiar archivos, subí el número de VERSION para que los celulares actualicen la copia.
-const VERSION = "v2";
+const VERSION = "v3";
 const CACHE = `verificador-precios-${VERSION}`;
 
 const ARCHIVOS = [
   "./",
   "index.html",
+  "manifest.webmanifest",
+  "icono-192.png",
+  "icono-512.png",
   "librerias/tailwind.js",
   "librerias/html5-qrcode.min.js",
   "librerias/xlsx.full.min.js",
