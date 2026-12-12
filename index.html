@@ -28,13 +28,19 @@
       }
     };
   </script>
+  <style>
+    /* Modo cliente: solo la cámara y el precio, sin menús ni buscador */
+    body.modo-cliente .oculto-cliente { display: none !important; }
+    .modo-cliente-only { display: none; }
+    body.modo-cliente .modo-cliente-only { display: block; }
+  </style>
 </head>
 <body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen selection:bg-blue-600 selection:text-white">
   <!-- Contenedor principal -->
   <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
 
     <!-- Encabezado con navegación por pestañas -->
-    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <header class="oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <div class="flex items-center gap-2">
           <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
@@ -129,7 +135,7 @@
 
 
         <!-- Formulario de búsqueda manual -->
-        <form id="search-form" class="flex flex-col sm:flex-row gap-2.5">
+        <form id="search-form" class="oculto-cliente flex flex-col sm:flex-row gap-2.5">
           <input
             id="search-input"
             type="text"
@@ -145,8 +151,13 @@
           </button>
         </form>
 
+        <div class="flex flex-wrap gap-2 oculto-cliente">
+          <button id="btn-cuenta" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🧾 Cuenta rápida</button>
+          <button id="btn-cliente" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🖥 Modo cliente (pantalla completa)</button>
+        </div>
+
         <!-- Botones de pruebas rápidas -->
-        <div class="pt-1 border-t border-slate-100">
+        <div class="oculto-cliente pt-1 border-t border-slate-100">
           <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
             Pruebas rápidas
           </p>
@@ -168,12 +179,27 @@
       </section>
 
       <!-- Últimos productos consultados -->
-      <section id="history-section" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+      <section id="history-section" class="hidden oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
         <div class="flex items-center justify-between mb-1">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Últimos consultados</h2>
           <button id="btn-history-clear" type="button" class="text-xs font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Borrar</button>
         </div>
         <div id="history-list" class="divide-y divide-slate-100"></div>
+      </section>
+
+      <!-- Cuenta rápida -->
+      <section id="cuenta-section" class="hidden oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Cuenta rápida</h2>
+          <button id="btn-cuenta-clear" type="button" class="text-xs font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Vaciar</button>
+        </div>
+        <p id="cuenta-vacia" class="text-sm text-slate-400 py-2">Escaneá productos y se van sumando acá.</p>
+        <div id="cuenta-list" class="divide-y divide-slate-100"></div>
+        <div class="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between">
+          <span class="text-sm font-bold text-slate-600">Total</span>
+          <span id="cuenta-total" class="text-2xl sm:text-3xl font-black text-slate-900">$ 0,00</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-400">Total orientativo: confirmá el importe final en caja.</p>
       </section>
     </main>
 
@@ -181,6 +207,19 @@
     <!-- VISTA 2: EXCEL Y GESTIÓN                                              -->
     <!-- ===================================================================== -->
     <main id="view-admin" class="hidden space-y-5">
+
+      <!-- Resumen del catálogo -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Resumen del catálogo</h2>
+        <div id="summary-box" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+        <p id="summary-publish" class="text-xs sm:text-sm text-slate-600"></p>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-clean-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Quitar las ofertas vencidas</button>
+          <button id="btn-export" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer">⬇ Exportar el catálogo a Excel</button>
+        </div>
+        <div id="summary-feedback"></div>
+      </section>
+
 
       <!-- Catálogo compartido: publicación en GitHub -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
@@ -993,6 +1032,7 @@
         }
         return { ...base, kind: "regular", label: "Precio regular", aviso, avisoTipo };
       }
+      base.vence = venceTexto(p);
       const pct = regular > 0 && oferta < regular ? Math.round(((regular - oferta) / regular) * 100) : null;
       let lle = String(p.llevando ?? "").trim();
       // "1 unidad", "unidad" o "1" es una oferta común: no se muestra como "llevando"
@@ -1031,7 +1071,7 @@
     }
 
     /** Mensaje a pantalla completa con el precio. Se cierra solo a los 10 segundos o al tocarlo. */
-    function showScanPopup(product, rawCode) {
+    function showScanPopup(product, rawCode, ms = SCAN_POPUP_MS) {
       const el = document.getElementById("scan-popup");
       const box = document.getElementById("scan-popup-box");
       const bar = document.getElementById("scan-popup-bar");
@@ -1077,6 +1117,7 @@
           ${pill}
           ${cuerpo}
           ${aviso}
+          ${r.vence ? `<p class="mt-4 text-xl sm:text-4xl font-extrabold text-amber-700">⏰ ${escapeHtml(r.vence)}</p>` : ""}
           ${!esOferta ? '<p class="mt-4 text-xl sm:text-3xl font-extrabold text-blue-800">Precio regular</p>' : r.kind === "oferta" ? `<p class="mt-4 text-xl sm:text-3xl font-extrabold text-emerald-800">${escapeHtml(r.label)}</p>` : ""}`;
       }
 
@@ -1085,12 +1126,12 @@
         bar.style.transition = "none";
         bar.style.width = "100%";
         void bar.offsetWidth;
-        bar.style.transition = `width ${SCAN_POPUP_MS}ms linear`;
+        bar.style.transition = `width ${ms}ms linear`;
         bar.style.width = "0%";
       }
 
       clearTimeout(popupTimer);
-      popupTimer = setTimeout(hideScanPopup, SCAN_POPUP_MS);
+      popupTimer = setTimeout(hideScanPopup, ms);
     }
 
     // =========================================================================
@@ -1149,6 +1190,12 @@
       const isOffer = ofertaDefinida && estado === "vigente";
 
       const extraBits = [];
+      const venceTxt = getPriceSummary(found).vence;
+      if (venceTxt) extraBits.push(`<span class="font-extrabold text-amber-700">⏰ ${escapeHtml(venceTxt)}</span>`);
+      if (esPorKg(found.nombre)) {
+        const pKg = isOffer && hasOfferPrice ? offerVal : regularVal;
+        if (pKg > 0) extraBits.push(`Por 100 g: <strong>${formatMoney(pKg / 10)}</strong>`);
+      }
       if (found.sector) extraBits.push(`Sector: <strong>${escapeHtml(found.sector)}</strong>`);
       if (isOffer) {
         if (found.dtos_cu && !hasOfferPrice) extraBits.push(`Dtos. CU: <strong>${escapeHtml(formatPercentCell(found.dtos_cu))}</strong>`);
@@ -1263,6 +1310,7 @@
     }
 
     function renderCatalogTable() {
+      renderSummary();
       productCount.textContent = String(products.length);
       catalogTbody.innerHTML = "";
 
@@ -1399,6 +1447,17 @@
       const hit = findProduct(candidates, !meta.fromCamera);
       registrarConsulta(hit, q, meta);
       renderHistory();
+      if (hit && cuentaActiva && !meta.fromCamera) {
+        const add = document.createElement("button");
+        add.type = "button";
+        add.className = "mt-4 mr-2 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition cursor-pointer";
+        add.textContent = "＋ Agregar a la cuenta";
+        add.addEventListener("click", () => {
+          cuentaAgregar(hit.product);
+          add.textContent = "✓ Agregado";
+        });
+        resultCard.appendChild(add);
+      }
       if (hit && isAdmin) {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -1492,6 +1551,165 @@
       );
     }
 
+    /** Texto de aviso si la oferta termina hoy o en los próximos 3 días (vacío si no). */
+    function venceTexto(p, now = new Date()) {
+      const h = parseDateAR(p.hasta);
+      if (!h) return "";
+      const hoy = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const dias = Math.round((h.getTime() - hoy.getTime()) / 86400000);
+      if (dias < 0 || dias > 3) return "";
+      return dias === 0 ? "¡La oferta termina hoy!" : dias === 1 ? "La oferta termina mañana" : `La oferta termina en ${dias} días (${p.hasta})`;
+    }
+    /** Los productos "X KG" tienen el precio por kilo. */
+    function esPorKg(nombre) {
+      return /\bx\s*kg\b/i.test(String(nombre || ""));
+    }
+
+    // =========================================================================
+    // RESUMEN DEL CATÁLOGO, QUITAR VENCIDAS Y EXPORTAR A EXCEL (administrador)
+    // =========================================================================
+    function tieneOferta(p) {
+      return Boolean(p.en_oferta) || parseNumOrNull(p.precio_oferta) > 0;
+    }
+    function resumenCatalogo(lista) {
+      const r = { total: lista.length, vigentes: 0, futuras: 0, vencidas: 0, combos: 0, sinPrecio: 0, internos: new Set() };
+      lista.forEach((p) => {
+        if (p.es_combo) r.combos++;
+        if (!(parseNumOrNull(p.precio_regular) > 0)) r.sinPrecio++;
+        if (p.codigo_interno) r.internos.add(String(p.codigo_interno).trim());
+        if (!tieneOferta(p)) return;
+        const e = offerStatus(p);
+        if (e === "vigente") r.vigentes++;
+        else if (e === "futura") r.futuras++;
+        else r.vencidas++;
+      });
+      r.articulos = r.internos.size;
+      return r;
+    }
+    function renderSummary() {
+      const box = document.getElementById("summary-box");
+      if (!box) return;
+      const r = resumenCatalogo(products);
+      const ultima = lsGet(SHARED_KEY);
+      const celda = (n, txt, cls = "text-slate-900") => `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center"><p class="text-xl sm:text-2xl font-black ${cls}">${n}</p><p class="text-[11px] font-semibold text-slate-500">${txt}</p></div>`;
+      box.innerHTML =
+        celda(r.total, "códigos de barras") +
+        celda(r.articulos, "artículos (cód. interno)") +
+        celda(r.vigentes, "ofertas vigentes", "text-emerald-700") +
+        celda(r.futuras, "ofertas futuras", "text-slate-700") +
+        celda(r.vencidas, "ofertas vencidas", r.vencidas ? "text-rose-700" : "text-slate-900") +
+        celda(r.combos, "combos") +
+        celda(r.sinPrecio, "sin precio regular", r.sinPrecio ? "text-amber-700" : "text-slate-900");
+      document.getElementById("summary-publish").textContent = isDirty()
+        ? "Hay cambios sin publicar."
+        : ultima
+        ? `Última publicación: ${formatPublishedDate(ultima)}`
+        : "Todavía no se publicó el catálogo compartido.";
+      const btn = document.getElementById("btn-clean-expired");
+      btn.textContent = `Quitar las ofertas vencidas (${r.vencidas})`;
+      btn.disabled = !r.vencidas;
+      btn.classList.toggle("opacity-50", !r.vencidas);
+    }
+    function quitarOfertasVencidas(lista) {
+      let n = 0;
+      lista.forEach((p) => {
+        if (!tieneOferta(p) || offerStatus(p) !== "vencida") return;
+        p.en_oferta = false;
+        p.precio_oferta = null;
+        p.ahorro_cu = null;
+        p.dtos_cu = "";
+        p.llevando = "";
+        p.concepto = p.es_combo ? "COMBO" : "";
+        p.desde = "";
+        p.hasta = "";
+        n++;
+      });
+      return n;
+    }
+    /** Filas para el Excel exportado: una por código de barras. */
+    function catalogoAFilas(lista) {
+      const cab = ["Código interno", "Código de barras", "Descripción", "Precio regular", "Precio oferta", "Llevando", "Concepto", "Desde", "Hasta", "Sector", "Combo"];
+      const filas = lista.map((p) => [
+        p.codigo_interno || "",
+        p.codigo_barras || "",
+        p.nombre || "",
+        parseNumOrNull(p.precio_regular) ?? "",
+        tieneOferta(p) ? parseNumOrNull(p.precio_oferta) ?? "" : "",
+        tieneOferta(p) ? p.llevando || "" : "",
+        tieneOferta(p) ? p.concepto || "" : "",
+        tieneOferta(p) ? p.desde || "" : "",
+        tieneOferta(p) ? p.hasta || "" : "",
+        p.sector || "",
+        p.es_combo ? "SI" : ""
+      ]);
+      return [cab, ...filas];
+    }
+
+    // =========================================================================
+    // CUENTA RÁPIDA Y MODO CLIENTE
+    // =========================================================================
+    let cuentaActiva = false;
+    let cuenta = [];
+    function precioUnitarioCuenta(item) {
+      const r = getPriceSummary(withSiblingOffer(item.p));
+      // Un precio "llevando N" solo vale si se llevan N o más
+      return r.kind === "llevando" && r.units && item.q < r.units ? r.regular : r.price;
+    }
+    function cuentaAgregar(p) {
+      const ex = cuenta.find((i) => i.p.codigo_barras === p.codigo_barras);
+      if (ex) ex.q++;
+      else cuenta.push({ p, q: 1 });
+      cuentaRender();
+    }
+    function cuentaTotal() {
+      return Math.round(cuenta.reduce((a, i) => a + precioUnitarioCuenta(i) * i.q, 0) * 100) / 100;
+    }
+    function cuentaRender() {
+      const sec = document.getElementById("cuenta-section");
+      sec.classList.toggle("hidden", !cuentaActiva);
+      const lista = document.getElementById("cuenta-list");
+      lista.innerHTML = "";
+      cuenta.forEach((it, idx) => {
+        const pu = precioUnitarioCuenta(it);
+        const fila = document.createElement("div");
+        fila.className = "flex items-center justify-between gap-2 py-2";
+        fila.innerHTML = `
+          <span class="min-w-0 flex-1 text-sm font-semibold text-slate-800 truncate">${escapeHtml(it.p.nombre)}</span>
+          <span class="shrink-0 flex items-center gap-1">
+            <button type="button" data-m="${idx}" class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer">−</button>
+            <span class="w-7 text-center text-sm font-bold">${it.q}</span>
+            <button type="button" data-p="${idx}" class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer">+</button>
+          </span>
+          <span class="shrink-0 w-24 text-right text-sm font-black text-slate-900">${formatMoney(pu * it.q)}</span>`;
+        lista.appendChild(fila);
+      });
+      lista.querySelectorAll("[data-m]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const it = cuenta[Number(b.dataset.m)];
+          if (it && --it.q <= 0) cuenta.splice(Number(b.dataset.m), 1);
+          cuentaRender();
+        })
+      );
+      lista.querySelectorAll("[data-p]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const it = cuenta[Number(b.dataset.p)];
+          if (it) it.q++;
+          cuentaRender();
+        })
+      );
+      document.getElementById("cuenta-total").textContent = formatMoney(cuentaTotal());
+      document.getElementById("cuenta-vacia").classList.toggle("hidden", cuenta.length > 0);
+    }
+    function setModoCliente(on) {
+      document.body.classList.toggle("modo-cliente", on);
+      try {
+        if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+        if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      } catch {}
+      if (on) startCamera();
+      else stopCamera();
+    }
+
     function resetProductForm() {
       productForm.reset();
       editingCode = null;
@@ -1550,6 +1768,89 @@
       return copia;
     }
 
+    /**
+     * Las descripciones del Excel empiezan con una sigla de 3 o 4 letras (LUAT, GAS, FIAM...).
+     * Este diccionario permite buscar con la palabra normal: "leche" encuentra LUAT, LECH y LCHO.
+     * Clave: lo que escribe el cliente (sin tilde, singular). Valor: siglas con las que empiezan los nombres.
+     */
+    const SIGLAS = {
+      leche: ["luat", "lech", "lcho"],
+      "leche en polvo": ["lech"],
+      gaseosa: ["gas"],
+      isotonica: ["biso"],
+      jugo: ["jugp", "jugn"],
+      agua: ["agua", "agus"],
+      cerveza: ["cerv", "cer1"],
+      vino: ["vinf"],
+      champagne: ["chap"],
+      espumante: ["chap"],
+      whisky: ["whim"],
+      vodka: ["vodk"],
+      gin: ["ginn"],
+      yogur: ["yogu"],
+      yogurt: ["yogu"],
+      yoghurt: ["yogu"],
+      queso: ["fiqu", "quer", "laqu"],
+      fiambre: ["fiam", "frac"],
+      manteca: ["lama"],
+      crema: ["lacr"],
+      "dulce de leche": ["dlch"],
+      postre: ["post"],
+      helado: ["hela"],
+      galletita: ["gald", "gals"],
+      galleta: ["gald", "gals"],
+      chocolate: ["choc", "ccao"],
+      cacao: ["ccao"],
+      golosina: ["cara", "chic", "gom"],
+      caramelo: ["cara"],
+      chicle: ["chic"],
+      snack: ["cop"],
+      fideo: ["fido", "past"],
+      pasta: ["past", "fido"],
+      aceite: ["acei", "acol"],
+      arroz: ["arr"],
+      azucar: ["azuc"],
+      yerba: ["yerb"],
+      cafe: ["cafi"],
+      te: ["tehi"],
+      mayonesa: ["mayo"],
+      salsa: ["sals"],
+      caldo: ["cald"],
+      conserva: ["conp", "cove"],
+      cereal: ["cere"],
+      mermelada: ["merm"],
+      pan: ["pani"],
+      panettone: ["pand"],
+      budin: ["budn"],
+      bizcochuelo: ["bizc"],
+      huevo: ["huev"],
+      verdura: ["verd"],
+      carne: ["cava", "coha"],
+      hamburguesa: ["coha"],
+      pollo: ["copo"],
+      shampoo: ["sham"],
+      acondicionador: ["acon"],
+      jabon: ["jabe", "jabl"],
+      desodorante: ["desa", "deam"],
+      detergente: ["detc"],
+      desinfectante: ["desl"],
+      suavizante: ["suav"],
+      limpiador: ["liml"],
+      insecticida: ["insa", "inst"],
+      panal: ["pabb"],
+      toallita: ["toaf"],
+      pila: ["pila"],
+      vela: ["vela"],
+      foco: ["foco"],
+      lamparita: ["foco"],
+      envase: ["env"]
+    };
+    /** Siglas que corresponden a lo escrito (singular, sin tildes), o null si no hay. */
+    function siglasDe(token) {
+      const t = normalizeText(token).trim();
+      return SIGLAS[t] || SIGLAS[t.replace(/(es|s)$/, "")] || null;
+    }
+
     /** Pasa un texto a una forma "como suena", para que Milcau = Milkaut, servesa = cerveza, etc. */
     function phonetic(t) {
       return normalizeText(t)
@@ -1598,9 +1899,18 @@
       const q = tokens.join(" ");
       const ptokens = phonetic(query).split(/\s+/).filter(Boolean);
       const found = [];
+      const siglas = tokens.map((t) => siglasDe(t));
+      const siglasTodo = siglasDe(q);
       for (const p of products) {
         const n = normalizeText(p.nombre);
-        if (tokens.every((t) => n.includes(t))) found.push({ p, n, rank: Number(n.startsWith(q)) + 1 });
+        const sigla = n.split(/\s+/)[0];
+        const todoPorSigla = Boolean(siglasTodo && siglasTodo.includes(sigla));
+        // Cada palabra escrita debe estar en el nombre o ser la sigla del producto (ej. "leche" → LUAT)
+        const usaSigla = tokens.map((t, i) => !n.includes(t) && Boolean(siglas[i] && siglas[i].includes(sigla)));
+        const cumple = tokens.every((t, i) => n.includes(t) || usaSigla[i]);
+        if (todoPorSigla || cumple)
+          // Los que empiezan con la sigla del producto buscado (ej. LUAT para "leche") van primero
+          found.push({ p, n, rank: todoPorSigla || usaSigla.some(Boolean) ? 3 : Number(n.startsWith(q)) + 1 });
         else {
           const pn = phoneticName(p);
           if (ptokens.every((t) => pn.includes(t))) {
@@ -1628,7 +1938,17 @@
       }
       // Primero los que empiezan con lo escrito, después el resto por orden alfabético
       found.sort((a, b) => b.rank - a.rank || a.n.localeCompare(b.n));
-      const res = found.map((r) => r.p);
+      // Un solo resultado por artículo (código interno), aunque tenga varios códigos de barras
+      const vistos = new Set();
+      const res = [];
+      for (const r of found) {
+        const k = String(r.p.codigo_interno || "").trim();
+        if (k) {
+          if (vistos.has(k)) continue;
+          vistos.add(k);
+        }
+        res.push(r.p);
+      }
       res.aproximada = aproximada;
       return res;
     }
@@ -1686,6 +2006,7 @@
             <span class="block text-base font-black ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.isPack ? r.total : r.price)}</span>
             ${esOferta ? `<span class="block text-[11px] font-bold text-emerald-700">${escapeHtml(r.label)}${r.isPack ? ` (${formatMoney(r.price)} c/u)` : ""}</span>` : ""}
             ${r.avisoTipo === "vencida" ? `<span class="block text-[11px] font-bold text-rose-700">Oferta vencida el ${escapeHtml(p.hasta)}</span>` : ""}
+            ${r.vence ? `<span class="block text-[11px] font-bold text-amber-700">⏰ ${escapeHtml(r.vence)}</span>` : ""}
           </span>`;
         btn.addEventListener("click", () => showProductCard(p, true));
         list.appendChild(btn);
@@ -1741,7 +2062,8 @@
             searchInput.value = hit ? hit.matched : info.lookup;
             renderResultCard(info.lookup, info);
             beep(Boolean(hit));
-            showScanPopup(hit ? withSiblingOffer(hit.product) : null, info.raw);
+            if (hit && cuentaActiva) cuentaAgregar(hit.product);
+            showScanPopup(hit ? withSiblingOffer(hit.product) : null, info.raw, cuentaActiva ? 2500 : SCAN_POPUP_MS);
             if (navigator.vibrate) {
               try {
                 navigator.vibrate(80);
@@ -2424,6 +2746,7 @@
     }
 
     function refreshPublishUI() {
+      renderSummary();
       const hayClave = Boolean(getGhToken());
       tokenStatus.textContent = hayClave ? "✓ Clave guardada en este dispositivo." : "Todavía no hay una clave guardada.";
       tokenStatus.className = `text-xs font-semibold ${hayClave ? "text-emerald-700" : "text-slate-500"}`;
@@ -2979,6 +3302,72 @@
     // =========================================================================
     // INICIALIZACIÓN
     // =========================================================================
+    // ----- Resumen, quitar vencidas, exportar -----
+    document.getElementById("btn-clean-expired").addEventListener("click", () => {
+      const fb = document.getElementById("summary-feedback");
+      const r = resumenCatalogo(products);
+      if (!r.vencidas) return;
+      if (!window.confirm(`Se van a quitar las ${r.vencidas} ofertas vencidas. Los precios regulares no cambian.\n\n¿Seguir? (Después se puede deshacer.)`)) return;
+      const copia = tomarRespaldo();
+      const n = quitarOfertasVencidas(products);
+      const guardado = saveProducts(products);
+      confirmarRespaldo(copia, "quitar las ofertas vencidas");
+      renderCatalogTable();
+      renderQuickSamples();
+      fb.className = "text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5 mt-3";
+      fb.innerHTML = `<strong>${n}</strong> ofertas vencidas quitadas.${guardado ? "" : ' <strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo.</strong>'}`;
+      autoPublish(fb);
+    });
+    document.getElementById("btn-export").addEventListener("click", () => {
+      const fb = document.getElementById("summary-feedback");
+      if (typeof window.XLSX === "undefined") {
+        fb.textContent = "No se pudo cargar SheetJS (XLSX) para armar el archivo.";
+        return;
+      }
+      try {
+        const ws = window.XLSX.utils.aoa_to_sheet(catalogoAFilas(products));
+        ws["!cols"] = [{ wch: 12 }, { wch: 16 }, { wch: 40 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 20 }, { wch: 8 }];
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, "catalogo");
+        const hoy = new Date();
+        const nombre = `catalogo_${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}.xlsx`;
+        window.XLSX.writeFile(wb, nombre);
+        fb.className = "text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5 mt-3";
+        fb.textContent = `Se descargó ${nombre} con ${products.length} filas.`;
+      } catch (err) {
+        console.error("Error exportando:", err);
+        fb.textContent = "No se pudo armar el archivo de Excel.";
+      }
+    });
+
+    // ----- Cuenta rápida y modo cliente -----
+    document.getElementById("btn-cuenta").addEventListener("click", () => {
+      cuentaActiva = !cuentaActiva;
+      document.getElementById("btn-cuenta").textContent = cuentaActiva ? "🧾 Cuenta rápida: activada" : "🧾 Cuenta rápida";
+      cuentaRender();
+    });
+    document.getElementById("btn-cuenta-clear").addEventListener("click", () => {
+      cuenta = [];
+      cuentaRender();
+    });
+    document.getElementById("btn-cliente").addEventListener("click", () => setModoCliente(true));
+    // Para salir del modo cliente hay que tocar 3 veces seguidas la esquina (así un cliente no sale sin querer)
+    (() => {
+      let toques = 0;
+      let t0 = 0;
+      document.getElementById("btn-salir-cliente").addEventListener("click", () => {
+        const ahora = Date.now();
+        toques = ahora - t0 < 1500 ? toques + 1 : 1;
+        t0 = ahora;
+        if (toques >= 3) {
+          toques = 0;
+          setModoCliente(false);
+        }
+      });
+    })();
+    if (/cliente/i.test(window.location.hash)) setModoCliente(true);
+    renderSummary();
+
     document.getElementById("btn-undo").addEventListener("click", async () => {
       const fb = document.getElementById("undo-feedback");
       try {
@@ -3100,6 +3489,7 @@
       setInterval(syncSharedCatalog, 10 * 60 * 1000);
     }
   </script>
+  <button id="btn-salir-cliente" type="button" aria-label="Salir del modo cliente (tocar 3 veces)" class="modo-cliente-only fixed top-2 right-2 z-[60] w-9 h-9 rounded-full bg-black/10 text-black/30 text-xs">✕</button>
   <!-- Mensaje a pantalla completa con el precio al escanear (toque para cerrar) -->
   <div id="scan-popup" class="hidden" role="status" aria-live="assertive" onclick="hideScanPopup()">
     <div id="scan-popup-box" class="w-full max-w-3xl text-center"></div>
