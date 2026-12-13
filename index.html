@@ -661,7 +661,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "35";
+    const APP_VERSION = "36";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -4122,6 +4122,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 36, t: "Arreglo del aviso de vencimientos", items: ["Al tocar el aviso de ofertas que vencen hoy o mañana, ahora se abre la sección y se muestra la lista."] },
       { v: 35, t: "Carteles más cómodos y avisos", items: ["En Excel y gestión > Ofertas vigentes hay un botón nuevo para agregar todas las ofertas del filtro (por sector o las nuevas de la semana) a la lista de carteles.", "La lista de carteles marca lo que ya imprimiste, imprime solo lo pendiente y tiene un botón para quitar lo impreso.", "El aviso del administrador te dice cuántas ofertas vencen hoy o mañana, y tocándolo las ves."] },
       { v: 34, t: "Arreglo de botones", items: ["Se arregló un error que dejaba sin funcionar varios botones de la app (Excel y gestión, cámara, etc.)."] },
       { v: 33, t: "Novedades al actualizar", items: ["Cuando la app se actualiza, te aparece este aviso en toda la pantalla con lo que cambió.", "Tocando el número de versión (arriba, al lado del nombre) volvés a ver las novedades."] },
@@ -4230,7 +4231,12 @@
       );
     });
     document.getElementById("admin-aviso").addEventListener("click", () => {
-      if (Number(document.getElementById("admin-aviso").dataset.vencen) > 0) document.getElementById("btn-show-ending").click();
+      if (!(Number(document.getElementById("admin-aviso").dataset.vencen) > 0)) return;
+      const btn = document.getElementById("btn-show-ending");
+      const s = seccionesAdmin.find((x) => x.cuerpo.contains(btn));
+      if (s) abrirSeccionAdmin(s.seccion);
+      btn.click();
+      document.getElementById("extra-list").scrollIntoView({ behavior: "smooth", block: "start" });
     });
     document.getElementById("btn-show-ending").addEventListener("click", () => {
       mostrarLista(
