@@ -252,7 +252,8 @@
       <section id="carteles-section" class="hidden oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
         <div class="flex items-center justify-between mb-1">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Carteles para imprimir</h2>
-          <button id="btn-carteles-clear" type="button" class="text-xs font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Vaciar</button>
+          <span class="flex items-center gap-3"><button id="btn-carteles-impresos" type="button" class="hidden text-xs font-bold text-slate-500 hover:text-emerald-700 cursor-pointer">Quitar impresos</button>
+          <button id="btn-carteles-clear" type="button" class="text-xs font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Vaciar</button></span>
         </div>
         <label class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 py-1.5"><input id="carteles-auto" type="checkbox" checked /> Agregar solo lo que escaneo o busco</label>
         <p id="carteles-vacia" class="text-sm text-slate-400 py-2">Escaneá productos y se van juntando acá. Después los imprimís todos de una vez, un cartel por hoja.</p>
@@ -660,7 +661,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "34";
+    const APP_VERSION = "35";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -2054,6 +2055,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <span id="vig-cuenta" class="font-semibold text-slate-700"></span>
           <button id="vig-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar lista</button>
+          <button id="vig-agregar" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">＋ Agregar a la lista de carteles</button>
           <button id="vig-print" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">🖨 Imprimir carteles</button>
         </div>
         <div id="vig-tabla" class="max-h-80 overflow-auto"></div>`;
@@ -2075,6 +2077,14 @@
         const wb = window.XLSX.utils.book_new();
         window.XLSX.utils.book_append_sheet(wb, ws, "ofertas");
         window.XLSX.writeFile(wb, nombreArchivoHoy("ofertas_vigentes"));
+      });
+      document.getElementById("vig-agregar").addEventListener("click", () => {
+        const l = sel();
+        if (!l.length) return;
+        const n = cartelesAgregarVarios(l.map((o) => o.p));
+        cartelesAbierto = true;
+        cartelesRender();
+        document.getElementById("vig-cuenta").textContent = `${n} agregados a la lista de carteles${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se imprimen desde Escáner y Precios.`;
       });
       document.getElementById("vig-print").addEventListener("click", () => {
         const l = sel();
@@ -2119,6 +2129,9 @@
       if (isDirty()) msg = "Hay cambios sin publicar: los demás celulares siguen viendo el catálogo anterior.";
       else if (dias === null) msg = "Todavía no se publicó el catálogo compartido.";
       else if (dias >= DIAS_AVISO_ADMIN) msg = `Hace ${dias} días que no se publica el catálogo. Revisá que los precios y las ofertas estén al día.`;
+      const vencen = ofertasPorVencer(products, 1).length;
+      if (vencen) msg += (msg ? " " : "") + `${vencen} ${vencen === 1 ? "oferta vence" : "ofertas vencen"} hoy o mañana: tocá acá para verlas y retirar los carteles a tiempo.`;
+      box.dataset.vencen = String(vencen);
       box.classList.toggle("hidden", !msg);
       box.textContent = msg ? "⚠ " + msg : "";
       tabAdmin.textContent = msg ? "Excel y Gestión ●" : "Excel y Gestión";
@@ -2317,7 +2330,7 @@
       return l
         .map((x) => (typeof x === "string" ? { c: x, q: 1 } : x))
         .filter((x) => x && typeof x.c === "string")
-        .map((x) => ({ c: x.c, q: Math.max(1, Math.min(99, Number(x.q) || 1)) }));
+        .map((x) => ({ c: x.c, q: Math.max(1, Math.min(99, Number(x.q) || 1)), i: x.i ? 1 : 0 }));
     }
     function cartelesGuardar(l) {
       lsSet(CARTELES_KEY, JSON.stringify(l));
@@ -2325,7 +2338,7 @@
     /** Productos de la lista con la cantidad de copias de cada uno. */
     function cartelesItems() {
       return cartelesLeer()
-        .map((x) => ({ p: products.find((p) => p.codigo_barras === x.c), q: x.q }))
+        .map((x) => ({ p: products.find((p) => p.codigo_barras === x.c), q: x.q, i: x.i }))
         .filter((x) => x.p);
     }
     function cartelesProductos() {
@@ -2340,21 +2353,55 @@
       cartelesRender();
       return true;
     }
+    /** Agrega muchos productos de una vez (sin repetir mismo código de barras ni mismo artículo). Devuelve cuántos se agregaron. */
+    function cartelesAgregarVarios(lista) {
+      const guardados = cartelesLeer();
+      const porCod = new Map(products.map((p) => [p.codigo_barras, p]));
+      const vistosC = new Set();
+      const vistosI = new Set();
+      guardados.forEach((x) => {
+        vistosC.add(x.c);
+        const p = porCod.get(x.c);
+        const i = p ? String(p.codigo_interno || "").trim() : "";
+        if (i) vistosI.add(i);
+      });
+      let n = 0;
+      lista.forEach((p) => {
+        const i = String(p.codigo_interno || "").trim();
+        if (vistosC.has(p.codigo_barras) || (i && vistosI.has(i))) return;
+        vistosC.add(p.codigo_barras);
+        if (i) vistosI.add(i);
+        guardados.push({ c: p.codigo_barras, q: 1, i: 0 });
+        n++;
+      });
+      cartelesGuardar(guardados);
+      cartelesRender();
+      return n;
+    }
+    /** Lo que se imprime: los pendientes; si ya se imprimió todo, vuelve a ofrecer todo. */
+    function cartelesAImprimir() {
+      const items = cartelesItems();
+      const pend = items.filter((x) => !x.i);
+      return pend.length ? pend : items;
+    }
     function cartelesRender() {
       const items = cartelesItems();
-      const copias = items.reduce((a, x) => a + x.q, 0);
+      const pendientes = items.filter((x) => !x.i);
+      const impresos = items.length - pendientes.length;
+      const copias = cartelesAImprimir().reduce((a, x) => a + x.q, 0);
       const btn = document.getElementById("btn-carteles");
       btn.textContent = `🖨 Imprimir carteles${copias ? ` (${copias})` : ""}`;
       document.getElementById("carteles-section").classList.toggle("hidden", !cartelesAbierto);
       document.getElementById("carteles-vacia").classList.toggle("hidden", items.length > 0);
       document.getElementById("btn-carteles-print").disabled = !items.length;
-      document.getElementById("btn-carteles-print").textContent = `🖨 Imprimir ${copias} ${copias === 1 ? "cartel" : "carteles"}`;
+      document.getElementById("btn-carteles-print").textContent = items.length && !pendientes.length ? `🖨 Volver a imprimir todo (${copias})` : `🖨 Imprimir ${copias} ${copias === 1 ? "cartel" : "carteles"}${impresos ? ` pendientes (${impresos} ya impresos)` : ""}`;
+      document.getElementById("btn-carteles-impresos").classList.toggle("hidden", !impresos);
       const box = document.getElementById("carteles-list");
       box.innerHTML = "";
-      items.forEach(({ p, q }) => {
+      items.forEach(({ p, q, i }) => {
         const fila = document.createElement("div");
-        fila.className = "flex items-center justify-between gap-2 py-2";
-        fila.innerHTML = `<span class="min-w-0 flex-1 text-sm font-semibold text-slate-800 truncate">${p.es_combo ? "🎁 " : ""}${escapeHtml(p.nombre)}</span>
+        fila.className = "flex items-center justify-between gap-2 py-2" + (i ? " opacity-50" : "");
+        fila.innerHTML = `<span class="min-w-0 flex-1 text-sm font-semibold text-slate-800 truncate">${i ? "✓ " : ""}${p.es_combo ? "🎁 " : ""}${escapeHtml(p.nombre)}${i ? ' <span class="text-xs font-bold text-emerald-700">impreso</span>' : ""}</span>
           <span class="shrink-0 flex items-center gap-1">
             <button type="button" data-menos class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer" aria-label="Menos copias">−</button>
             <span class="w-7 text-center text-sm font-bold">${q}</span>
@@ -2365,8 +2412,8 @@
           cartelesGuardar(cartelesLeer().map((x) => (x.c === p.codigo_barras ? fn(x) : x)).filter(Boolean));
           cartelesRender();
         };
-        fila.querySelector("[data-menos]").addEventListener("click", () => cambiar((x) => ({ ...x, q: Math.max(1, x.q - 1) })));
-        fila.querySelector("[data-mas]").addEventListener("click", () => cambiar((x) => ({ ...x, q: Math.min(99, x.q + 1) })));
+        fila.querySelector("[data-menos]").addEventListener("click", () => cambiar((x) => ({ ...x, q: Math.max(1, x.q - 1), i: 0 })));
+        fila.querySelector("[data-mas]").addEventListener("click", () => cambiar((x) => ({ ...x, q: Math.min(99, x.q + 1), i: 0 })));
         fila.querySelector("[data-quitar]").addEventListener("click", () => {
           cartelesGuardar(cartelesLeer().filter((x) => x.c !== p.codigo_barras));
           cartelesRender();
@@ -4075,6 +4122,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 35, t: "Carteles más cómodos y avisos", items: ["En Excel y gestión > Ofertas vigentes hay un botón nuevo para agregar todas las ofertas del filtro (por sector o las nuevas de la semana) a la lista de carteles.", "La lista de carteles marca lo que ya imprimiste, imprime solo lo pendiente y tiene un botón para quitar lo impreso.", "El aviso del administrador te dice cuántas ofertas vencen hoy o mañana, y tocándolo las ves."] },
       { v: 34, t: "Arreglo de botones", items: ["Se arregló un error que dejaba sin funcionar varios botones de la app (Excel y gestión, cámara, etc.)."] },
       { v: 33, t: "Novedades al actualizar", items: ["Cuando la app se actualiza, te aparece este aviso en toda la pantalla con lo que cambió.", "Tocando el número de versión (arriba, al lado del nombre) volvés a ver las novedades."] },
       { v: 32, t: "Carteles como el sistema Depot", items: ["La etiqueta de arriba sale del concepto del Excel: 20% OFF, 2DO AL 50%, 2X$2500, LLEVA 2 PAGA 1, DESTACADO.", "La línea LLEVANDO copia el texto del Excel y los precios van siempre en C/U.", "El cartel de combo muestra el nombre completo y el SKU como 2349|1187."] },
@@ -4181,6 +4229,9 @@
         "No hay ofertas con el precio mayor al regular. (Las que tienen el mismo precio son precios destacados y se muestran como vienen en el Excel.)"
       );
     });
+    document.getElementById("admin-aviso").addEventListener("click", () => {
+      if (Number(document.getElementById("admin-aviso").dataset.vencen) > 0) document.getElementById("btn-show-ending").click();
+    });
     document.getElementById("btn-show-ending").addEventListener("click", () => {
       mostrarLista(
         "Ofertas que terminan en los próximos 7 días",
@@ -4254,9 +4305,18 @@
       cartelesRender();
     });
     document.getElementById("btn-carteles-print").addEventListener("click", () => {
-      const lista = cartelesProductos();
-      if (!lista.length) return;
-      abrirImpresion(cartelesItems().flatMap(({ p, q }) => Array(q).fill(cartelBloque(p))));
+      const aImprimir = cartelesAImprimir();
+      if (!aImprimir.length) return;
+      const copias = aImprimir.reduce((a, x) => a + x.q, 0);
+      if (copias > 80 && !window.confirm(`Se van a imprimir ${copias} carteles. ¿Seguir?`)) return;
+      abrirImpresion(aImprimir.flatMap(({ p, q }) => Array(q).fill(cartelBloque(p))));
+      const hechos = new Set(aImprimir.map((x) => x.p.codigo_barras));
+      cartelesGuardar(cartelesLeer().map((x) => (hechos.has(x.c) ? { ...x, i: 1 } : x)));
+      cartelesRender();
+    });
+    document.getElementById("btn-carteles-impresos").addEventListener("click", () => {
+      cartelesGuardar(cartelesLeer().filter((x) => !x.i));
+      cartelesRender();
     });
     document.getElementById("btn-carteles-clear").addEventListener("click", () => {
       lsRemove(CARTELES_KEY);
