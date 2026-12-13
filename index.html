@@ -216,10 +216,13 @@
         <p id="summary-publish" class="text-xs sm:text-sm text-slate-600"></p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-show-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ver cuáles están vencidas</button>
+          <button id="btn-show-ending" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas que terminan esta semana</button>
+          <button id="btn-show-weird" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas con precio raro</button>
           <button id="btn-clean-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Quitar las ofertas vencidas</button>
           <button id="btn-export" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer">⬇ Exportar el catálogo a Excel</button>
         </div>
         <div id="expired-list" class="hidden"></div>
+        <div id="extra-list" class="hidden"></div>
         <div id="summary-feedback"></div>
       </section>
 
@@ -370,6 +373,7 @@
         <p id="notfound-info" class="text-xs sm:text-sm text-slate-700"></p>
         <ul id="notfound-list" class="text-xs sm:text-sm max-h-64 overflow-y-auto divide-y divide-slate-100"></ul>
         <div class="flex gap-2">
+          <button id="btn-notfound-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer">⬇ Descargar Excel</button>
           <button id="btn-notfound-copy" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer disabled:opacity-50">Copiar lista</button>
           <button id="btn-notfound-clear" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer disabled:opacity-50">Borrar lista</button>
         </div>
@@ -1471,6 +1475,12 @@
           startEditProduct(hit.product);
         });
         resultCard.appendChild(btn);
+        const cartel = document.createElement("button");
+        cartel.type = "button";
+        cartel.className = "mt-4 ml-2 px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition cursor-pointer";
+        cartel.textContent = "🖨 Imprimir cartel";
+        cartel.addEventListener("click", () => imprimirCartel(hit.product));
+        resultCard.appendChild(cartel);
       }
     }
 
@@ -1672,6 +1682,109 @@
         const h = new Date();
         window.XLSX.writeFile(wb, `ofertas_vencidas_${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}.xlsx`);
       });
+    }
+    // ----- Listas para revisar (ofertas raras, por vencer) y cartel imprimible -----
+    function nombreArchivoHoy(base) {
+      const h = new Date();
+      return `${base}_${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}.xlsx`;
+    }
+    /** Muestra una tabla en el panel de listas, con botón para descargarla en Excel. */
+    function mostrarLista(titulo, cabeceras, filas, archivo, vacio) {
+      const box = document.getElementById("extra-list");
+      box.classList.remove("hidden");
+      if (!filas.length) {
+        box.className = "text-xs sm:text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5";
+        box.textContent = vacio;
+        return;
+      }
+      const tr = filas
+        .map((f) => `<tr class="border-t border-slate-200">${f.map((c) => `<td class="py-1.5 pr-2 align-top">${escapeHtml(c)}</td>`).join("")}</tr>`)
+        .join("");
+      box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="font-bold text-slate-900">${escapeHtml(titulo)}</p>
+          <button id="btn-extra-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar esta lista</button>
+        </div>
+        <div class="max-h-80 overflow-auto"><table class="w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500">${cabeceras.map((c) => `<th class="pr-2">${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${tr}</tbody></table></div>`;
+      document.getElementById("btn-extra-xlsx").addEventListener("click", () => {
+        if (typeof window.XLSX === "undefined") return;
+        const ws = window.XLSX.utils.aoa_to_sheet([cabeceras, ...filas]);
+        ws["!cols"] = cabeceras.map((_, i) => ({ wch: i === 1 ? 40 : 16 }));
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, "lista");
+        window.XLSX.writeFile(wb, archivo);
+      });
+    }
+    /** Ofertas con precio de oferta igual o mayor al regular (casi seguro un error de carga). */
+    function ofertasRaras(lista) {
+      const vistos = new Set();
+      const filas = [];
+      lista.forEach((p) => {
+        if (!tieneOferta(p)) return;
+        const reg = parseNumOrNull(p.precio_regular);
+        const of = parseNumOrNull(p.precio_oferta);
+        if (!(reg > 0) || !(of > 0) || of < reg) return;
+        const clave = String(p.codigo_interno || p.codigo_barras) + "|" + of;
+        if (vistos.has(clave)) return;
+        vistos.add(clave);
+        filas.push([String(p.codigo_interno || ""), p.nombre || "", formatMoney(reg), formatMoney(of), of === reg ? "Oferta igual al regular" : "Oferta MAYOR al regular", p.hasta || ""]);
+      });
+      return filas.sort((a, b) => (a[4] < b[4] ? 1 : a[4] > b[4] ? -1 : a[1].localeCompare(b[1])));
+    }
+    /** Ofertas vigentes que terminan en los próximos `dias` días, las que vencen antes primero. */
+    function ofertasPorVencer(lista, dias = 7) {
+      const hoy = new Date();
+      const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+      const vistos = new Set();
+      const res = [];
+      lista.forEach((p) => {
+        if (!tieneOferta(p) || offerStatus(p) !== "vigente") return;
+        const h = parseDateAR(p.hasta);
+        if (!h) return;
+        const d = Math.round((h.getTime() - hoy0) / 86400000);
+        if (d < 0 || d > dias) return;
+        const clave = String(p.codigo_interno || p.codigo_barras);
+        if (vistos.has(clave)) return;
+        vistos.add(clave);
+        const of = parseNumOrNull(p.precio_oferta);
+        res.push({ d, fila: [String(p.codigo_interno || ""), p.nombre || "", of > 0 ? formatMoney(of) : "", p.hasta, d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`] });
+      });
+      return res.sort((a, b) => a.d - b.d).map((x) => x.fila);
+    }
+    /** Abre un cartel de precio listo para imprimir (A4 horizontal). */
+    function imprimirCartel(producto) {
+      const p = withSiblingOffer(producto);
+      const s = getPriceSummary(p);
+      const esOferta = s.kind !== "regular";
+      const precio = s.kind === "llevando" && s.total ? s.price : s.price;
+      const w = window.open("", "_blank");
+      if (!w) {
+        window.alert("El navegador bloqueó la ventana. Permití las ventanas emergentes para imprimir el cartel.");
+        return;
+      }
+      const lineas = [];
+      if (esOferta) lineas.push(`<div class="et">${escapeHtml(s.kind === "llevando" && s.pill ? s.pill : s.label)}</div>`);
+      if (esOferta && s.regular > s.price) lineas.push(`<div class="antes">Precio regular ${escapeHtml(formatMoney(s.regular))}</div>`);
+      if (s.kind === "llevando" && s.totalText) lineas.push(`<div class="antes">${escapeHtml(s.totalText)}</div>`);
+      if (esOferta && p.hasta) lineas.push(`<div class="hasta">Válido hasta el ${escapeHtml(p.hasta)}</div>`);
+      w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Cartel</title><style>
+        @page{size:A4 landscape;margin:12mm}
+        body{font-family:Arial,Helvetica,sans-serif;text-align:center;margin:0;padding:10mm;color:#111}
+        .nom{font-size:44px;font-weight:800;margin:10mm 0 6mm}
+        .pre{font-size:170px;font-weight:900;line-height:1;margin:6mm 0}
+        .et{display:inline-block;background:#dc2626;color:#fff;font-size:34px;font-weight:800;padding:6px 22px;border-radius:12px;margin-bottom:4mm}
+        .antes{font-size:30px;color:#444;margin-top:3mm}.hasta{font-size:26px;color:#444;margin-top:6mm}
+        .cod{position:fixed;bottom:8mm;left:0;right:0;font-size:16px;color:#777}
+      </style></head><body>
+        <div class="nom">${escapeHtml(p.nombre || "")}</div>
+        ${lineas.slice(0, 1).join("")}
+        <div class="pre">${escapeHtml(formatMoney(precio))}</div>
+        ${lineas.slice(1).join("")}
+        <div class="cod">${escapeHtml(String(p.codigo_barras || ""))}</div>
+        <scr${"ipt"}>window.onload=function(){setTimeout(function(){window.print()},300)}<\/scr${"ipt"}>
+      </body></html>`);
+      w.document.close();
     }
     function quitarOfertasVencidas(lista) {
       let n = 0;
@@ -3412,6 +3525,34 @@
     // INICIALIZACIÓN
     // =========================================================================
     // ----- Resumen, quitar vencidas, exportar -----
+    document.getElementById("btn-show-weird").addEventListener("click", () => {
+      mostrarLista(
+        "Ofertas con precio igual o mayor al regular",
+        ["Cód. int.", "Producto", "Regular", "Oferta", "Problema", "Hasta"],
+        ofertasRaras(products),
+        nombreArchivoHoy("ofertas_raras"),
+        "No hay ofertas con precio raro."
+      );
+    });
+    document.getElementById("btn-show-ending").addEventListener("click", () => {
+      mostrarLista(
+        "Ofertas que terminan en los próximos 7 días",
+        ["Cód. int.", "Producto", "Oferta", "Hasta", "Termina"],
+        ofertasPorVencer(products, 7),
+        nombreArchivoHoy("ofertas_por_vencer"),
+        "No hay ofertas que terminen en los próximos 7 días."
+      );
+    });
+    document.getElementById("btn-notfound-xlsx").addEventListener("click", () => {
+      if (typeof window.XLSX === "undefined") return;
+      const mapa = leerJson(NOHALLADOS_KEY, {});
+      const filas = renderNotFound().map((c) => [c, mapa[c].veces, new Date(mapa[c].t).toLocaleString("es-AR")]);
+      const ws = window.XLSX.utils.aoa_to_sheet([["Código", "Veces escaneado", "Última vez"], ...filas]);
+      ws["!cols"] = [{ wch: 18 }, { wch: 16 }, { wch: 22 }];
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, "no_encontrados");
+      window.XLSX.writeFile(wb, nombreArchivoHoy("codigos_no_encontrados"));
+    });
     document.getElementById("btn-show-expired").addEventListener("click", () => {
       const box = document.getElementById("expired-list");
       if (!box.classList.contains("hidden") && box.dataset.abierta === "1") {
