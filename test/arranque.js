@@ -53,6 +53,7 @@ function revisarOrdenDeBotones() {
 async function probar(nombre, hash, esperaAdmin, base) {
   console.log("• " + nombre);
   const errores = [];
+  const conClic = new Set();
   const vc = new VirtualConsole();
   vc.on("jsdomError", (e) => errores.push(e.detail?.message || e.message));
   vc.on("error", (...a) => errores.push(a.join(" ")));
@@ -69,6 +70,11 @@ async function probar(nombre, hash, esperaAdmin, base) {
       w.Element.prototype.scrollIntoView = () => {};
       w.print = () => {};
       w.addEventListener("error", (e) => errores.push(String(e.message)));
+      const agrega = w.EventTarget.prototype.addEventListener;
+      w.EventTarget.prototype.addEventListener = function (tipo, ...r) {
+        if (tipo === "click") conClic.add(this);
+        return agrega.call(this, tipo, ...r);
+      };
       w.addEventListener("unhandledrejection", (e) => errores.push("promesa: " + String(e.reason)));
     }
   });
@@ -268,9 +274,45 @@ async function probar(nombre, hash, esperaAdmin, base) {
     const area = d.getElementById("print-area").innerHTML;
     if ((area.match(/class="k( kombo)?"/g) || []).length !== 4) falla("No se imprimieron las 4 copias de los carteles");
     if (!area.includes("COMBO") || !area.includes("SKU 9044|9055")) falla("El cartel del combo no se armó");
+    // Lo impreso queda marcado y no se vuelve a imprimir
+    if (w.eval("cartelesItems().some((x) => !x.i)")) falla("Los carteles impresos no quedaron marcados");
+    if (!d.getElementById("carteles-list").textContent.includes("impreso")) falla("La lista no muestra lo ya impreso");
+    if (!d.getElementById("btn-carteles-print").textContent.includes("Volver a imprimir")) falla("Debería ofrecer volver a imprimir cuando todo está impreso");
+    w.eval(`cartelesAgregar(products.find((p) => p.codigo_barras === "9990000000055"))`);
+    if (w.eval("cartelesAImprimir().length") !== 1) falla("Solo debería quedar un cartel pendiente");
+    d.getElementById("btn-carteles-impresos").click();
+    if (w.eval("cartelesItems().length") !== 1) falla("'Quitar impresos' no dejó solo el pendiente");
+    // Varios de una vez, sin repetir
+    const n1 = w.eval(`cartelesAgregarVarios(products.filter((p) => !p.es_combo).slice(0, 30))`);
+    const n2 = w.eval(`cartelesAgregarVarios(products.filter((p) => !p.es_combo).slice(0, 30))`);
+    if (n1 < 1 || n2 !== 0) falla("Agregar varios carteles repite productos (" + n1 + " y " + n2 + ")");
     w.eval('lsRemove("verificador_carteles_v1"); products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA") && !String(p.nombre).includes("1 PRODUCTO C"))');
   } catch (e) {
     falla("Fallaron las copias o el cartel de combo: " + e.message);
+  }
+
+  // Ofertas vigentes -> lista de carteles, y aviso de lo que vence mañana
+  try {
+    w.eval('lsRemove("verificador_carteles_v1")');
+    d.getElementById("btn-show-live").click();
+    d.getElementById("vig-agregar").click();
+    const agregados = w.eval("cartelesLeer().length");
+    if (agregados < 1) falla("'Agregar a la lista de carteles' no agregó nada");
+    d.getElementById("vig-agregar").click();
+    if (w.eval("cartelesLeer().length") !== agregados) falla("Agregar dos veces repitió carteles");
+    w.eval('lsRemove("verificador_carteles_v1"); cartelesRender()');
+    if (esperaAdmin) {
+      w.eval(`(() => {
+        const m = new Date(Date.now() + 86400000);
+        const f = String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear();
+        products.push({ codigo_interno: "9099", codigo_barras: "9990000000099", nombre: "VENCE MANANA DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: "01/01/2020", hasta: f, sector: "", es_combo: false });
+        renderAvisoAdmin();
+      })()`);
+      if (!/vence/.test(d.getElementById("admin-aviso").textContent)) falla("El aviso del administrador no menciona las ofertas que vencen mañana");
+      w.eval('products = products.filter((p) => p.codigo_barras !== "9990000000099"); renderAvisoAdmin()');
+    }
+  } catch (e) {
+    falla("Fallaron las ofertas vigentes en carteles o el aviso de vencimientos: " + e.message);
   }
 
   // Revisión de datos, historial de precios y contador de consultas
@@ -315,6 +357,33 @@ async function probar(nombre, hash, esperaAdmin, base) {
     if (w.localStorage.getItem("verificador_novedades_vista_v1") !== w.eval("APP_VERSION")) falla("No se recuerda que ya se vieron las novedades");
   } catch (e) {
     falla("Fallaron las novedades en pantalla: " + e.message);
+  }
+
+  // Todos los botones de la página tienen que responder al clic
+  try {
+    const sinClic = [...d.querySelectorAll("button")].filter((b) => {
+      if (b.hasAttribute("onclick") || b.type === "submit" || b.id === "btn-torch") return false; // la linterna recibe su clic recién cuando arranca la cámara
+      for (let el = b; el && el !== d.body; el = el.parentElement) if (conClic.has(el)) return false;
+      return true;
+    });
+    sinClic.forEach((b) => falla("Botón sin acción: " + (b.id || b.textContent.trim().slice(0, 40))));
+    // Se aprietan todos para ver que ninguno rompa el programa (sin confirmaciones, descargas ni red)
+    w.confirm = () => false;
+    w.alert = () => {};
+    w.open = () => null;
+    w.prompt = () => null;
+    w.fetch = () => Promise.reject(new Error("sin red en la prueba"));
+    if (w.XLSX) w.XLSX.writeFile = () => {};
+    const salta = new Set(["btn-camera-toggle", "btn-camera", "aviso-version"]); // el aviso de versión recarga la página
+    const antesErrores = errores.length;
+    for (const b of [...d.querySelectorAll("button")]) {
+      if (b.disabled || salta.has(b.id)) continue;
+      try { b.click(); } catch (e) { falla("Al apretar " + (b.id || b.textContent.trim().slice(0, 40)) + " se rompió: " + e.message); }
+    }
+    await new Promise((ok) => setTimeout(ok, 300));
+    errores.slice(antesErrores).forEach((e) => falla("Un botón rompió el programa: " + e));
+  } catch (e) {
+    falla("Falló el barrido de botones: " + e.message);
   }
 
   w.close();
