@@ -1,6 +1,6 @@
 // Service worker: deja la app y sus librerías guardadas para usarla sin conexión.
 // Al cambiar archivos, subí el número de VERSION para que los celulares actualicen la copia.
-const VERSION = "v3";
+const VERSION = "v4";
 const CACHE = `verificador-precios-${VERSION}`;
 
 const ARCHIVOS = [
@@ -50,7 +50,7 @@ self.addEventListener("fetch", (event) => {
   // La página: primero la red (así llegan las actualizaciones); sin conexión, la copia guardada.
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
         .then((resp) => {
           const copia = resp.clone();
           caches.open(CACHE).then((c) => c.put("index.html", copia));

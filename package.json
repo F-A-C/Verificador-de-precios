@@ -1,6 +1,6 @@
 {
   "name": "verificador-de-precios",
   "private": true,
-  "scripts": { "test": "node test/arranque.js" },
+  "scripts": { "test": "node test/arranque.js && node test/datos.js" },
   "devDependencies": { "jsdom": "^26.0.0" }
 }

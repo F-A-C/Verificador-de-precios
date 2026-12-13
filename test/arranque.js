@@ -211,6 +211,83 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Fallaron los combos: " + e.message);
   }
 
+  // Precio destacado (oferta con el mismo precio que el regular): se toma como está en el Excel
+  try {
+    const r = w.eval(`(() => {
+      const p = { codigo_interno: "9033", codigo_barras: "9990000000033", nombre: "JAMON DESTACADO DE PRUEBA X KG", precio_regular: 13990, precio_oferta: 13990, en_oferta: true, concepto: "Destadado", llevando: "x kg", desde: "01/01/2020", hasta: "01/01/2099", es_combo: false };
+      products.push(p);
+      const s = getPriceSummary(p);
+      renderResultCard(p.codigo_barras, { raw: p.codigo_barras, lookup: p.codigo_barras, stripped: false, candidates: [p.codigo_barras] });
+      const tarjeta = document.getElementById("result-card").innerHTML;
+      showScanPopup(p, p.codigo_barras, 1000, p.codigo_barras);
+      const popup = document.getElementById("scan-popup-box").innerHTML;
+      hideScanPopup();
+      const cartel = cartelBloque(p);
+      products = products.filter((x) => x !== p);
+      return { kind: s.kind, destacada: s.destacada, tarjeta, popup, cartel, ofertasRaras: ofertasRaras([p]).length };
+    })()`);
+    if (r.kind !== "oferta" || !r.destacada) falla("El precio destacado no se toma como oferta");
+    if (!r.tarjeta.includes("DESTACADO") || !r.popup.includes("DESTACADO") || !r.cartel.includes("DESTACADO")) falla("No se muestra la etiqueta DESTACADO");
+    if (r.popup.includes("line-through")) falla("El precio destacado muestra un precio regular tachado");
+    if (r.ofertasRaras !== 0) falla("Un precio destacado se marca como raro");
+  } catch (e) {
+    falla("Fallaron los precios destacados: " + e.message);
+  }
+
+  // Carteles: copias por producto y cartel de combo
+  try {
+    w.eval(`(() => {
+      const base = { en_oferta: false, precio_oferta: null, concepto: "", desde: "", hasta: "", sector: "", es_combo: false };
+      products.push({ ...base, codigo_interno: "9044", codigo_barras: "9990000000044", nombre: "PRODUCTO C DE PRUEBA", precio_regular: 100 });
+      products.push({ ...base, codigo_interno: "9055", codigo_barras: "9990000000055", nombre: "PRODUCTO D DE PRUEBA", precio_regular: 200 });
+      products.push({ ...base, codigo_interno: "9044|9055", codigo_barras: "9990000000044| 9990000000055", nombre: "1 PRODUCTO C + 1 PRODUCTO D", precio_regular: 300, precio_oferta: 250, en_oferta: true, concepto: "COMBO", desde: "01/01/2020", hasta: "01/01/2099", es_combo: true });
+      lsRemove("verificador_carteles_v1");
+      cartelesAgregar(products.find((p) => p.codigo_barras === "9990000000044"));
+      cartelesAgregar(products.find((p) => p.es_combo && p.nombre.startsWith("1 PRODUCTO C")));
+    })()`);
+    d.querySelector("#carteles-list [data-mas]").click();
+    d.querySelector("#carteles-list [data-mas]").click();
+    if (w.eval("cartelesItems().reduce((a, x) => a + x.q, 0)") !== 4) falla("Las copias de los carteles no se suman bien");
+    d.getElementById("btn-carteles-print").click();
+    const area = d.getElementById("print-area").innerHTML;
+    if ((area.match(/class="k( kombo)?"/g) || []).length !== 4) falla("No se imprimieron las 4 copias de los carteles");
+    if (!area.includes("COMBO") || !area.includes("LLEVANDO LOS DOS PAGAS")) falla("El cartel del combo no se armó");
+    w.eval('lsRemove("verificador_carteles_v1"); products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA") && !String(p.nombre).includes("1 PRODUCTO C"))');
+  } catch (e) {
+    falla("Fallaron las copias o el cartel de combo: " + e.message);
+  }
+
+  // Revisión de datos, historial de precios y contador de consultas
+  try {
+    const grupos = w.eval(`revisarCatalogo([
+      { codigo_interno: "7001", codigo_barras: "1", nombre: "X", precio_regular: 10, es_combo: false },
+      { codigo_interno: "7001", codigo_barras: "2", nombre: "X", precio_regular: 20, es_combo: false },
+      { codigo_interno: "7002|7003", codigo_barras: "3|4", nombre: "COMBO ROTO", precio_regular: 5, es_combo: true },
+      { codigo_interno: "7004", codigo_barras: "5", nombre: "AL REVES", precio_regular: 5, en_oferta: true, precio_oferta: 4, desde: "10/01/2026", hasta: "05/01/2026" }
+    ]).map((g) => g.titulo)`);
+    if (grupos.length < 3) falla("La revisión de datos no encontró los problemas de prueba");
+    d.getElementById("btn-revisar").click();
+    w.eval('lsRemove("verificador_historial_precios_v1"); registrarHistorialPrecios([{ nombre: "PRODUCTO HISTORIAL", interno: "8888", antes: 100, despues: 120 }])');
+    d.getElementById("histp-buscar").value = "historial";
+    w.eval("renderHistorialPrecios()");
+    if (!d.getElementById("histp-lista").innerHTML.includes("PRODUCTO HISTORIAL")) falla("El historial de precios no muestra el cambio");
+    w.eval('lsRemove("verificador_historial_precios_v1")');
+    w.eval('lsRemove("verificador_consultas_v1"); contarConsulta({ codigo_interno: "8899", codigo_barras: "8", nombre: "CONSULTADO" }); contarConsulta({ codigo_interno: "8899", codigo_barras: "8", nombre: "CONSULTADO" }); renderConsultas()');
+    if (!d.getElementById("cons-lista").innerHTML.includes("CONSULTADO")) falla("El contador de consultas no muestra el producto");
+    w.eval('lsRemove("verificador_consultas_v1")');
+  } catch (e) {
+    falla("Fallaron la revisión, el historial o el contador: " + e.message);
+  }
+
+  // Aviso de versión nueva
+  try {
+    w.fetch = async () => ({ ok: true, text: async () => 'const APP_VERSION = "9999"' });
+    await w.eval("buscarVersionNueva()");
+    if (d.getElementById("aviso-version").classList.contains("hidden")) falla("No se avisó que hay una versión nueva");
+  } catch (e) {
+    falla("Falló el aviso de versión nueva: " + e.message);
+  }
+
   w.close();
   return navVisible;
 }
