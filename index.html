@@ -32,6 +32,8 @@
     /* Modo cliente: solo la cámara y el precio, sin menús ni buscador */
     body.modo-cliente .oculto-cliente { display: none !important; }
     .modo-cliente-only { display: none; }
+    /* Ocultos a pedido: pruebas rápidas y últimos consultados */
+    #quick-samples, #quick-samples-titulo, #history-section { display: none !important; }
     /* Impresión de carteles: solo se imprime #print-area (8 carteles por hoja A4, 2 columnas x 4 filas) */
     #print-area { display: none; font-family: "Arial Black", Impact, Arial, Helvetica, sans-serif; color: #1a1a1a; }
     #print-area .pag { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr); gap: 3mm; height: 280mm; page-break-after: always; box-sizing: border-box; }
@@ -188,7 +190,7 @@
 
         <!-- Botones de pruebas rápidas -->
         <div class="oculto-cliente pt-1 border-t border-slate-100">
-          <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+          <p id="quick-samples-titulo" class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
             Pruebas rápidas
           </p>
           <div id="quick-samples" class="flex flex-wrap gap-2"></div>
