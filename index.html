@@ -1124,7 +1124,7 @@
     }
 
     /** Mensaje a pantalla completa con el precio. Se cierra solo a los 10 segundos o al tocarlo. */
-    function showScanPopup(product, rawCode, ms = SCAN_POPUP_MS) {
+    function showScanPopup(product, rawCode, ms = SCAN_POPUP_MS, matched = null) {
       const el = document.getElementById("scan-popup");
       const box = document.getElementById("scan-popup-box");
       const bar = document.getElementById("scan-popup-bar");
@@ -1148,6 +1148,20 @@
           ? `<p class="mt-5 inline-block text-xl sm:text-4xl font-extrabold rounded-2xl px-6 py-2 border-2 ${r.avisoTipo === "vencida" ? "text-rose-700 bg-rose-50 border-rose-300" : "text-slate-700 bg-slate-100 border-slate-300"}">${escapeHtml(r.aviso)}</p>`
           : "";
 
+        // Mismos datos que la tarjeta de resultado: códigos, sector, vigencia y cómo se buscó
+        const codigos = `<p class="mt-2 text-sm sm:text-2xl font-mono text-slate-500">Código en base: ${escapeHtml(product.codigo_barras)}${product.codigo_interno ? ` · Int: ${escapeHtml(product.codigo_interno)}` : ""}</p>`;
+        const datos = [];
+        if (esPorKg(product.nombre) && r.price > 0) datos.push(`Por 100 g: <strong>${formatMoney(r.price / 10)}</strong>`);
+        if (product.sector) datos.push(`Sector: <strong>${escapeHtml(product.sector)}</strong>`);
+        if (esOferta && r.regular > r.price) datos.push(`Ahorro: <strong>${formatMoney(Math.round((r.regular - r.price) * 100) / 100)}${r.pill ? " c/u" : ""}</strong>`);
+        if (esOferta && (product.desde || product.hasta)) datos.push(`Vigencia: <strong>${escapeHtml(product.desde || "—")}</strong> a <strong>${escapeHtml(product.hasta || "—")}</strong>`);
+        const datosHtml = datos.length ? `<div class="mt-5 flex flex-wrap justify-center gap-2 text-sm sm:text-2xl text-slate-700">${datos.map((d) => `<span class="bg-white/90 border border-slate-200 px-3 py-1 rounded-xl">${d}</span>`).join("")}</div>` : "";
+        const lectura = rawCode
+          ? matched && matched !== rawCode
+            ? `<p class="mt-4 text-xs sm:text-lg text-slate-500">Código leído: <span class="font-mono">${escapeHtml(rawCode)}</span> → Buscado sin último dígito: <span class="font-mono font-bold text-slate-800">${escapeHtml(matched)}</span></p>`
+            : `<p class="mt-4 text-xs sm:text-lg text-slate-500">Código leído: <span class="font-mono">${escapeHtml(rawCode)}</span></p>`
+          : "";
+
         let cuerpo;
         if (r.isPack) {
           // Pack (ej. cervezas por 6): precio grande = pack completo; el precio por unidad queda chico
@@ -1167,11 +1181,14 @@
 
         box.innerHTML = `
           ${nombre}
+          ${codigos}
           ${pill}
           ${cuerpo}
           ${aviso}
           ${r.vence ? `<p class="mt-4 text-xl sm:text-4xl font-extrabold text-amber-700">⏰ ${escapeHtml(r.vence)}</p>` : ""}
-          ${!esOferta ? '<p class="mt-4 text-xl sm:text-3xl font-extrabold text-blue-800">Precio regular</p>' : r.kind === "oferta" ? `<p class="mt-4 text-xl sm:text-3xl font-extrabold text-emerald-800">${escapeHtml(r.label)}</p>` : ""}`;
+          ${!esOferta ? '<p class="mt-4 text-xl sm:text-3xl font-extrabold text-blue-800">Precio regular</p>' : r.kind === "oferta" ? `<p class="mt-4 text-xl sm:text-3xl font-extrabold text-emerald-800">${escapeHtml(r.label)}</p>` : ""}
+          ${datosHtml}
+          ${lectura}`;
       }
 
       // Barra que se va vaciando para mostrar cuánto falta
@@ -2472,7 +2489,7 @@
             renderResultCard(info.lookup, info);
             beep(Boolean(hit));
             if (hit && cuentaActiva) cuentaAgregar(hit.product);
-            showScanPopup(hit ? withSiblingOffer(hit.product) : null, info.raw, cuentaActiva ? 2500 : SCAN_POPUP_MS);
+            showScanPopup(hit ? withSiblingOffer(hit.product) : null, info.raw, cuentaActiva ? 2500 : SCAN_POPUP_MS, hit ? hit.matched : null);
             if (navigator.vibrate) {
               try {
                 navigator.vibrate(80);
