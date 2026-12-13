@@ -50,6 +50,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       w.fetch = (u, o) => fetch(new URL(String(u), base).href, o);
       w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
       w.scrollTo = () => {};
+      w.Element.prototype.scrollIntoView = () => {};
       w.addEventListener("error", (e) => errores.push(String(e.message)));
       w.addEventListener("unhandledrejection", (e) => errores.push("promesa: " + String(e.reason)));
     }
@@ -85,6 +86,24 @@ async function probar(nombre, hash, esperaAdmin, base) {
     if (!(out > 0)) falla("La búsqueda de 'leche' no devolvió nada");
   } catch (e) {
     falla("Falló la búsqueda: " + e.message);
+  }
+
+  // Secciones plegables de Excel y gestión
+  try {
+    const secs = [...d.querySelectorAll("#view-admin > section")];
+    const abiertas = () => secs.filter((s) => s.children[1] && !s.children[1].classList.contains("hidden")).length;
+    if (secs.length < 8) falla("Faltan secciones en Excel y gestión (" + secs.length + ")");
+    if (abiertas() !== 0) falla("Las secciones deberían empezar cerradas");
+    secs[0].children[0].click();
+    if (abiertas() !== 1) falla("Al tocar una sección debería abrirse solo esa");
+    secs[1].children[0].click();
+    if (abiertas() !== 1 || secs[0].children[1].classList.contains("hidden") === false) falla("Al abrir otra sección, la anterior debería cerrarse");
+    secs[1].children[0].click();
+    if (abiertas() !== 0) falla("Al tocar de nuevo la sección debería cerrarse");
+    w.eval("startEditProduct(products[0])");
+    if (abiertas() !== 1) falla("Editar un producto debería abrir su sección");
+  } catch (e) {
+    falla("Fallaron las secciones: " + e.message);
   }
 
   // Listas de Excel y gestión y cartel imprimible

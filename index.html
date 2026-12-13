@@ -1377,6 +1377,8 @@
 
     /** Carga un producto en el formulario para editarlo (desde la tabla o desde el resultado del escáner). */
     function startEditProduct(item) {
+      const secForm = document.getElementById("form-heading")?.closest("section");
+      if (secForm && typeof abrirSeccionAdmin === "function") abrirSeccionAdmin(secForm);
       document.getElementById("p-code").value = item.codigo_barras || "";
       document.getElementById("p-name").value = item.nombre || "";
       document.getElementById("p-price").value = item.precio_regular ?? "";
@@ -3627,6 +3629,47 @@
       });
     })();
     if (/cliente/i.test(window.location.hash)) setModoCliente(true);
+    // ----- Secciones de "Excel y gestión": cada una es un botón que se abre y se cierra -----
+    const seccionesAdmin = [];
+    function abrirSeccionAdmin(seccion) {
+      seccionesAdmin.forEach((s) => {
+        const abrir = s.seccion === seccion;
+        s.cuerpo.classList.toggle("hidden", !abrir);
+        s.boton.setAttribute("aria-expanded", abrir ? "true" : "false");
+        s.flecha.textContent = abrir ? "▴" : "▾";
+      });
+    }
+    function prepararSeccionesAdmin() {
+      document.querySelectorAll("#view-admin > section").forEach((seccion) => {
+        const h2 = seccion.querySelector("h2");
+        if (!h2) return;
+        const titulo = h2.textContent.replace(/\s+/g, " ").trim();
+        const cuerpo = document.createElement("div");
+        cuerpo.className = "hidden space-y-3";
+        while (seccion.firstChild) cuerpo.appendChild(seccion.firstChild);
+        const boton = document.createElement("button");
+        boton.type = "button";
+        boton.setAttribute("aria-expanded", "false");
+        boton.className = "w-full flex items-center justify-between gap-3 text-left cursor-pointer";
+        const flecha = document.createElement("span");
+        flecha.className = "text-slate-400 text-lg shrink-0";
+        flecha.textContent = "▾";
+        const txt = document.createElement("span");
+        txt.className = "text-base sm:text-lg font-bold text-slate-900";
+        txt.textContent = titulo;
+        boton.append(txt, flecha);
+        seccion.append(boton, cuerpo);
+        seccion.classList.remove("space-y-2", "space-y-3", "space-y-4");
+        cuerpo.classList.add("mt-3");
+        const item = { seccion, cuerpo, boton, flecha };
+        seccionesAdmin.push(item);
+        boton.addEventListener("click", () => {
+          const estabaAbierta = !cuerpo.classList.contains("hidden");
+          abrirSeccionAdmin(estabaAbierta ? null : seccion);
+        });
+      });
+    }
+    prepararSeccionesAdmin();
     renderSummary();
 
     document.getElementById("btn-undo").addEventListener("click", async () => {
