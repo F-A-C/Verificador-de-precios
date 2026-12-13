@@ -79,6 +79,7 @@
         </div>
         <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 mt-0.5">
           Verificador de Precios y Ofertas
+          <span id="app-version" class="ml-1.5 align-middle text-[11px] font-bold text-slate-400 bg-slate-100 border border-slate-200 rounded-full px-2 py-0.5"></span>
         </h1>
         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
           Escaneá un código de barras, buscá por texto o cargá tu Excel con ofertas y lista de precios.
@@ -624,6 +625,9 @@
     const ADMIN_KEY = "verificador_admin_v1";
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
+    // Versión de la app: se sube cada vez que se publica un cambio
+    const APP_VERSION = "28";
+    document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
 

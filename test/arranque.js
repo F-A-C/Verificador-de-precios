@@ -182,6 +182,8 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la pantalla completa: " + e.message);
   }
 
+  if (!/^v\d+$/.test((d.getElementById("app-version")?.textContent || "").trim())) falla("No se muestra la versión de la app");
+
   w.close();
   return navVisible;
 }
