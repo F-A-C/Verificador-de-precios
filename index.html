@@ -2842,8 +2842,19 @@
      * Solo toca el precio regular (y lo que depende de él), el sector y el código interno si faltaba.
      */
     function applyPriceUpdates(rows, addNew) {
-      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, sinPrecio: 0, noEncontrados: [], cambios: [] };
+      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, sinPrecio: 0, noEncontrados: [], cambios: [], repetidos: 0 };
 
+      // Productos del catálogo agrupados por código interno (un artículo puede tener varios códigos de barras)
+      const porInterno = new Map();
+      products.forEach((p) => {
+        const k = String(p.codigo_interno ?? "").trim();
+        if (!k) return;
+        if (!porInterno.has(k)) porInterno.set(k, []);
+        porInterno.get(k).push(p);
+      });
+
+      // 1) Agrupar las filas del archivo por código interno
+      const grupos = new Map();
       rows.forEach((r) => {
         if (r.precio === null || r.precio <= 0) {
           stats.sinPrecio++;
@@ -2851,55 +2862,85 @@
         }
         const candidatos = [...codeCandidates(r.codBarras), r.codInterno].filter(Boolean);
         const hit = findProduct(candidatos, false);
+        const internoHit = hit ? String(hit.product.codigo_interno ?? "").trim() : "";
+        const interno = internoHit || r.codInterno;
+        const clave = interno ? "i:" + interno : "b:" + (r.codBarras || r.nombre);
+        if (!grupos.has(clave)) grupos.set(clave, { interno, filas: [], hit: null });
+        const g = grupos.get(clave);
+        g.filas.push(r);
+        if (hit && !g.hit) g.hit = hit;
+      });
 
-        if (!hit) {
+      // 2) Por cada artículo, gana la fila con la fecha más reciente (si empatan, la última del archivo)
+      const tiempo = (r) => {
+        const d = parseDateAR(r.fecha);
+        return d ? d.getTime() : -1;
+      };
+      grupos.forEach((g) => {
+        let ganadora = g.filas[0];
+        g.filas.forEach((r) => {
+          if (tiempo(r) >= tiempo(ganadora)) ganadora = r;
+        });
+        if (new Set(g.filas.map((r) => r.precio)).size > 1) stats.repetidos++;
+
+        const objetivos = g.interno ? [...(porInterno.get(g.interno) || [])] : [];
+        if (g.hit && !objetivos.includes(g.hit.product)) objetivos.push(g.hit.product);
+
+        if (!objetivos.length) {
           if (!addNew) {
-            stats.noEncontrados.push(r.nombre || r.codBarras || r.codInterno);
+            stats.noEncontrados.push(ganadora.nombre || ganadora.codBarras || ganadora.codInterno);
             return;
           }
-          const codigo = r.codBarras || r.codInterno;
-          products.unshift({
-            ...PRODUCT_SHAPE,
-            codigo_interno: r.codInterno,
-            codigo_barras: codigo,
-            nombre: r.nombre || `Artículo ${codigo}`,
-            precio_regular: r.precio,
-            sector: r.sector,
-            origen: "precios"
+          const barras = [...new Set(g.filas.map((r) => r.codBarras || r.codInterno))];
+          barras.forEach((codigo) => {
+            products.unshift({
+              ...PRODUCT_SHAPE,
+              codigo_interno: ganadora.codInterno,
+              codigo_barras: codigo,
+              nombre: ganadora.nombre || `Artículo ${codigo}`,
+              precio_regular: ganadora.precio,
+              sector: ganadora.sector,
+              origen: "precios"
+            });
+            stats.nuevos++;
           });
-          stats.nuevos++;
           return;
         }
 
-        const p = hit.product;
-        let cambio = false;
-
-        if (Number(p.precio_regular) !== r.precio) {
-          stats.cambios.push({ nombre: p.nombre, antes: p.precio_regular, despues: r.precio });
-          p.precio_regular = r.precio;
-          cambio = true;
-          // El ahorro y el descuento de una oferta dependen del precio regular
-          const oferta = parseNumOrNull(p.precio_oferta);
-          if (oferta !== null && oferta > 0) {
-            if (r.precio > oferta) {
-              p.ahorro_cu = Math.round((r.precio - oferta) * 100) / 100;
-              p.dtos_cu = `${Math.round(((r.precio - oferta) / r.precio) * 100)}%`;
-            } else {
-              p.ahorro_cu = null;
-              p.dtos_cu = "";
+        const r = ganadora;
+        let registrado = false;
+        objetivos.forEach((p) => {
+          let cambio = false;
+          if (Number(p.precio_regular) !== r.precio) {
+            if (!registrado) {
+              stats.cambios.push({ nombre: p.nombre, antes: p.precio_regular, despues: r.precio });
+              registrado = true;
+            }
+            p.precio_regular = r.precio;
+            cambio = true;
+            // El ahorro y el descuento de una oferta dependen del precio regular
+            const oferta = parseNumOrNull(p.precio_oferta);
+            if (oferta !== null && oferta > 0) {
+              if (r.precio > oferta) {
+                p.ahorro_cu = Math.round((r.precio - oferta) * 100) / 100;
+                p.dtos_cu = `${Math.round(((r.precio - oferta) / r.precio) * 100)}%`;
+              } else {
+                p.ahorro_cu = null;
+                p.dtos_cu = "";
+              }
             }
           }
-        }
-        if (r.sector && r.sector !== p.sector) {
-          p.sector = r.sector;
-          cambio = true;
-        }
-        if (r.codInterno && !p.codigo_interno) {
-          p.codigo_interno = r.codInterno;
-          cambio = true;
-        }
-        if (cambio) stats.actualizados++;
-        else stats.sinCambios++;
+          if (r.sector && r.sector !== p.sector) {
+            p.sector = r.sector;
+            cambio = true;
+          }
+          if (r.codInterno && !p.codigo_interno) {
+            p.codigo_interno = r.codInterno;
+            cambio = true;
+          }
+          if (cambio) stats.actualizados++;
+          else stats.sinCambios++;
+        });
       });
 
       return stats;
@@ -2975,6 +3016,7 @@
             • <strong>${stats.actualizados}</strong> actualizados (${stats.cambios.length} con cambio de precio) ·
             <strong>${stats.sinCambios}</strong> sin cambios${stats.nuevos ? ` · <strong>${stats.nuevos}</strong> productos nuevos` : ""}
             ${stats.sinPrecio ? `<br/>• <strong>${stats.sinPrecio}</strong> filas sin un precio válido (se ignoraron)` : ""}
+            ${stats.repetidos ? `<br/>• <strong>${stats.repetidos}</strong> artículos venían repetidos con distinto precio: se usó el de la fecha más reciente` : ""}
             ${
               stats.noEncontrados.length
                 ? `<br/>• <strong>${stats.noEncontrados.length}</strong> no están en el catálogo (se ignoraron): ${escapeHtml(stats.noEncontrados.slice(0, 5).join(", "))}${stats.noEncontrados.length > 5 ? "…" : ""}`
