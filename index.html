@@ -626,7 +626,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "28";
+    const APP_VERSION = "29";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1128,6 +1128,46 @@
     }
 
     /** Mensaje a pantalla completa con el precio. Se cierra solo a los 10 segundos o al tocarlo. */
+    // ----- Combos: al ver un producto que forma parte de un combo vigente, se muestra el combo -----
+    function partesCombo(v) {
+      return String(v ?? "").split("|").map((s) => s.trim()).filter(Boolean);
+    }
+    /** Combos vigentes en los que participa el producto (por código interno o por código de barras). */
+    function combosDeProducto(p) {
+      if (!p || p.es_combo) return [];
+      const interno = String(p.codigo_interno ?? "").trim();
+      const barras = String(p.codigo_barras ?? "").trim();
+      const barrasNorm = normalizeCode(barras);
+      return products.filter(
+        (c) =>
+          c.es_combo &&
+          offerStatus(c) === "vigente" &&
+          ((interno && partesCombo(c.codigo_interno).includes(interno)) ||
+            (barras && partesCombo(c.codigo_barras).some((b) => b === barras || normalizeCode(b) === barrasNorm || (b.length >= 9 && b.slice(0, -1) === barras) || (barras.length >= 9 && barras.slice(0, -1) === b))))
+      );
+    }
+    /** Bloque "Este producto tiene combo" con el precio de cada combo. `grande` es para la pantalla completa. */
+    function comboAvisoHtml(producto, grande = false, max = 99) {
+      const lista = combosDeProducto(producto);
+      if (!lista.length) return "";
+      const t = grande ? { tit: "text-xl sm:text-4xl", nom: "text-base sm:text-3xl", pre: "text-3xl sm:text-6xl", peq: "text-sm sm:text-2xl" } : { tit: "text-base sm:text-lg", nom: "text-sm sm:text-base", pre: "text-2xl sm:text-3xl", peq: "text-xs sm:text-sm" };
+      const filas = lista
+        .slice(0, max)
+        .map((c) => {
+          const r = getPriceSummary(c);
+          const ahorro = r.regular > r.price ? Math.round((r.regular - r.price) * 100) / 100 : 0;
+          return `<div class="mt-3 pt-3 border-t border-violet-200">
+            <p class="${t.nom} font-bold text-slate-800">${escapeHtml(c.nombre)}</p>
+            <p class="mt-1"><span class="${t.pre} font-black text-violet-800">${formatMoney(r.price)}</span>${ahorro ? ` <span class="${t.peq} text-slate-500">en vez de <span class="line-through">${formatMoney(r.regular)}</span> · ahorrás <strong>${formatMoney(ahorro)}</strong></span>` : ""}</p>
+            ${c.hasta ? `<p class="${t.peq} text-slate-500">Válido ${c.desde ? `desde ${escapeHtml(c.desde)} ` : ""}hasta ${escapeHtml(c.hasta)}</p>` : ""}
+          </div>`;
+        })
+        .join("");
+      const resto = lista.length - max;
+      return `<div class="mt-5 rounded-2xl border-2 border-violet-300 bg-violet-50 p-4 text-left">
+        <p class="${t.tit} font-extrabold text-violet-800">🎁 Este producto tiene combo${lista.length > 1 ? ` (${lista.length})` : ""}</p>${filas}${resto > 0 ? `<p class="mt-3 ${t.peq} font-bold text-violet-800">y ${resto} combos más (buscalos por nombre)</p>` : ""}</div>`;
+    }
+
     function showScanPopup(product, rawCode, ms = SCAN_POPUP_MS, matched = null) {
       const el = document.getElementById("scan-popup");
       const box = document.getElementById("scan-popup-box");
@@ -1192,6 +1232,7 @@
           ${r.vence ? `<p class="mt-4 text-xl sm:text-4xl font-extrabold text-amber-700">⏰ ${escapeHtml(r.vence)}</p>` : ""}
           ${!esOferta ? '<p class="mt-4 text-xl sm:text-3xl font-extrabold text-blue-800">Precio regular</p>' : r.kind === "oferta" ? `<p class="mt-4 text-xl sm:text-3xl font-extrabold text-emerald-800">${escapeHtml(r.label)}</p>` : ""}
           ${datosHtml}
+          ${comboAvisoHtml(product, true, 3)}
           ${lectura}`;
       }
 
@@ -1523,6 +1564,10 @@
       const hit = findProduct(candidates, !meta.fromCamera);
       registrarConsulta(hit, q, meta);
       renderHistory();
+      if (hit) {
+        const avisoCombo = comboAvisoHtml(hit.product);
+        if (avisoCombo) resultCard.insertAdjacentHTML("beforeend", avisoCombo);
+      }
       if (hit && isAdmin) {
         const nota = document.createElement("p");
         nota.className = "mt-3 text-xs font-bold text-blue-700";
