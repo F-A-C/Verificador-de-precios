@@ -45,6 +45,11 @@
     #print-area .off { flex: 1.5; background: #2b2f26; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 19pt; font-weight: 900; letter-spacing: 0.3mm; }
     #print-area .marca { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 17pt; font-weight: 900; border-left: 0.4mm solid #1a1a1a; }
     #print-area .k2 { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10pt; font-weight: 900; padding: 1mm 2mm; min-height: 11mm; line-height: 1.1; }
+    #print-area .k2.kc { flex-direction: column; font-size: 8.5pt; gap: 0.3mm; min-height: 0; padding: 0.8mm 2mm; }
+    #print-area .kombo .k1 { height: 9mm; }
+    #print-area .kombo .k4 { padding-top: 1mm; }
+    #print-area .kombo .k4 .num { font-size: 30pt; }
+    #print-area .kombo .k4 .sig { font-size: 20pt; }
     #print-area .k3 { display: flex; align-items: center; justify-content: space-between; gap: 2mm; padding: 1mm 2mm; font-size: 7.5pt; font-weight: 900; font-style: italic; }
     #print-area .k4 { flex: 1; display: flex; align-items: baseline; justify-content: center; padding-top: 2mm; line-height: 1; }
     #print-area .k4 .sig { font-size: 24pt; font-weight: 900; margin-right: 1.5mm; }
@@ -66,6 +71,7 @@
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen selection:bg-blue-600 selection:text-white">
+  <button id="aviso-version" type="button" class="hidden fixed top-0 inset-x-0 z-[60] bg-amber-500 text-white text-xs sm:text-sm font-bold px-4 py-2.5 text-center cursor-pointer oculto-cliente"><span id="aviso-version-txt"></span></button>
   <button id="btn-salir-cliente" type="button" aria-label="Salir del modo cliente (tocar 3 veces)" class="modo-cliente-only fixed top-2 right-2 z-[60] w-9 h-9 rounded-full bg-black/10 text-black/30 text-xs">✕</button>
   <!-- Contenedor principal -->
   <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
@@ -263,6 +269,7 @@
           <button id="btn-show-ending" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas que terminan esta semana</button>
           <button id="btn-show-weird" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas con precio raro</button>
           <button id="btn-show-live" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Ofertas vigentes: sector, descuento y carteles</button>
+          <button id="btn-revisar" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Revisar los datos del catálogo</button>
           <button id="btn-clean-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Quitar las ofertas vencidas</button>
           <button id="btn-backup" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer">⬇ Copia de seguridad</button>
           <label class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition cursor-pointer">Restaurar copia<input id="restore-input" type="file" accept=".json,application/json" class="hidden" /></label>
@@ -424,6 +431,25 @@
           <button id="btn-notfound-copy" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer disabled:opacity-50">Copiar lista</button>
           <button id="btn-notfound-clear" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer disabled:opacity-50">Borrar lista</button>
         </div>
+      </section>
+
+      <!-- Historial de precios -->
+      <section id="histp-section" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Historial de precios</h2>
+        <p id="histp-info" class="text-xs sm:text-sm text-slate-500"></p>
+        <input id="histp-buscar" type="search" placeholder="Buscar un producto por nombre o código interno" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        <ul id="histp-lista" class="text-xs sm:text-sm max-h-80 overflow-y-auto divide-y divide-slate-100"></ul>
+      </section>
+
+      <!-- Productos más consultados -->
+      <section id="cons-section" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Más consultados</h2>
+        <p class="text-xs sm:text-sm text-slate-500">Cuenta las consultas hechas <strong>en este dispositivo</strong>.</p>
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Productos más consultados</p>
+        <ul id="cons-lista" class="text-xs sm:text-sm divide-y divide-slate-100"></ul>
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Códigos sin encontrar más buscados</p>
+        <ul id="cons-noenc" class="text-xs sm:text-sm divide-y divide-slate-100"></ul>
+        <button id="btn-cons-clear" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Reiniciar contador</button>
       </section>
 
       <!-- Cargar solo las ofertas (4 hojas) -->
@@ -626,7 +652,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "30";
+    const APP_VERSION = "31";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -929,6 +955,12 @@
      * Estado de vigencia de la oferta de un producto según Desde/Hasta (inclusive).
      * Devuelve "vigente", "vencida" o "futura". Sin fechas válidas se considera vigente.
      */
+    /** Precio destacado: la oferta del Excel tiene el mismo precio que el regular (se toma tal cual está cargado). */
+    function esDestacada(p) {
+      const reg = parseNumOrNull(p.precio_regular);
+      const of = parseNumOrNull(p.precio_oferta);
+      return of !== null && of > 0 && reg !== null && reg > 0 && of === reg && (Boolean(p.en_oferta) || /destac|destad/i.test(String(p.concepto || "")));
+    }
     function offerStatus(p, now = new Date()) {
       const desde = parseDateAR(p.desde);
       const hasta = parseDateAR(p.hasta);
@@ -1071,7 +1103,8 @@
       const regular = parseNumOrNull(p.precio_regular) ?? 0;
       const oferta = parseNumOrNull(p.precio_oferta);
       const ahorro = parseNumOrNull(p.ahorro_cu);
-      const hayPrecioOferta = oferta !== null && oferta > 0 && (regular === 0 || oferta !== regular);
+      const destacada = esDestacada(p);
+      const hayPrecioOferta = oferta !== null && oferta > 0 && (regular === 0 || oferta !== regular || destacada);
       const definida = Boolean(p.en_oferta) || hayPrecioOferta || Boolean(p.concepto || p.llevando || p.dtos_cu || (ahorro !== null && ahorro > 0));
       const estado = offerStatus(p);
       const vigente = definida && estado === "vigente";
@@ -1118,7 +1151,8 @@
         // Texto que no se pudo interpretar como cantidad (ej. "2x1"): se muestra tal cual, sin calcular totales
         return { ...base, kind: "llevando", price: oferta, pct, pill: `Llevando ${lle}`, label: `c/u llevando ${lle}` };
       }
-      return { ...base, kind: "oferta", price: oferta, pct, label: porKg ? "Precio por kg" : p.concepto || "OFERTA" };
+      if (destacada) return { ...base, kind: "oferta", price: oferta, pct: null, destacada: true, porKg, label: porKg ? "DESTACADO · precio por kg" : "DESTACADO" };
+      return { ...base, kind: "oferta", price: oferta, pct, porKg, label: porKg ? "Precio por kg" : p.concepto || "OFERTA" };
     }
 
     function hideScanPopup() {
@@ -1160,6 +1194,7 @@
             <p class="${t.nom} font-bold text-slate-800">${escapeHtml(c.nombre)}</p>
             <p class="mt-1"><span class="${t.pre} font-black text-violet-800">${formatMoney(r.price)}</span>${ahorro ? ` <span class="${t.peq} text-slate-500">en vez de <span class="line-through">${formatMoney(r.regular)}</span> · ahorrás <strong>${formatMoney(ahorro)}</strong></span>` : ""}</p>
             ${c.hasta ? `<p class="${t.peq} text-slate-500">Válido ${c.desde ? `desde ${escapeHtml(c.desde)} ` : ""}hasta ${escapeHtml(c.hasta)}</p>` : ""}
+            ${isAdmin && !grande ? `<button type="button" data-cartel-combo="${escapeHtml(c.codigo_barras)}" class="mt-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-violet-300 text-violet-800 hover:bg-violet-100 cursor-pointer">🖨 Agregar cartel del combo</button>` : ""}
           </div>`;
         })
         .join("");
@@ -1217,7 +1252,7 @@
             <p class="mt-5 inline-block text-xl sm:text-4xl font-extrabold text-slate-800 bg-white border-2 border-emerald-400 rounded-2xl px-6 py-2">${formatMoney(r.price)} cada unidad</p>`;
         } else {
           cuerpo = `
-            ${esOferta && r.regular > 0 ? `<p class="mt-4 text-xl sm:text-3xl font-semibold text-slate-500">Precio regular${r.pill ? " (1 unidad)" : ""}: <span class="line-through">${formatMoney(r.regular)}</span></p>` : ""}
+            ${esOferta && r.regular > r.price ? `<p class="mt-4 text-xl sm:text-3xl font-semibold text-slate-500">Precio regular${r.pill ? " (1 unidad)" : ""}: <span class="line-through">${formatMoney(r.regular)}</span></p>` : ""}
             ${pct}
             <p class="mt-3 text-7xl sm:text-9xl font-black leading-none ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.price)}${r.pill ? '<span class="text-3xl sm:text-5xl font-extrabold"> c/u</span>' : ""}</p>
             ${r.totalText ? `<p class="mt-5 inline-block text-xl sm:text-4xl font-extrabold text-slate-800 bg-white border-2 border-emerald-400 rounded-2xl px-6 py-2">${escapeHtml(r.totalText)}</p>` : ""}`;
@@ -1296,7 +1331,7 @@
       const offerVal = parseNumOrNull(found.precio_oferta);
       const regularVal = parseNumOrNull(found.precio_regular) ?? 0;
       const ahorroVal = parseNumOrNull(found.ahorro_cu);
-      const hasOfferPrice = offerVal !== null && offerVal > 0 && (regularVal === 0 || offerVal !== regularVal);
+      const hasOfferPrice = (offerVal !== null && offerVal > 0 && (regularVal === 0 || offerVal !== regularVal)) || esDestacada(found);
       const hasPromoText = Boolean(found.concepto || found.llevando || found.dtos_cu || (ahorroVal !== null && ahorroVal > 0));
       const ofertaDefinida = Boolean(found.en_oferta) || hasOfferPrice || hasPromoText;
 
@@ -1341,7 +1376,7 @@
 
       if (isOffer && hasOfferPrice) {
         const r = getPriceSummary(found);
-        const badgeText = found.concepto || "EN OFERTA";
+        const badgeText = r.destacada ? "DESTACADO" : found.concepto || "EN OFERTA";
         const pill = r.pill
           ? `<span class="inline-block px-4 py-1.5 rounded-full text-sm sm:text-base font-extrabold tracking-wide bg-emerald-700 text-white">${escapeHtml(r.pill.toUpperCase())}</span>`
           : "";
@@ -1356,7 +1391,7 @@
             <span class="text-base sm:text-xl font-extrabold text-emerald-800">precio por pack de ${r.units}</span>
             <span class="mt-1 text-sm sm:text-base font-bold text-slate-700 bg-white border border-emerald-300 rounded-xl px-4 py-1.5">${formatMoney(offerVal)} cada unidad</span>`
           : `${pill}
-            ${regularVal > 0 ? `<span class="text-sm sm:text-base text-slate-500 font-semibold">Precio regular${r.pill ? " (1 unidad)" : ""}: <span class="line-through">${formatMoney(regularVal)}</span></span>` : ""}
+            ${regularVal > offerVal ? `<span class="text-sm sm:text-base text-slate-500 font-semibold">Precio regular${r.pill ? " (1 unidad)" : ""}: <span class="line-through">${formatMoney(regularVal)}</span></span>` : ""}
             ${pctHtml}
             <span class="text-4xl sm:text-6xl font-black text-emerald-700">${formatMoney(offerVal)}${r.pill ? '<span class="text-lg sm:text-2xl font-extrabold"> c/u</span>' : ""}</span>
             ${r.totalText ? `<span class="mt-1 text-base sm:text-xl font-extrabold text-slate-800 bg-white border border-emerald-300 rounded-xl px-4 py-1.5">${escapeHtml(r.totalText)}</span>` : ""}`;
@@ -1519,6 +1554,7 @@
     function registrarConsulta(hit, q, meta) {
       const crudo = String(meta.raw || q || "").trim();
       if (hit) {
+        contarConsulta(hit.product);
         const hist = leerJson(HIST_KEY, []).filter((h) => h.c !== hit.product.codigo_barras);
         hist.unshift({ c: hit.product.codigo_barras, n: hit.product.nombre, t: Date.now() });
         lsSet(HIST_KEY, JSON.stringify(hist.slice(0, 20)));
@@ -1566,9 +1602,22 @@
       renderHistory();
       if (hit) {
         const avisoCombo = comboAvisoHtml(hit.product);
-        if (avisoCombo) resultCard.insertAdjacentHTML("beforeend", avisoCombo);
+        if (avisoCombo) {
+          resultCard.insertAdjacentHTML("beforeend", avisoCombo);
+          resultCard.querySelectorAll("[data-cartel-combo]").forEach((b) =>
+            b.addEventListener("click", () => {
+              const combo = products.find((x) => x.es_combo && x.codigo_barras === b.dataset.cartelCombo);
+              if (!combo) return;
+              cartelesAbierto = true;
+              b.textContent = cartelesAgregar(combo) ? "✓ Cartel del combo agregado" : "Ya estaba en carteles";
+              cartelesRender();
+            })
+          );
+        }
       }
       if (hit && isAdmin) {
+        const uc = ultimoCambioPrecio(hit.product);
+        if (uc) resultCard.insertAdjacentHTML("beforeend", `<p class="mt-3 text-xs text-slate-500">Último cambio de precio (${fechaCorta(uc.t)}): ${formatMoney(uc.a)} → <strong>${formatMoney(uc.d)}</strong></p>`);
         const nota = document.createElement("p");
         nota.className = "mt-3 text-xs font-bold text-blue-700";
         if (cartelesAutoActivo()) {
@@ -1849,7 +1898,7 @@
         window.XLSX.writeFile(wb, archivo);
       });
     }
-    /** Ofertas con precio de oferta igual o mayor al regular (casi seguro un error de carga). */
+    /** Ofertas con precio de oferta MAYOR al regular (casi seguro un error de carga). Las iguales son precios destacados y se toman como vienen en el Excel. */
     function ofertasRaras(lista) {
       const vistos = new Set();
       const filas = [];
@@ -1857,11 +1906,11 @@
         if (!tieneOferta(p)) return;
         const reg = parseNumOrNull(p.precio_regular);
         const of = parseNumOrNull(p.precio_oferta);
-        if (!(reg > 0) || !(of > 0) || of < reg) return;
+        if (!(reg > 0) || !(of > 0) || of <= reg) return;
         const clave = String(p.codigo_interno || p.codigo_barras) + "|" + of;
         if (vistos.has(clave)) return;
         vistos.add(clave);
-        filas.push([String(p.codigo_interno || ""), p.nombre || "", formatMoney(reg), formatMoney(of), of === reg ? "Oferta igual al regular" : "Oferta MAYOR al regular", p.hasta || ""]);
+        filas.push([String(p.codigo_interno || ""), p.nombre || "", formatMoney(reg), formatMoney(of), "Oferta MAYOR al regular", p.hasta || ""]);
       });
       return filas.sort((a, b) => (a[4] < b[4] ? 1 : a[4] > b[4] ? -1 : a[1].localeCompare(b[1])));
     }
@@ -1886,16 +1935,30 @@
       return res.sort((a, b) => a.d - b.d).map((x) => x.fila);
     }
     const MARCA_CARTEL = "depot.";
+    /** Cartel de combo: los dos (o más) productos, el precio del combo y cuánto se ahorra. */
+    function cartelComboBloque(p) {
+      const s = getPriceSummary(p);
+      const partes = String(p.nombre || "").split("+").map((x) => x.trim()).filter(Boolean);
+      const ahorro = s.regular > s.price ? Math.round((s.regular - s.price) * 100) / 100 : 0;
+      const num = escapeHtml(formatMoney(s.price).replace(/^\$\s*/, ""));
+      const skus = partesCombo(p.codigo_interno).join(" + ");
+      const lista = ahorro
+        ? `<div class="k5"><div><b>PRECIO DE LISTA</b><span>${escapeHtml(formatMoney(s.regular))}</span></div><div><b>AHORRASTE</b><span>${escapeHtml(formatMoney(ahorro))}</span></div></div>`
+        : "";
+      const validez = p.desde || p.hasta ? `<div class="k6">OFERTA VÁLIDA ${p.desde ? `DESDE ${escapeHtml(p.desde)} ` : ""}${p.hasta ? `HASTA ${escapeHtml(p.hasta)}` : ""}</div>` : "";
+      return `<div class="k kombo"><div class="k1"><div class="off">COMBO</div><div class="marca">${escapeHtml(MARCA_CARTEL)}</div></div><div class="k2 kc">${partes.map((x, i) => `<span>${i ? "+ " : ""}${escapeHtml(x)}</span>`).join("")}</div><div class="k3"><span>SKU ${escapeHtml(skus)}</span><span>LLEVANDO LOS DOS PAGAS:</span></div><div class="k4"><span class="sig">$</span><span class="num">${num}</span><span class="cu">combo</span></div>${lista}${validez}</div>`;
+    }
     /** HTML de un cartel de precio (formato de góndola: una tarjeta, 8 por hoja). */
     function cartelBloque(producto) {
+      if (producto.es_combo) return cartelComboBloque(producto);
       const p = withSiblingOffer(producto);
       const s = getPriceSummary(p);
       const esOferta = s.kind !== "regular";
       const num = (n) => escapeHtml(formatMoney(n).replace(/^\$\s*/, ""));
-      const porKg = esOferta && s.label === "Precio por kg";
+      const porKg = esOferta && Boolean(s.porKg);
       const unidad = porKg ? "x kg" : "c/u";
       let arriba = "PRECIO";
-      if (esOferta) arriba = s.pct ? `${s.pct}% OFF` : "OFERTA";
+      if (esOferta) arriba = s.destacada ? "DESTACADO" : s.pct ? `${s.pct}% OFF` : "OFERTA";
       let linea = "";
       if (esOferta && !porKg) {
         const n = s.units || 1;
@@ -2042,6 +2105,146 @@
       box.textContent = msg ? "⚠ " + msg : "";
       tabAdmin.textContent = msg ? "Excel y Gestión ●" : "Excel y Gestión";
     }
+    // ----- Revisión de datos del catálogo -----
+    /** Busca problemas probables en los datos. Devuelve grupos { titulo, items }. No cambia nada. */
+    function revisarCatalogo(lista) {
+      const grupos = [];
+      const add = (titulo, items) => {
+        if (items.length) grupos.push({ titulo, items });
+      };
+      const porInterno = new Map();
+      lista.forEach((p) => {
+        const k = String(p.codigo_interno ?? "").trim();
+        if (p.es_combo || !k) return;
+        if (!porInterno.has(k)) porInterno.set(k, []);
+        porInterno.get(k).push(p);
+      });
+      const distintos = [];
+      porInterno.forEach((arr, k) => {
+        const precios = [...new Set(arr.map((p) => Math.round((parseNumOrNull(p.precio_regular) || 0) * 100) / 100))];
+        if (precios.length > 1) distintos.push(`${arr[0].nombre} (int. ${k}): ${precios.map((x) => formatMoney(x)).join(" / ")}`);
+      });
+      add("Mismo código interno con distinto precio regular (subí de nuevo el archivo de precios del día)", distintos);
+
+      const combosRotos = [];
+      lista.forEach((c) => {
+        if (!c.es_combo) return;
+        partesCombo(c.codigo_interno).forEach((i) => {
+          if (!porInterno.has(i)) combosRotos.push(`${c.nombre}: no está en el catálogo el producto con código interno ${i}`);
+        });
+      });
+      add("Combos con un producto que no está en el catálogo", combosRotos);
+
+      const alReves = [];
+      const fechaMala = [];
+      const masCara = [];
+      const sinPrecio = [];
+      lista.forEach((p) => {
+        const d = p.desde ? parseDateAR(p.desde) : null;
+        const h = p.hasta ? parseDateAR(p.hasta) : null;
+        if ((p.desde && !d) || (p.hasta && !h)) fechaMala.push(`${p.nombre}: ${p.desde || "—"} a ${p.hasta || "—"}`);
+        else if (d && h && h.getTime() < d.getTime()) alReves.push(`${p.nombre}: desde ${p.desde} hasta ${p.hasta}`);
+        const reg = parseNumOrNull(p.precio_regular);
+        const of = parseNumOrNull(p.precio_oferta);
+        if (tieneOferta(p) && reg > 0 && of > reg) masCara.push(`${p.nombre}: regular ${formatMoney(reg)}, oferta ${formatMoney(of)}`);
+        if (!p.es_combo && !(reg > 0)) sinPrecio.push(p.nombre || p.codigo_barras);
+      });
+      add("Ofertas con la fecha Hasta anterior a la fecha Desde", alReves);
+      add("Ofertas con una fecha que no se entiende", fechaMala);
+      add("Ofertas con el precio más caro que el regular", masCara);
+      add("Productos sin precio regular", sinPrecio);
+      return grupos;
+    }
+    function mostrarRevision() {
+      const box = document.getElementById("extra-list");
+      box.classList.remove("hidden");
+      const grupos = revisarCatalogo(products);
+      if (!grupos.length) {
+        box.className = "text-xs sm:text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5";
+        box.textContent = "✓ No se encontraron problemas en los datos del catálogo.";
+        return;
+      }
+      box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-3";
+      box.innerHTML =
+        `<p class="font-bold text-slate-900">Revisión de datos: ${grupos.length} ${grupos.length === 1 ? "tema" : "temas"} para mirar</p>` +
+        grupos
+          .map(
+            (g) => `<div><p class="font-bold text-amber-800">⚠ ${escapeHtml(g.titulo)}: ${g.items.length}</p>
+            <ul class="list-disc pl-5 mt-1 text-slate-700 max-h-48 overflow-auto">${g.items.slice(0, 40).map((i) => `<li>${escapeHtml(i)}</li>`).join("")}${g.items.length > 40 ? `<li>y ${g.items.length - 40} más…</li>` : ""}</ul></div>`
+          )
+          .join("");
+    }
+
+    // ----- Historial de precios (se guarda en este dispositivo cada vez que se suben los precios del día) -----
+    const HISTPRECIOS_KEY = "verificador_historial_precios_v1";
+    const HISTPRECIOS_MAX = 2000;
+    function historialPreciosLeer() {
+      const l = leerJson(HISTPRECIOS_KEY, []);
+      return Array.isArray(l) ? l : [];
+    }
+    function registrarHistorialPrecios(cambios) {
+      if (!cambios || !cambios.length) return;
+      const l = historialPreciosLeer();
+      const t = Date.now();
+      cambios.forEach((c) => l.push({ i: String(c.interno || ""), n: String(c.nombre || "").slice(0, 48), a: c.antes, d: c.despues, t }));
+      lsSet(HISTPRECIOS_KEY, JSON.stringify(l.slice(-HISTPRECIOS_MAX)));
+    }
+    function fechaCorta(t) {
+      return new Date(t).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+    }
+    /** Último cambio de precio guardado de un artículo (por código interno). */
+    function ultimoCambioPrecio(p) {
+      const i = String(p.codigo_interno || "").trim();
+      if (!i) return null;
+      const l = historialPreciosLeer();
+      for (let k = l.length - 1; k >= 0; k--) if (l[k].i === i) return l[k];
+      return null;
+    }
+    function renderHistorialPrecios() {
+      const q = normalizeText(document.getElementById("histp-buscar").value || "");
+      const box = document.getElementById("histp-lista");
+      const l = historialPreciosLeer()
+        .filter((x) => !q || normalizeText(x.n).includes(q) || x.i === q)
+        .reverse()
+        .slice(0, 60);
+      document.getElementById("histp-info").textContent = historialPreciosLeer().length
+        ? `${historialPreciosLeer().length} cambios guardados en este dispositivo${q ? ` · ${l.length} coinciden` : ""}`
+        : "Todavía no hay cambios guardados. Se anotan solos cada vez que subís el Excel de precios del día.";
+      box.innerHTML = l
+        .map((x) => {
+          const sube = x.d > x.a;
+          const pct = x.a > 0 ? Math.round(((x.d - x.a) / x.a) * 1000) / 10 : null;
+          return `<li class="flex justify-between gap-3 py-1.5"><span class="min-w-0"><span class="block font-semibold text-slate-800 truncate">${escapeHtml(x.n)}</span><span class="text-[11px] text-slate-400">${fechaCorta(x.t)} · int. ${escapeHtml(x.i)}</span></span><span class="shrink-0 text-right"><span class="block text-slate-500">${formatMoney(x.a)} → <strong class="text-slate-900">${formatMoney(x.d)}</strong></span><span class="block text-[11px] font-bold ${sube ? "text-rose-700" : "text-emerald-700"}">${sube ? "▲" : "▼"} ${pct === null ? "" : Math.abs(pct).toLocaleString("es-AR") + " %"}</span></span></li>`;
+        })
+        .join("");
+    }
+
+    // ----- Contador de consultas (en este dispositivo) -----
+    const CONSULTAS_KEY = "verificador_consultas_v1";
+    function contarConsulta(producto) {
+      const k = String(producto.codigo_interno || "").trim() || producto.codigo_barras;
+      const mapa = leerJson(CONSULTAS_KEY, {});
+      const prev = mapa[k] || { c: 0 };
+      mapa[k] = { n: String(producto.nombre || "").slice(0, 48), c: prev.c + 1, t: Date.now() };
+      const claves = Object.keys(mapa);
+      if (claves.length > 600) {
+        claves.sort((a, b) => mapa[a].c - mapa[b].c || mapa[a].t - mapa[b].t).slice(0, claves.length - 500).forEach((x) => delete mapa[x]);
+      }
+      lsSet(CONSULTAS_KEY, JSON.stringify(mapa));
+    }
+    function renderConsultas() {
+      const mapa = leerJson(CONSULTAS_KEY, {});
+      const top = Object.values(mapa).sort((a, b) => b.c - a.c || b.t - a.t).slice(0, 20);
+      document.getElementById("cons-lista").innerHTML = top.length
+        ? top.map((x) => `<li class="flex justify-between gap-3 py-1.5"><span class="min-w-0 truncate font-semibold text-slate-800">${escapeHtml(x.n)}</span><span class="shrink-0 text-slate-500"><strong class="text-slate-900">${x.c}</strong> ${x.c === 1 ? "vez" : "veces"}</span></li>`).join("")
+        : '<li class="py-2 text-slate-400">Todavía no hay consultas en este dispositivo.</li>';
+      const nf = leerJson(NOHALLADOS_KEY, {});
+      const noEnc = Object.keys(nf).filter((c) => !findProduct(applyScanRule(c, true).candidates, false)).sort((a, b) => nf[b].veces - nf[a].veces).slice(0, 10);
+      document.getElementById("cons-noenc").innerHTML = noEnc.length
+        ? noEnc.map((c) => `<li class="flex justify-between gap-3 py-1.5"><span class="font-mono text-slate-800">${escapeHtml(c)}</span><span class="shrink-0 text-slate-500"><strong class="text-slate-900">${nf[c].veces}</strong> ${nf[c].veces === 1 ? "vez" : "veces"}</span></li>`).join("")
+        : '<li class="py-2 text-slate-400">No hay códigos sin encontrar.</li>';
+    }
+
     function quitarOfertasVencidas(lista) {
       let n = 0;
       lista.forEach((p) => {
@@ -2092,36 +2295,62 @@
     let cartelesAbierto = false;
     function cartelesLeer() {
       const l = leerJson(CARTELES_KEY, []);
-      return Array.isArray(l) ? l.filter((c) => typeof c === "string") : [];
+      if (!Array.isArray(l)) return [];
+      return l
+        .map((x) => (typeof x === "string" ? { c: x, q: 1 } : x))
+        .filter((x) => x && typeof x.c === "string")
+        .map((x) => ({ c: x.c, q: Math.max(1, Math.min(99, Number(x.q) || 1)) }));
+    }
+    function cartelesGuardar(l) {
+      lsSet(CARTELES_KEY, JSON.stringify(l));
+    }
+    /** Productos de la lista con la cantidad de copias de cada uno. */
+    function cartelesItems() {
+      return cartelesLeer()
+        .map((x) => ({ p: products.find((p) => p.codigo_barras === x.c), q: x.q }))
+        .filter((x) => x.p);
     }
     function cartelesProductos() {
-      return cartelesLeer().map((c) => products.find((p) => p.codigo_barras === c)).filter(Boolean);
+      return cartelesItems().map((x) => x.p);
     }
     /** Devuelve true si se agregó, false si ya estaba (mismo código de barras o mismo artículo). */
     function cartelesAgregar(p) {
       const actuales = cartelesProductos();
       const interno = String(p.codigo_interno || "").trim();
       if (actuales.some((x) => x.codigo_barras === p.codigo_barras || (interno && String(x.codigo_interno || "").trim() === interno))) return false;
-      lsSet(CARTELES_KEY, JSON.stringify([...cartelesLeer(), p.codigo_barras]));
+      cartelesGuardar([...cartelesLeer(), { c: p.codigo_barras, q: 1 }]);
       cartelesRender();
       return true;
     }
     function cartelesRender() {
-      const lista = cartelesProductos();
+      const items = cartelesItems();
+      const copias = items.reduce((a, x) => a + x.q, 0);
       const btn = document.getElementById("btn-carteles");
-      btn.textContent = `🖨 Imprimir carteles${lista.length ? ` (${lista.length})` : ""}`;
+      btn.textContent = `🖨 Imprimir carteles${copias ? ` (${copias})` : ""}`;
       document.getElementById("carteles-section").classList.toggle("hidden", !cartelesAbierto);
-      document.getElementById("carteles-vacia").classList.toggle("hidden", lista.length > 0);
-      document.getElementById("btn-carteles-print").disabled = !lista.length;
-      document.getElementById("btn-carteles-print").textContent = `🖨 Imprimir ${lista.length} ${lista.length === 1 ? "cartel" : "carteles"}`;
+      document.getElementById("carteles-vacia").classList.toggle("hidden", items.length > 0);
+      document.getElementById("btn-carteles-print").disabled = !items.length;
+      document.getElementById("btn-carteles-print").textContent = `🖨 Imprimir ${copias} ${copias === 1 ? "cartel" : "carteles"}`;
       const box = document.getElementById("carteles-list");
       box.innerHTML = "";
-      lista.forEach((p) => {
+      items.forEach(({ p, q }) => {
         const fila = document.createElement("div");
         fila.className = "flex items-center justify-between gap-2 py-2";
-        fila.innerHTML = `<span class="min-w-0 flex-1 text-sm font-semibold text-slate-800 truncate">${escapeHtml(p.nombre)}</span><button type="button" class="shrink-0 w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-500 hover:text-rose-600 cursor-pointer" aria-label="Quitar">✕</button>`;
-        fila.querySelector("button").addEventListener("click", () => {
-          lsSet(CARTELES_KEY, JSON.stringify(cartelesLeer().filter((c) => c !== p.codigo_barras)));
+        fila.innerHTML = `<span class="min-w-0 flex-1 text-sm font-semibold text-slate-800 truncate">${p.es_combo ? "🎁 " : ""}${escapeHtml(p.nombre)}</span>
+          <span class="shrink-0 flex items-center gap-1">
+            <button type="button" data-menos class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer" aria-label="Menos copias">−</button>
+            <span class="w-7 text-center text-sm font-bold">${q}</span>
+            <button type="button" data-mas class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer" aria-label="Más copias">+</button>
+            <button type="button" data-quitar class="ml-1 w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-500 hover:text-rose-600 cursor-pointer" aria-label="Quitar">✕</button>
+          </span>`;
+        const cambiar = (fn) => {
+          cartelesGuardar(cartelesLeer().map((x) => (x.c === p.codigo_barras ? fn(x) : x)).filter(Boolean));
+          cartelesRender();
+        };
+        fila.querySelector("[data-menos]").addEventListener("click", () => cambiar((x) => ({ ...x, q: Math.max(1, x.q - 1) })));
+        fila.querySelector("[data-mas]").addEventListener("click", () => cambiar((x) => ({ ...x, q: Math.min(99, x.q + 1) })));
+        fila.querySelector("[data-quitar]").addEventListener("click", () => {
+          cartelesGuardar(cartelesLeer().filter((x) => x.c !== p.codigo_barras));
           cartelesRender();
         });
         box.appendChild(fila);
@@ -3388,7 +3617,7 @@
           let cambio = false;
           if (Number(p.precio_regular) !== r.precio) {
             if (!registrado) {
-              stats.cambios.push({ nombre: p.nombre, antes: p.precio_regular, despues: r.precio });
+              stats.cambios.push({ nombre: p.nombre, interno: p.codigo_interno, antes: p.precio_regular, despues: r.precio });
               registrado = true;
             }
             p.precio_regular = r.precio;
@@ -3446,6 +3675,7 @@
 
           const copiaPrecios = tomarRespaldo();
           const stats = applyPriceUpdates(rows, priceAddNew.checked);
+          registrarHistorialPrecios(stats.cambios);
           const huboCambios = stats.actualizados + stats.nuevos > 0;
           if (huboCambios) confirmarRespaldo(copiaPrecios, "actualizar los precios del día");
           const guardado = huboCambios ? saveProducts(products) : true;
@@ -3526,7 +3756,7 @@
      */
     function checkOfferRows(rows) {
       const grupos = {
-        masCara: { txt: "con la oferta igual o más cara que el precio regular", items: [] },
+        masCara: { txt: "con la oferta más cara que el precio regular", items: [] },
         sinPrecio: { txt: "marcadas como oferta pero sin precio de oferta", items: [] },
         fechaMala: { txt: "con una fecha que no se entiende (Desde/Hasta)", items: [] },
         fechasAlReves: { txt: "donde la fecha Hasta es anterior a la fecha Desde", items: [] },
@@ -3537,7 +3767,7 @@
         const reg = parseNumOrNull(r.precio_regular);
         const of = parseNumOrNull(r.precio_oferta);
         if (of !== null && of > 0 && reg !== null && reg > 0) {
-          if (of >= reg) grupos.masCara.items.push(nombre);
+          if (of > reg) grupos.masCara.items.push(nombre);
           else if ((reg - of) / reg > 0.6) grupos.descuentoGrande.items.push(nombre);
         }
         if (r.en_oferta && !(of !== null && of > 0)) grupos.sinPrecio.items.push(nombre);
@@ -3824,6 +4054,31 @@
     // =========================================================================
     // INICIALIZACIÓN
     // =========================================================================
+    // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
+    async function buscarVersionNueva() {
+      if (window.location.protocol === "file:") return;
+      try {
+        const resp = await fetch("index.html?chequeo=" + Date.now(), { cache: "no-store" });
+        if (!resp.ok) return;
+        const m = (await resp.text()).match(/const APP_VERSION = "(\d+)"/);
+        if (!m || Number(m[1]) <= Number(APP_VERSION)) return;
+        const aviso = document.getElementById("aviso-version");
+        document.getElementById("aviso-version-txt").textContent = `Hay una versión nueva (v${m[1]}). Tocá acá para actualizar.`;
+        aviso.classList.remove("hidden");
+      } catch {}
+    }
+    document.getElementById("aviso-version").addEventListener("click", async () => {
+      try {
+        if (window.caches) (await caches.keys()).forEach((k) => caches.delete(k));
+      } catch {}
+      window.location.reload();
+    });
+    setTimeout(buscarVersionNueva, 4000);
+    setInterval(buscarVersionNueva, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) buscarVersionNueva();
+    });
+
     // ----- Resumen, quitar vencidas, exportar -----
     document.getElementById("btn-show-live").addEventListener("click", mostrarVigentes);
     document.getElementById("btn-backup").addEventListener("click", () => {
@@ -3861,13 +4116,21 @@
       };
       reader.readAsText(file);
     });
+    document.getElementById("btn-revisar").addEventListener("click", mostrarRevision);
+    document.getElementById("histp-buscar").addEventListener("input", renderHistorialPrecios);
+    document.getElementById("histp-section").children[0].addEventListener("click", renderHistorialPrecios);
+    document.getElementById("cons-section").children[0].addEventListener("click", renderConsultas);
+    document.getElementById("btn-cons-clear").addEventListener("click", () => {
+      lsRemove(CONSULTAS_KEY);
+      renderConsultas();
+    });
     document.getElementById("btn-show-weird").addEventListener("click", () => {
       mostrarLista(
-        "Ofertas con precio igual o mayor al regular",
+        "Ofertas con precio mayor al regular",
         ["Cód. int.", "Producto", "Regular", "Oferta", "Problema", "Hasta"],
         ofertasRaras(products),
         nombreArchivoHoy("ofertas_raras"),
-        "No hay ofertas con precio raro."
+        "No hay ofertas con el precio mayor al regular. (Las que tienen el mismo precio son precios destacados y se muestran como vienen en el Excel.)"
       );
     });
     document.getElementById("btn-show-ending").addEventListener("click", () => {
@@ -3945,7 +4208,7 @@
     document.getElementById("btn-carteles-print").addEventListener("click", () => {
       const lista = cartelesProductos();
       if (!lista.length) return;
-      abrirImpresion(lista.map((p) => cartelBloque(p)));
+      abrirImpresion(cartelesItems().flatMap(({ p, q }) => Array(q).fill(cartelBloque(p))));
     });
     document.getElementById("btn-carteles-clear").addEventListener("click", () => {
       lsRemove(CARTELES_KEY);
