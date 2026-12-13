@@ -288,6 +288,19 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló el aviso de versión nueva: " + e.message);
   }
 
+  // Novedades en pantalla completa
+  try {
+    const nov = d.getElementById("novedades-pantalla");
+    if (!nov.classList.contains("hidden")) falla("Un usuario nuevo no debería ver las novedades");
+    w.eval('mostrarNovedades(Number(APP_VERSION) - 1)');
+    if (nov.classList.contains("hidden") || !d.getElementById("novedades-lista").textContent.trim()) falla("No se muestran las novedades");
+    d.getElementById("novedades-ok").click();
+    if (!nov.classList.contains("hidden")) falla("No se cierran las novedades");
+    if (w.localStorage.getItem("verificador_novedades_vista_v1") !== w.eval("APP_VERSION")) falla("No se recuerda que ya se vieron las novedades");
+  } catch (e) {
+    falla("Fallaron las novedades en pantalla: " + e.message);
+  }
+
   w.close();
   return navVisible;
 }

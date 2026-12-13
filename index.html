@@ -652,7 +652,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "32";
+    const APP_VERSION = "33";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -4065,6 +4065,35 @@
     // INICIALIZACIÓN
     // =========================================================================
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
+    /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
+    const NOVEDADES = [
+      { v: 33, t: "Novedades al actualizar", items: ["Cuando la app se actualiza, te aparece este aviso en toda la pantalla con lo que cambió.", "Tocando el número de versión (arriba, al lado del nombre) volvés a ver las novedades."] },
+      { v: 32, t: "Carteles como el sistema Depot", items: ["La etiqueta de arriba sale del concepto del Excel: 20% OFF, 2DO AL 50%, 2X$2500, LLEVA 2 PAGA 1, DESTACADO.", "La línea LLEVANDO copia el texto del Excel y los precios van siempre en C/U.", "El cartel de combo muestra el nombre completo y el SKU como 2349|1187."] },
+      { v: 31, t: "Destacados, revisión y carteles", items: ["Los precios destacados se toman como están en el Excel de ofertas.", "Aviso de versión nueva, revisión de datos del catálogo, historial de precios y productos más consultados.", "Carteles con cantidad de copias y cartel de combo."] }
+    ];
+    const NOVEDADES_KEY = "verificador_novedades_vista_v1";
+    function mostrarNovedades(desde) {
+      const lista = NOVEDADES.filter((n) => n.v > desde);
+      if (!lista.length) return;
+      document.getElementById("novedades-ver").textContent = "v" + APP_VERSION;
+      document.getElementById("novedades-lista").innerHTML = lista
+        .map((n) => `<div><h3 class="font-extrabold text-slate-900 text-lg">${escapeHtml(n.t)} <span class="text-xs font-bold text-slate-400">v${n.v}</span></h3><ul class="mt-1.5 space-y-1.5 text-slate-700 list-disc pl-5">${n.items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul></div>`)
+        .join("");
+      document.getElementById("novedades-pantalla").classList.remove("hidden");
+    }
+    function cerrarNovedades() {
+      document.getElementById("novedades-pantalla").classList.add("hidden");
+      try { localStorage.setItem(NOVEDADES_KEY, APP_VERSION); } catch (e) {}
+    }
+    document.getElementById("novedades-ok").addEventListener("click", cerrarNovedades);
+    document.getElementById("app-version").addEventListener("click", () => mostrarNovedades(NOVEDADES[0].v - 1));
+    document.getElementById("app-version").style.cursor = "pointer";
+    (function () {
+      let vista = null;
+      try { vista = localStorage.getItem(NOVEDADES_KEY); } catch (e) {}
+      if (vista === null) { try { localStorage.setItem(NOVEDADES_KEY, APP_VERSION); } catch (e) {} return; }
+      if (Number(vista) < Number(APP_VERSION)) mostrarNovedades(Number(vista));
+    })();
     async function buscarVersionNueva() {
       if (window.location.protocol === "file:") return;
       try {
@@ -4416,6 +4445,14 @@
     }
   </script>
   <!-- Mensaje a pantalla completa con el precio al escanear (toque para cerrar) -->
+  <div id="novedades-pantalla" class="hidden fixed inset-0 z-[80] bg-white overflow-y-auto oculto-cliente" role="dialog" aria-modal="true">
+    <div class="max-w-lg mx-auto px-5 py-8 min-h-full flex flex-col">
+      <p class="text-xs font-extrabold tracking-widest text-emerald-600 uppercase">¡App actualizada!</p>
+      <h2 class="text-3xl font-black text-slate-900 mt-1">Novedades <span id="novedades-ver" class="text-slate-400"></span></h2>
+      <div id="novedades-lista" class="mt-5 space-y-5 flex-1"></div>
+      <button id="novedades-ok" type="button" class="mt-8 w-full bg-emerald-600 text-white font-extrabold text-lg rounded-2xl py-4">Entendido</button>
+    </div>
+  </div>
   <div id="scan-popup" class="hidden" role="status" aria-live="assertive" onclick="hideScanPopup()">
     <div id="scan-popup-box" class="w-full max-w-3xl text-center"></div>
     <div class="absolute bottom-0 left-0 right-0 h-2 bg-black/10">
