@@ -2121,7 +2121,7 @@
       });
       const distintos = [];
       porInterno.forEach((arr, k) => {
-        const precios = [...new Set(arr.map((p) => parseNumOrNull(p.precio_regular) || 0))];
+        const precios = [...new Set(arr.map((p) => Math.round((parseNumOrNull(p.precio_regular) || 0) * 100) / 100))];
         if (precios.length > 1) distintos.push(`${arr[0].nombre} (int. ${k}): ${precios.map((x) => formatMoney(x)).join(" / ")}`);
       });
       add("Mismo código interno con distinto precio regular (subí de nuevo el archivo de precios del día)", distintos);
