@@ -71,6 +71,14 @@
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen selection:bg-blue-600 selection:text-white">
+  <div id="novedades-pantalla" class="hidden fixed inset-0 z-[80] bg-white overflow-y-auto oculto-cliente" role="dialog" aria-modal="true">
+    <div class="max-w-lg mx-auto px-5 py-8 min-h-full flex flex-col">
+      <p class="text-xs font-extrabold tracking-widest text-emerald-600 uppercase">¡App actualizada!</p>
+      <h2 class="text-3xl font-black text-slate-900 mt-1">Novedades <span id="novedades-ver" class="text-slate-400"></span></h2>
+      <div id="novedades-lista" class="mt-5 space-y-5 flex-1"></div>
+      <button id="novedades-ok" type="button" class="mt-8 w-full bg-emerald-600 text-white font-extrabold text-lg rounded-2xl py-4">Entendido</button>
+    </div>
+  </div>
   <button id="aviso-version" type="button" class="hidden fixed top-0 inset-x-0 z-[60] bg-amber-500 text-white text-xs sm:text-sm font-bold px-4 py-2.5 text-center cursor-pointer oculto-cliente"><span id="aviso-version-txt"></span></button>
   <button id="btn-salir-cliente" type="button" aria-label="Salir del modo cliente (tocar 3 veces)" class="modo-cliente-only fixed top-2 right-2 z-[60] w-9 h-9 rounded-full bg-black/10 text-black/30 text-xs">✕</button>
   <!-- Contenedor principal -->
@@ -652,7 +660,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "33";
+    const APP_VERSION = "34";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -4067,6 +4075,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 34, t: "Arreglo de botones", items: ["Se arregló un error que dejaba sin funcionar varios botones de la app (Excel y gestión, cámara, etc.)."] },
       { v: 33, t: "Novedades al actualizar", items: ["Cuando la app se actualiza, te aparece este aviso en toda la pantalla con lo que cambió.", "Tocando el número de versión (arriba, al lado del nombre) volvés a ver las novedades."] },
       { v: 32, t: "Carteles como el sistema Depot", items: ["La etiqueta de arriba sale del concepto del Excel: 20% OFF, 2DO AL 50%, 2X$2500, LLEVA 2 PAGA 1, DESTACADO.", "La línea LLEVANDO copia el texto del Excel y los precios van siempre en C/U.", "El cartel de combo muestra el nombre completo y el SKU como 2349|1187."] },
       { v: 31, t: "Destacados, revisión y carteles", items: ["Los precios destacados se toman como están en el Excel de ofertas.", "Aviso de versión nueva, revisión de datos del catálogo, historial de precios y productos más consultados.", "Carteles con cantidad de copias y cartel de combo."] }
@@ -4445,14 +4454,6 @@
     }
   </script>
   <!-- Mensaje a pantalla completa con el precio al escanear (toque para cerrar) -->
-  <div id="novedades-pantalla" class="hidden fixed inset-0 z-[80] bg-white overflow-y-auto oculto-cliente" role="dialog" aria-modal="true">
-    <div class="max-w-lg mx-auto px-5 py-8 min-h-full flex flex-col">
-      <p class="text-xs font-extrabold tracking-widest text-emerald-600 uppercase">¡App actualizada!</p>
-      <h2 class="text-3xl font-black text-slate-900 mt-1">Novedades <span id="novedades-ver" class="text-slate-400"></span></h2>
-      <div id="novedades-lista" class="mt-5 space-y-5 flex-1"></div>
-      <button id="novedades-ok" type="button" class="mt-8 w-full bg-emerald-600 text-white font-extrabold text-lg rounded-2xl py-4">Entendido</button>
-    </div>
-  </div>
   <div id="scan-popup" class="hidden" role="status" aria-live="assertive" onclick="hideScanPopup()">
     <div id="scan-popup-box" class="w-full max-w-3xl text-center"></div>
     <div class="absolute bottom-0 left-0 right-0 h-2 bg-black/10">
