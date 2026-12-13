@@ -626,7 +626,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "29";
+    const APP_VERSION = "30";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -2473,7 +2473,7 @@
         btn.innerHTML = `
           <span class="min-w-0">
             <span class="block text-sm font-semibold text-slate-900">
-              ${p.es_combo ? '<span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-600 text-white align-middle">COMBO</span>' : ""}${escapeHtml(p.nombre)}
+              ${p.es_combo ? '<span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-600 text-white align-middle">COMBO</span>' : ""}${combosDeProducto(p).length ? '<span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-100 text-violet-800 border border-violet-300 align-middle">🎁 TIENE COMBO</span>' : ""}${escapeHtml(p.nombre)}
             </span>
             <span class="block text-xs font-mono text-slate-400">${escapeHtml(p.codigo_barras)}</span>
           </span>

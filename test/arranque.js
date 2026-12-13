@@ -200,6 +200,9 @@ async function probar(nombre, hash, esperaAdmin, base) {
       if (!popup.includes("Este producto tiene combo") || !popup.includes("4.400")) falla("La pantalla completa del producto " + cod + " no muestra el combo");
       w.eval("hideScanPopup()");
     }
+    // En la lista de resultados de una búsqueda también se avisa
+    w.eval('renderSearchResults("prueba", [products.find((p) => p.codigo_barras === "9990000000011")])');
+    if (!d.getElementById("search-results-list").innerHTML.includes("TIENE COMBO")) falla("La lista de resultados no avisa que el producto tiene combo");
     // El combo vencido no se ofrece, y el combo no se ofrece a sí mismo
     w.eval('products.find((p) => p.es_combo && p.nombre.includes("DE PRUEBA")).hasta = "01/01/2021"');
     if (w.eval('combosDeProducto(products.find((p) => p.codigo_barras === "9990000000011")).length') !== 0) falla("Se ofreció un combo vencido");
