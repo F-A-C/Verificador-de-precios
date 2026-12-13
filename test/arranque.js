@@ -184,6 +184,30 @@ async function probar(nombre, hash, esperaAdmin, base) {
 
   if (!/^v\d+$/.test((d.getElementById("app-version")?.textContent || "").trim())) falla("No se muestra la versión de la app");
 
+  // Combos: al ver cualquiera de los productos del combo, aparece el combo con su precio
+  try {
+    w.eval(`(() => {
+      const base = { en_oferta: false, precio_oferta: null, concepto: "", desde: "", hasta: "", sector: "", es_combo: false };
+      products.push({ ...base, codigo_interno: "9011", codigo_barras: "9990000000011", nombre: "PRODUCTO A DE PRUEBA", precio_regular: 3000 });
+      products.push({ ...base, codigo_interno: "9022", codigo_barras: "9990000000022", nombre: "PRODUCTO B DE PRUEBA", precio_regular: 2500 });
+      products.push({ ...base, codigo_interno: "9011|9022", codigo_barras: "9990000000011| 9990000000022", nombre: "COMBO A + B DE PRUEBA", precio_regular: 5500, precio_oferta: 4400, en_oferta: true, concepto: "COMBO", desde: "01/01/2020", hasta: "01/01/2099", sector: "Combos", es_combo: true });
+    })()`);
+    for (const cod of ["9990000000011", "9990000000022"]) {
+      w.eval(`renderResultCard("${cod}", { raw: "${cod}", lookup: "${cod}", stripped: false, candidates: ["${cod}"] })`);
+      const tarjeta = d.getElementById("result-card").innerHTML;
+      if (!tarjeta.includes("Este producto tiene combo") || !tarjeta.includes("COMBO A + B DE PRUEBA") || !tarjeta.includes("4.400")) falla("La tarjeta del producto " + cod + " no muestra el combo con su precio");
+      const popup = w.eval(`showScanPopup(products.find((p) => p.codigo_barras === "${cod}"), "${cod}", 1000, "${cod}"), document.getElementById("scan-popup-box").innerHTML`);
+      if (!popup.includes("Este producto tiene combo") || !popup.includes("4.400")) falla("La pantalla completa del producto " + cod + " no muestra el combo");
+      w.eval("hideScanPopup()");
+    }
+    // El combo vencido no se ofrece, y el combo no se ofrece a sí mismo
+    w.eval('products.find((p) => p.es_combo && p.nombre.includes("DE PRUEBA")).hasta = "01/01/2021"');
+    if (w.eval('combosDeProducto(products.find((p) => p.codigo_barras === "9990000000011")).length') !== 0) falla("Se ofreció un combo vencido");
+    w.eval('products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA"))');
+  } catch (e) {
+    falla("Fallaron los combos: " + e.message);
+  }
+
   w.close();
   return navVisible;
 }
