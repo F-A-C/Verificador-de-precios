@@ -51,6 +51,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
       w.scrollTo = () => {};
       w.Element.prototype.scrollIntoView = () => {};
+      w.print = () => {};
       w.addEventListener("error", (e) => errores.push(String(e.message)));
       w.addEventListener("unhandledrejection", (e) => errores.push("promesa: " + String(e.reason)));
     }
@@ -110,12 +111,64 @@ async function probar(nombre, hash, esperaAdmin, base) {
   try {
     ["btn-show-weird", "btn-show-ending", "btn-show-expired"].forEach((id) => d.getElementById(id).click());
     if (d.getElementById("extra-list").classList.contains("hidden")) falla("La lista de ofertas no se mostró");
-    let html = "";
-    w.open = () => ({ document: { write: (x) => (html += x), close() {} } });
     w.eval("imprimirCartel(products[0])");
-    if (!html.includes("<div class=\"pre\">")) falla("El cartel no se armó");
+    if (!(d.getElementById("print-area")?.innerHTML || "").includes('class="pre"')) falla("El cartel no se armó");
   } catch (e) {
     falla("Fallaron las listas o el cartel: " + e.message);
+  }
+
+  // Carteles que se juntan al escanear
+  try {
+    d.getElementById("btn-carteles").click();
+    const n0 = w.eval("cartelesProductos().length");
+    const a1 = w.eval("cartelesAgregar(products[0])");
+    const a2 = w.eval("cartelesAgregar(products[0])");
+    if (!a1 || a2) falla("El cartel repetido no se evitó");
+    w.eval("cartelesAgregar(products[1])");
+    if (w.eval("cartelesProductos().length") !== n0 + 2) falla("No se juntaron los carteles");
+    if (d.getElementById("carteles-section").classList.contains("hidden")) falla("No se abrió el panel de carteles");
+    if (esperaAdmin) {
+      // Al escanear (o buscar) un producto con el panel abierto, se agrega solo
+      const antes = w.eval("cartelesProductos().length");
+      w.eval("(() => { const c = products[2].codigo_barras; renderResultCard(c, { raw: c, lookup: c, stripped: false, candidates: [c] }); })()");
+      if (w.eval("cartelesProductos().length") !== antes + 1) falla("Lo escaneado no se agregó solo a los carteles");
+    }
+    d.getElementById("btn-carteles-print").click();
+    if (!(d.getElementById("print-area")?.innerHTML || "").includes('class="c"')) falla("No se armaron los carteles juntados");
+    d.getElementById("btn-carteles-clear").click();
+    if (w.eval("cartelesProductos().length") !== 0) falla("No se vació la lista de carteles");
+  } catch (e) {
+    falla("Fallaron los carteles juntados: " + e.message);
+  }
+
+  // Ofertas vigentes (sector, orden, carteles), aviso al administrador y copia de seguridad
+  try {
+    d.getElementById("btn-show-live").click();
+    const sel = d.getElementById("vig-sector");
+    if (!sel) falla("No apareció la lista de ofertas vigentes");
+    else {
+      if (sel.options.length > 1) {
+        sel.value = sel.options[1].value;
+        sel.dispatchEvent(new w.Event("change"));
+      }
+      d.getElementById("vig-orden").value = "nombre";
+      d.getElementById("vig-orden").dispatchEvent(new w.Event("change"));
+      d.getElementById("vig-nuevas").checked = true;
+      d.getElementById("vig-nuevas").dispatchEvent(new w.Event("change"));
+      d.getElementById("vig-nuevas").checked = false;
+      d.getElementById("vig-sector").value = "";
+      d.getElementById("vig-print").click();
+      if (esperaAdmin === false && !(d.getElementById("print-area")?.innerHTML || "").includes('class="c"')) falla("No se armaron los carteles de las ofertas");
+    }
+    w.eval("renderAvisoAdmin()");
+    const copia = w.eval("textoCopiaSeguridad()");
+    const antes = w.eval("products.length");
+    const r1 = w.eval("restaurarCopia(" + JSON.stringify(copia) + ")");
+    if (!r1.ok || w.eval("products.length") !== antes) falla("La copia de seguridad no se restauró bien: " + r1.msg);
+    const r2 = w.eval('restaurarCopia("esto no es una copia")');
+    if (r2.ok || w.eval("products.length") !== antes) falla("Se aceptó una copia inválida");
+  } catch (e) {
+    falla("Fallaron ofertas vigentes/copia: " + e.message);
   }
 
   w.close();
