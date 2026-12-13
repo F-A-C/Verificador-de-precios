@@ -208,6 +208,7 @@
     <!-- VISTA 2: EXCEL Y GESTIÓN                                              -->
     <!-- ===================================================================== -->
     <main id="view-admin" class="hidden space-y-5">
+      <div id="admin-aviso" class="hidden text-xs sm:text-sm font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3"></div>
 
       <!-- Resumen del catálogo -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
@@ -218,7 +219,10 @@
           <button id="btn-show-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ver cuáles están vencidas</button>
           <button id="btn-show-ending" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas que terminan esta semana</button>
           <button id="btn-show-weird" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas con precio raro</button>
+          <button id="btn-show-live" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Ofertas vigentes: sector, descuento y carteles</button>
           <button id="btn-clean-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Quitar las ofertas vencidas</button>
+          <button id="btn-backup" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer">⬇ Copia de seguridad</button>
+          <label class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition cursor-pointer">Restaurar copia<input id="restore-input" type="file" accept=".json,application/json" class="hidden" /></label>
           <button id="btn-export" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer">⬇ Exportar el catálogo a Excel</button>
         </div>
         <div id="expired-list" class="hidden"></div>
@@ -1620,6 +1624,7 @@
         : ultima
         ? `Última publicación: ${formatPublishedDate(ultima)}`
         : "Todavía no se publicó el catálogo compartido.";
+      renderAvisoAdmin();
       const abierta = document.getElementById("expired-list");
       if (abierta && abierta.dataset.abierta === "1") renderVencidas();
       const btn = document.getElementById("btn-clean-expired");
@@ -1754,39 +1759,153 @@
       });
       return res.sort((a, b) => a.d - b.d).map((x) => x.fila);
     }
-    /** Abre un cartel de precio listo para imprimir (A4 horizontal). */
-    function imprimirCartel(producto) {
+    /** HTML de un cartel de precio (una hoja A4 horizontal). */
+    function cartelBloque(producto) {
       const p = withSiblingOffer(producto);
       const s = getPriceSummary(p);
       const esOferta = s.kind !== "regular";
-      const precio = s.kind === "llevando" && s.total ? s.price : s.price;
+      const arriba = esOferta ? `<div class="et">${escapeHtml(s.kind === "llevando" && s.pill ? s.pill : s.label)}</div>` : "";
+      const abajo = [];
+      if (esOferta && s.regular > s.price) abajo.push(`<div class="antes">Precio regular ${escapeHtml(formatMoney(s.regular))}</div>`);
+      if (s.kind === "llevando" && s.totalText) abajo.push(`<div class="antes">${escapeHtml(s.totalText)}</div>`);
+      if (esOferta && p.hasta) abajo.push(`<div class="hasta">Válido hasta el ${escapeHtml(p.hasta)}</div>`);
+      return `<div class="c"><div class="nom">${escapeHtml(p.nombre || "")}</div>${arriba}<div class="pre">${escapeHtml(formatMoney(s.price))}</div>${abajo.join("")}<div class="cod">${escapeHtml(String(p.codigo_barras || ""))}</div></div>`;
+    }
+    /** Abre una ventana con los carteles y lanza la impresión (un cartel por hoja). */
+    function abrirImpresion(bloques) {
       const w = window.open("", "_blank");
       if (!w) {
-        window.alert("El navegador bloqueó la ventana. Permití las ventanas emergentes para imprimir el cartel.");
+        window.alert("El navegador bloqueó la ventana. Permití las ventanas emergentes para imprimir los carteles.");
         return;
       }
-      const lineas = [];
-      if (esOferta) lineas.push(`<div class="et">${escapeHtml(s.kind === "llevando" && s.pill ? s.pill : s.label)}</div>`);
-      if (esOferta && s.regular > s.price) lineas.push(`<div class="antes">Precio regular ${escapeHtml(formatMoney(s.regular))}</div>`);
-      if (s.kind === "llevando" && s.totalText) lineas.push(`<div class="antes">${escapeHtml(s.totalText)}</div>`);
-      if (esOferta && p.hasta) lineas.push(`<div class="hasta">Válido hasta el ${escapeHtml(p.hasta)}</div>`);
-      w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Cartel</title><style>
-        @page{size:A4 landscape;margin:12mm}
-        body{font-family:Arial,Helvetica,sans-serif;text-align:center;margin:0;padding:10mm;color:#111}
-        .nom{font-size:44px;font-weight:800;margin:10mm 0 6mm}
-        .pre{font-size:170px;font-weight:900;line-height:1;margin:6mm 0}
+      w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Carteles</title><style>
+        @page{size:A4 landscape;margin:10mm}
+        body{font-family:Arial,Helvetica,sans-serif;text-align:center;margin:0;color:#111}
+        .c{height:185mm;padding-top:6mm;box-sizing:border-box;page-break-after:always;position:relative}
+        .c:last-child{page-break-after:auto}
+        .nom{font-size:42px;font-weight:800;margin:8mm 0 6mm}
+        .pre{font-size:160px;font-weight:900;line-height:1;margin:6mm 0}
         .et{display:inline-block;background:#dc2626;color:#fff;font-size:34px;font-weight:800;padding:6px 22px;border-radius:12px;margin-bottom:4mm}
         .antes{font-size:30px;color:#444;margin-top:3mm}.hasta{font-size:26px;color:#444;margin-top:6mm}
-        .cod{position:fixed;bottom:8mm;left:0;right:0;font-size:16px;color:#777}
-      </style></head><body>
-        <div class="nom">${escapeHtml(p.nombre || "")}</div>
-        ${lineas.slice(0, 1).join("")}
-        <div class="pre">${escapeHtml(formatMoney(precio))}</div>
-        ${lineas.slice(1).join("")}
-        <div class="cod">${escapeHtml(String(p.codigo_barras || ""))}</div>
+        .cod{position:absolute;bottom:2mm;left:0;right:0;font-size:16px;color:#777}
+      </style></head><body>${bloques.join("")}
         <scr${"ipt"}>window.onload=function(){setTimeout(function(){window.print()},300)}<\/scr${"ipt"}>
       </body></html>`);
       w.document.close();
+    }
+    function imprimirCartel(producto) {
+      abrirImpresion([cartelBloque(producto)]);
+    }
+    /** Ofertas vigentes, una por artículo (la de mayor descuento si hay varias). */
+    function ofertasVigentes(lista) {
+      const mejor = new Map();
+      lista.forEach((p) => {
+        if (!tieneOferta(p)) return;
+        const q = withSiblingOffer(p);
+        const s = getPriceSummary(q);
+        if (s.kind === "regular") return;
+        const clave = String(p.codigo_interno || "").trim() || "b:" + p.codigo_barras;
+        const pct = s.pct || 0;
+        const prev = mejor.get(clave);
+        if (!prev || pct > prev.pct) mejor.set(clave, { p: q, s, pct, sector: String(p.sector || "").trim() || "(sin sector)", desde: parseDateAR(q.desde) });
+      });
+      return [...mejor.values()];
+    }
+    /** Filtra por sector y por "nuevas esta semana" (empiezan entre 7 días antes y 7 días después de hoy) y ordena. */
+    function filtrarVigentes(todas, sector, soloNuevas, orden) {
+      const hoy = new Date();
+      const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+      let l = todas.filter((o) => (!sector || o.sector === sector) && (!soloNuevas || (o.desde && Math.abs(o.desde.getTime() - hoy0) <= 7 * 86400000)));
+      l = l.slice().sort((a, b) => (orden === "nombre" ? String(a.p.nombre).localeCompare(String(b.p.nombre)) : b.pct - a.pct || String(a.p.nombre).localeCompare(String(b.p.nombre))));
+      return l;
+    }
+    function mostrarVigentes() {
+      const box = document.getElementById("extra-list");
+      const todas = ofertasVigentes(products);
+      box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
+      if (!todas.length) {
+        box.textContent = "No hay ofertas vigentes.";
+        return;
+      }
+      const sectores = [...new Set(todas.map((o) => o.sector))].sort();
+      box.innerHTML = `
+        <p class="font-bold text-slate-900">Ofertas vigentes</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="vig-sector" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"><option value="">Todos los sectores</option>${sectores.map((s) => `<option>${escapeHtml(s)}</option>`).join("")}</select>
+          <select id="vig-orden" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"><option value="desc">Mayor descuento primero</option><option value="nombre">Por nombre</option></select>
+          <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700"><input id="vig-nuevas" type="checkbox" /> Solo las nuevas de esta semana</label>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="vig-cuenta" class="font-semibold text-slate-700"></span>
+          <button id="vig-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar lista</button>
+          <button id="vig-print" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">🖨 Imprimir carteles</button>
+        </div>
+        <div id="vig-tabla" class="max-h-80 overflow-auto"></div>`;
+      const sel = () => filtrarVigentes(todas, document.getElementById("vig-sector").value, document.getElementById("vig-nuevas").checked, document.getElementById("vig-orden").value);
+      const filaDe = (o) => [String(o.p.codigo_interno || ""), o.p.nombre || "", o.s.price > 0 ? formatMoney(o.s.price) : "", o.pct ? `${o.pct}%` : "", o.p.hasta || "", o.sector];
+      const cab = ["Cód. int.", "Producto", "Oferta", "Descuento", "Hasta", "Sector"];
+      function pintar() {
+        const l = sel();
+        document.getElementById("vig-cuenta").textContent = `${l.length} ofertas`;
+        document.getElementById("vig-tabla").innerHTML = `<table class="w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500">${cab.map((c) => `<th class="pr-2">${c}</th>`).join("")}</tr></thead><tbody>${l
+          .map((o) => `<tr class="border-t border-slate-200">${filaDe(o).map((c) => `<td class="py-1.5 pr-2 align-top">${escapeHtml(c)}</td>`).join("")}</tr>`)
+          .join("")}</tbody></table>`;
+      }
+      ["vig-sector", "vig-orden", "vig-nuevas"].forEach((id) => document.getElementById(id).addEventListener("change", pintar));
+      document.getElementById("vig-xlsx").addEventListener("click", () => {
+        if (typeof window.XLSX === "undefined") return;
+        const ws = window.XLSX.utils.aoa_to_sheet([cab, ...sel().map(filaDe)]);
+        ws["!cols"] = [{ wch: 12 }, { wch: 40 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 18 }];
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, "ofertas");
+        window.XLSX.writeFile(wb, nombreArchivoHoy("ofertas_vigentes"));
+      });
+      document.getElementById("vig-print").addEventListener("click", () => {
+        const l = sel();
+        if (!l.length) return;
+        if (l.length > 40 && !window.confirm(`Se van a imprimir ${l.length} carteles (uno por hoja). ¿Seguir?`)) return;
+        abrirImpresion(l.map((o) => cartelBloque(o.p)));
+      });
+      pintar();
+    }
+    /** Copia de seguridad: todo el catálogo de este dispositivo en un archivo. */
+    function textoCopiaSeguridad() {
+      return JSON.stringify({ tipo: "copia_catalogo", fecha: new Date().toISOString(), productos: products });
+    }
+    function restaurarCopia(texto) {
+      let data;
+      try {
+        data = JSON.parse(texto);
+      } catch {
+        return { ok: false, msg: "El archivo no es una copia válida." };
+      }
+      const lista = Array.isArray(data) ? data : data && Array.isArray(data.productos) ? data.productos : null;
+      if (!lista || !lista.length || !lista.every((x) => x && typeof x === "object" && (x.codigo_barras || x.codigo_interno))) {
+        return { ok: false, msg: "El archivo no parece una copia del catálogo." };
+      }
+      const copia = tomarRespaldo();
+      products = lista.map((p) => ({ ...PRODUCT_SHAPE, ...p }));
+      const guardado = saveProducts(products);
+      confirmarRespaldo(copia, "restaurar una copia de seguridad");
+      renderCatalogTable();
+      renderQuickSamples();
+      renderSummary();
+      return { ok: true, msg: `Se restauraron ${products.length} productos.${guardado ? "" : " ⚠ No se pudo guardar en este dispositivo."}` };
+    }
+    const DIAS_AVISO_ADMIN = 2;
+    /** Aviso al administrador: cambios sin publicar o hace días que no publica. */
+    function renderAvisoAdmin() {
+      const box = document.getElementById("admin-aviso");
+      if (!box) return;
+      const iso = lsGet(SHARED_KEY);
+      const dias = iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
+      let msg = "";
+      if (isDirty()) msg = "Hay cambios sin publicar: los demás celulares siguen viendo el catálogo anterior.";
+      else if (dias === null) msg = "Todavía no se publicó el catálogo compartido.";
+      else if (dias >= DIAS_AVISO_ADMIN) msg = `Hace ${dias} días que no se publica el catálogo. Revisá que los precios y las ofertas estén al día.`;
+      box.classList.toggle("hidden", !msg);
+      box.textContent = msg ? "⚠ " + msg : "";
+      tabAdmin.textContent = msg ? "Excel y Gestión ●" : "Excel y Gestión";
     }
     function quitarOfertasVencidas(lista) {
       let n = 0;
@@ -3527,6 +3646,42 @@
     // INICIALIZACIÓN
     // =========================================================================
     // ----- Resumen, quitar vencidas, exportar -----
+    document.getElementById("btn-show-live").addEventListener("click", mostrarVigentes);
+    document.getElementById("btn-backup").addEventListener("click", () => {
+      const fb = document.getElementById("summary-feedback");
+      try {
+        const blob = new Blob([textoCopiaSeguridad()], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = nombreArchivoHoy("copia_catalogo").replace(/\.xlsx$/, ".json");
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        fb.className = "text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5 mt-3";
+        fb.textContent = `Se descargó la copia con ${products.length} productos. Guardala en un lugar seguro.`;
+      } catch {
+        fb.textContent = "No se pudo armar la copia de seguridad.";
+      }
+    });
+    document.getElementById("restore-input").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fb = document.getElementById("summary-feedback");
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        if (!window.confirm("Se va a reemplazar el catálogo de este dispositivo por el de la copia. ¿Seguir? (Después se puede deshacer.)")) {
+          e.target.value = "";
+          return;
+        }
+        const r = restaurarCopia(String(evt.target.result));
+        fb.className = "text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl p-3.5 mt-3 " + (r.ok ? "text-slate-600" : "text-rose-700");
+        fb.textContent = r.ok ? r.msg + " Si está bien, publicá con el botón Publicar catálogo." : r.msg;
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    });
     document.getElementById("btn-show-weird").addEventListener("click", () => {
       mostrarLista(
         "Ofertas con precio igual o mayor al regular",
