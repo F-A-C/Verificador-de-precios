@@ -112,7 +112,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
     ["btn-show-weird", "btn-show-ending", "btn-show-expired"].forEach((id) => d.getElementById(id).click());
     if (d.getElementById("extra-list").classList.contains("hidden")) falla("La lista de ofertas no se mostró");
     w.eval("imprimirCartel(products[0])");
-    if (!(d.getElementById("print-area")?.innerHTML || "").includes('class="pre"')) falla("El cartel no se armó");
+    if (!(d.getElementById("print-area")?.innerHTML || "").includes('class="num"')) falla("El cartel no se armó");
   } catch (e) {
     falla("Fallaron las listas o el cartel: " + e.message);
   }
@@ -134,7 +134,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       if (w.eval("cartelesProductos().length") !== antes + 1) falla("Lo escaneado no se agregó solo a los carteles");
     }
     d.getElementById("btn-carteles-print").click();
-    if (!(d.getElementById("print-area")?.innerHTML || "").includes('class="c"')) falla("No se armaron los carteles juntados");
+    if (!(d.getElementById("print-area")?.innerHTML || "").includes('class="k"')) falla("No se armaron los carteles juntados");
     d.getElementById("btn-carteles-clear").click();
     if (w.eval("cartelesProductos().length") !== 0) falla("No se vació la lista de carteles");
   } catch (e) {
@@ -158,7 +158,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       d.getElementById("vig-nuevas").checked = false;
       d.getElementById("vig-sector").value = "";
       d.getElementById("vig-print").click();
-      if (esperaAdmin === false && !(d.getElementById("print-area")?.innerHTML || "").includes('class="c"')) falla("No se armaron los carteles de las ofertas");
+      if (esperaAdmin === false && !(d.getElementById("print-area")?.innerHTML || "").includes('class="k"')) falla("No se armaron los carteles de las ofertas");
     }
     w.eval("renderAvisoAdmin()");
     const copia = w.eval("textoCopiaSeguridad()");

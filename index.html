@@ -32,20 +32,33 @@
     /* Modo cliente: solo la cámara y el precio, sin menús ni buscador */
     body.modo-cliente .oculto-cliente { display: none !important; }
     .modo-cliente-only { display: none; }
-    /* Impresión de carteles: solo se imprime #print-area */
-    #print-area { display: none; }
-    #print-area .c { height: 185mm; padding-top: 6mm; box-sizing: border-box; page-break-after: always; position: relative; text-align: center; color: #111; font-family: Arial, Helvetica, sans-serif; }
-    #print-area .c:last-child { page-break-after: auto; }
-    #print-area .nom { font-size: 42px; font-weight: 800; margin: 8mm 0 6mm; }
-    #print-area .pre { font-size: 160px; font-weight: 900; line-height: 1; margin: 6mm 0; }
-    #print-area .et { display: inline-block; background: #dc2626; color: #fff; font-size: 34px; font-weight: 800; padding: 6px 22px; border-radius: 12px; margin-bottom: 4mm; }
-    #print-area .antes { font-size: 30px; color: #444; margin-top: 3mm; }
-    #print-area .hasta { font-size: 26px; color: #444; margin-top: 6mm; }
-    #print-area .cod { position: absolute; bottom: 2mm; left: 0; right: 0; font-size: 16px; color: #777; }
+    /* Impresión de carteles: solo se imprime #print-area (8 carteles por hoja A4, 2 columnas x 4 filas) */
+    #print-area { display: none; font-family: "Arial Black", Impact, Arial, Helvetica, sans-serif; color: #1a1a1a; }
+    #print-area .pag { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr); gap: 3mm; height: 280mm; page-break-after: always; box-sizing: border-box; }
+    #print-area .pag:last-child { page-break-after: auto; }
+    #print-area .k { border: 0.5mm solid #1a1a1a; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; background: #fff; }
+    #print-area .k > div { border-top: 0.4mm solid #1a1a1a; }
+    #print-area .k > div:first-child { border-top: 0; }
+    #print-area .k1 { display: flex; height: 11mm; }
+    #print-area .off { flex: 1.5; background: #2b2f26; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 19pt; font-weight: 900; letter-spacing: 0.3mm; }
+    #print-area .marca { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 17pt; font-weight: 900; border-left: 0.4mm solid #1a1a1a; }
+    #print-area .k2 { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10pt; font-weight: 900; padding: 1mm 2mm; min-height: 11mm; line-height: 1.1; }
+    #print-area .k3 { display: flex; align-items: center; justify-content: space-between; gap: 2mm; padding: 1mm 2mm; font-size: 7.5pt; font-weight: 900; font-style: italic; }
+    #print-area .k4 { flex: 1; display: flex; align-items: baseline; justify-content: center; padding-top: 2mm; line-height: 1; }
+    #print-area .k4 .sig { font-size: 24pt; font-weight: 900; margin-right: 1.5mm; }
+    #print-area .k4 .num { font-size: 36pt; font-weight: 900; letter-spacing: -0.4mm; }
+    #print-area .k4 .cu { font-size: 11pt; font-weight: 900; margin-left: 1mm; }
+    #print-area .k5 { display: flex; }
+    #print-area .k5 > div { flex: 1; text-align: center; padding: 1mm 1mm 1.3mm; }
+    #print-area .k5 > div + div { border-left: 0.4mm solid #1a1a1a; }
+    #print-area .k5 b { display: block; font-size: 6.5pt; font-weight: 900; }
+    #print-area .k5 span { display: block; font-family: "Courier New", monospace; font-size: 9.5pt; font-weight: 700; color: #444; margin-top: 0.5mm; }
+    #print-area .k6 { text-align: center; font-size: 6pt; font-weight: 900; padding: 1mm 1mm; }
     @media print {
-      @page { size: A4 landscape; margin: 10mm; }
+      @page { size: A4 portrait; margin: 8mm; }
       body.imprimiendo > *:not(#print-area) { display: none !important; }
       body.imprimiendo #print-area { display: block; }
+      #print-area, #print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     body.modo-cliente .modo-cliente-only { display: block; }
   </style>
@@ -1804,19 +1817,31 @@
       });
       return res.sort((a, b) => a.d - b.d).map((x) => x.fila);
     }
-    /** HTML de un cartel de precio (una hoja A4 horizontal). */
+    const MARCA_CARTEL = "depot.";
+    /** HTML de un cartel de precio (formato de góndola: una tarjeta, 8 por hoja). */
     function cartelBloque(producto) {
       const p = withSiblingOffer(producto);
       const s = getPriceSummary(p);
       const esOferta = s.kind !== "regular";
-      const arriba = esOferta ? `<div class="et">${escapeHtml(s.kind === "llevando" && s.pill ? s.pill : s.label)}</div>` : "";
-      const abajo = [];
-      if (esOferta && s.regular > s.price) abajo.push(`<div class="antes">Precio regular ${escapeHtml(formatMoney(s.regular))}</div>`);
-      if (s.kind === "llevando" && s.totalText) abajo.push(`<div class="antes">${escapeHtml(s.totalText)}</div>`);
-      if (esOferta && p.hasta) abajo.push(`<div class="hasta">Válido hasta el ${escapeHtml(p.hasta)}</div>`);
-      return `<div class="c"><div class="nom">${escapeHtml(p.nombre || "")}</div>${arriba}<div class="pre">${escapeHtml(formatMoney(s.price))}</div>${abajo.join("")}<div class="cod">${escapeHtml(String(p.codigo_barras || ""))}</div></div>`;
+      const num = (n) => escapeHtml(formatMoney(n).replace(/^\$\s*/, ""));
+      const porKg = esOferta && s.label === "Precio por kg";
+      const unidad = porKg ? "x kg" : "c/u";
+      let arriba = "PRECIO";
+      if (esOferta) arriba = s.pct ? `${s.pct}% OFF` : "OFERTA";
+      let linea = "";
+      if (esOferta && !porKg) {
+        const n = s.units || 1;
+        linea = n === 1 ? "LLEVANDO 1 UNIDAD PAGAS:" : `LLEVANDO ${n} UNIDADES PAGAS:`;
+      } else if (porKg) linea = "PRECIO POR KG:";
+      const ahorro = esOferta && s.regular > s.price ? Math.round((s.regular - s.price) * 100) / 100 : 0;
+      const lista = ahorro
+        ? `<div class="k5"><div><b>PRECIO DE LISTA</b><span>${escapeHtml(formatMoney(s.regular))} ${unidad.toUpperCase()}</span></div><div><b>AHORRASTE</b><span>${escapeHtml(formatMoney(ahorro))} ${unidad.toUpperCase()}</span></div></div>`
+        : "";
+      let validez = "";
+      if (esOferta && (p.desde || p.hasta)) validez = `<div class="k6">OFERTA VÁLIDA ${p.desde ? `DESDE ${escapeHtml(p.desde)} ` : ""}${p.hasta ? `HASTA ${escapeHtml(p.hasta)}` : ""}</div>`;
+      return `<div class="k"><div class="k1"><div class="off">${escapeHtml(arriba)}</div><div class="marca">${escapeHtml(MARCA_CARTEL)}</div></div><div class="k2">${escapeHtml(p.nombre || "")}</div><div class="k3"><span>SKU ${escapeHtml(String(p.codigo_interno || p.codigo_barras || ""))}</span><span>${escapeHtml(linea)}</span></div><div class="k4"><span class="sig">$</span><span class="num">${num(s.price)}</span><span class="cu">${unidad}</span></div>${lista}${validez}</div>`;
     }
-    /** Imprime los carteles (un cartel por hoja) desde esta misma página, sin ventanas emergentes. */
+    /** Imprime los carteles desde esta misma página (sin ventanas emergentes): 8 por hoja A4. */
     function abrirImpresion(bloques) {
       let area = document.getElementById("print-area");
       if (!area) {
@@ -1824,7 +1849,9 @@
         area.id = "print-area";
         document.body.appendChild(area);
       }
-      area.innerHTML = bloques.join("");
+      const hojas = [];
+      for (let i = 0; i < bloques.length; i += 8) hojas.push(`<div class="pag">${bloques.slice(i, i + 8).join("")}</div>`);
+      area.innerHTML = hojas.join("");
       document.body.classList.add("imprimiendo");
       const limpiar = () => {
         document.body.classList.remove("imprimiendo");
