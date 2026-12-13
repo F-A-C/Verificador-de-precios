@@ -652,7 +652,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "31";
+    const APP_VERSION = "32";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1935,18 +1935,32 @@
       return res.sort((a, b) => a.d - b.d).map((x) => x.fila);
     }
     const MARCA_CARTEL = "depot.";
+    /** Texto de la etiqueta de arriba del cartel, tomado del concepto del Excel y normalizado (20% OFF, 2DO AL 50%, 2X$2500, LLEVA 2 PAGA 1, OF $1999...). */
+    function cartelEtiqueta(s, concepto) {
+      if (s.destacada) return "DESTACADO";
+      let c = String(concepto || "").trim().replace(/\s+/g, " ").toUpperCase();
+      if (!c) return s.pct ? s.pct + "% OFF" : "OFERTA";
+      let m;
+      if ((m = c.match(/^(?:2\s*(?:DA|DO)?|SEGUNDA)\s*(?:UNID\.?\s*)?AL\s*(\d+)\s*%/))) return "2DO AL " + m[1] + "%";
+      if ((m = c.match(/(\d+)\s*%\s*OFF/))) return m[1] + "% OFF";
+      if ((m = c.match(/^(?:OF\s*)?(\d)\s*X\s*\$\s*([\d.,]+)/))) return m[1] + "X$" + m[2];
+      if ((m = c.match(/^(OFF?)\s*\$\s*([\d.,]+)/))) return m[1] + " $" + m[2];
+      if ((m = c.match(/^LLEVA\s*(\d+)\s*PAGA\s*(\d+)/))) return "LLEVA " + m[1] + " PAGA " + m[2];
+      if (/DESTA/.test(c)) return "DESTACADO";
+      return c.length <= 14 ? c : "OFERTA";
+    }
     /** Cartel de combo: los dos (o más) productos, el precio del combo y cuánto se ahorra. */
     function cartelComboBloque(p) {
       const s = getPriceSummary(p);
       const partes = String(p.nombre || "").split("+").map((x) => x.trim()).filter(Boolean);
       const ahorro = s.regular > s.price ? Math.round((s.regular - s.price) * 100) / 100 : 0;
       const num = escapeHtml(formatMoney(s.price).replace(/^\$\s*/, ""));
-      const skus = partesCombo(p.codigo_interno).join(" + ");
+      const skus = partesCombo(p.codigo_interno).join("|");
       const lista = ahorro
-        ? `<div class="k5"><div><b>PRECIO DE LISTA</b><span>${escapeHtml(formatMoney(s.regular))}</span></div><div><b>AHORRASTE</b><span>${escapeHtml(formatMoney(ahorro))}</span></div></div>`
+        ? `<div class="k5"><div><b>PRECIO DE LISTA</b><span>${escapeHtml(formatMoney(s.regular))} C/U</span></div><div><b>AHORRASTE</b><span>${escapeHtml(formatMoney(ahorro))} C/U</span></div></div>`
         : "";
       const validez = p.desde || p.hasta ? `<div class="k6">OFERTA VÁLIDA ${p.desde ? `DESDE ${escapeHtml(p.desde)} ` : ""}${p.hasta ? `HASTA ${escapeHtml(p.hasta)}` : ""}</div>` : "";
-      return `<div class="k kombo"><div class="k1"><div class="off">COMBO</div><div class="marca">${escapeHtml(MARCA_CARTEL)}</div></div><div class="k2 kc">${partes.map((x, i) => `<span>${i ? "+ " : ""}${escapeHtml(x)}</span>`).join("")}</div><div class="k3"><span>SKU ${escapeHtml(skus)}</span><span>LLEVANDO LOS DOS PAGAS:</span></div><div class="k4"><span class="sig">$</span><span class="num">${num}</span><span class="cu">combo</span></div>${lista}${validez}</div>`;
+      return `<div class="k kombo"><div class="k1"><div class="off">COMBO</div><div class="marca">${escapeHtml(MARCA_CARTEL)}</div></div><div class="k2 kc"><span>${escapeHtml(partes.join(" + "))}</span></div><div class="k3"><span>SKU ${escapeHtml(skus)}</span><span></span></div><div class="k4"><span class="sig">$</span><span class="num">${num}</span><span class="cu">c/u</span></div>${lista}${validez}</div>`;
     }
     /** HTML de un cartel de precio (formato de góndola: una tarjeta, 8 por hoja). */
     function cartelBloque(producto) {
@@ -1955,15 +1969,11 @@
       const s = getPriceSummary(p);
       const esOferta = s.kind !== "regular";
       const num = (n) => escapeHtml(formatMoney(n).replace(/^\$\s*/, ""));
-      const porKg = esOferta && Boolean(s.porKg);
-      const unidad = porKg ? "x kg" : "c/u";
-      let arriba = "PRECIO";
-      if (esOferta) arriba = s.destacada ? "DESTACADO" : s.pct ? `${s.pct}% OFF` : "OFERTA";
+      const unidad = "c/u";
+      const arriba = esOferta ? cartelEtiqueta(s, p.concepto) : "PRECIO";
       let linea = "";
-      if (esOferta && !porKg) {
-        const n = s.units || 1;
-        linea = n === 1 ? "LLEVANDO 1 UNIDAD PAGAS:" : `LLEVANDO ${n} UNIDADES PAGAS:`;
-      } else if (porKg) linea = "PRECIO POR KG:";
+      const lle = String(p.llevando ?? "").trim();
+      if (esOferta && lle) linea = `LLEVANDO ${lle.toUpperCase().replace(/^X\s*KG\.?$/, "X KG")} PAGAS:`;
       const ahorro = esOferta && s.regular > s.price ? Math.round((s.regular - s.price) * 100) / 100 : 0;
       const lista = ahorro
         ? `<div class="k5"><div><b>PRECIO DE LISTA</b><span>${escapeHtml(formatMoney(s.regular))} ${unidad.toUpperCase()}</span></div><div><b>AHORRASTE</b><span>${escapeHtml(formatMoney(ahorro))} ${unidad.toUpperCase()}</span></div></div>`

@@ -251,7 +251,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
     d.getElementById("btn-carteles-print").click();
     const area = d.getElementById("print-area").innerHTML;
     if ((area.match(/class="k( kombo)?"/g) || []).length !== 4) falla("No se imprimieron las 4 copias de los carteles");
-    if (!area.includes("COMBO") || !area.includes("LLEVANDO LOS DOS PAGAS")) falla("El cartel del combo no se armó");
+    if (!area.includes("COMBO") || !area.includes("SKU 9044|9055")) falla("El cartel del combo no se armó");
     w.eval('lsRemove("verificador_carteles_v1"); products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA") && !String(p.nombre).includes("1 PRODUCTO C"))');
   } catch (e) {
     falla("Fallaron las copias o el cartel de combo: " + e.message);
