@@ -215,9 +215,11 @@
         <div id="summary-box" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
         <p id="summary-publish" class="text-xs sm:text-sm text-slate-600"></p>
         <div class="flex flex-wrap gap-2">
+          <button id="btn-show-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ver cuáles están vencidas</button>
           <button id="btn-clean-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Quitar las ofertas vencidas</button>
           <button id="btn-export" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer">⬇ Exportar el catálogo a Excel</button>
         </div>
+        <div id="expired-list" class="hidden"></div>
         <div id="summary-feedback"></div>
       </section>
 
@@ -1606,10 +1608,70 @@
         : ultima
         ? `Última publicación: ${formatPublishedDate(ultima)}`
         : "Todavía no se publicó el catálogo compartido.";
+      const abierta = document.getElementById("expired-list");
+      if (abierta && abierta.dataset.abierta === "1") renderVencidas();
       const btn = document.getElementById("btn-clean-expired");
       btn.textContent = `Quitar las ofertas vencidas (${r.vencidas})`;
       btn.disabled = !r.vencidas;
       btn.classList.toggle("opacity-50", !r.vencidas);
+    }
+    /** Ofertas vencidas, una por artículo (código interno), las que vencieron hace menos primero. */
+    function listaVencidas(lista) {
+      const porClave = new Map();
+      lista.forEach((p) => {
+        if (!tieneOferta(p) || offerStatus(p) !== "vencida") return;
+        const clave = String(p.codigo_interno || "").trim() || "b:" + p.codigo_barras;
+        const hasta = parseDateAR(p.hasta);
+        if (!porClave.has(clave)) {
+          porClave.set(clave, {
+            interno: String(p.codigo_interno || "").trim(),
+            nombre: p.nombre || "",
+            oferta: parseNumOrNull(p.precio_oferta),
+            llevando: p.llevando || "",
+            hasta: p.hasta || "",
+            t: hasta ? hasta.getTime() : 0,
+            codigos: 0
+          });
+        }
+        porClave.get(clave).codigos++;
+      });
+      return [...porClave.values()].sort((a, b) => b.t - a.t);
+    }
+    function renderVencidas() {
+      const box = document.getElementById("expired-list");
+      const lista = listaVencidas(products);
+      if (!lista.length) {
+        box.className = "text-xs sm:text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5";
+        box.textContent = "No hay ofertas vencidas.";
+        return;
+      }
+      const filas = lista
+        .map(
+          (o) =>
+            `<tr class="border-t border-slate-200"><td class="py-1.5 pr-2 text-slate-500">${escapeHtml(o.interno)}</td><td class="py-1.5 pr-2 font-semibold text-slate-800">${escapeHtml(o.nombre)}</td><td class="py-1.5 pr-2 whitespace-nowrap">${o.oferta ? formatMoney(o.oferta) : ""}${o.llevando ? ` <span class="text-slate-500">(${escapeHtml(o.llevando)})</span>` : ""}</td><td class="py-1.5 whitespace-nowrap text-rose-700 font-semibold">${escapeHtml(o.hasta)}</td></tr>`
+        )
+        .join("");
+      box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="font-bold text-slate-900">${lista.length} artículos con la oferta vencida</p>
+          <button id="btn-expired-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar esta lista</button>
+        </div>
+        <div class="max-h-80 overflow-auto">
+          <table class="w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Cód. int.</th><th class="pr-2">Producto</th><th class="pr-2">Oferta</th><th>Venció</th></tr></thead><tbody>${filas}</tbody></table>
+        </div>`;
+      document.getElementById("btn-expired-xlsx").addEventListener("click", () => {
+        if (typeof window.XLSX === "undefined") return;
+        const aoa = [["Código interno", "Descripción", "Precio oferta", "Llevando", "Venció (Hasta)"]].concat(
+          lista.map((o) => [o.interno, o.nombre, o.oferta ?? "", o.llevando, o.hasta])
+        );
+        const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+        ws["!cols"] = [{ wch: 12 }, { wch: 40 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, "vencidas");
+        const h = new Date();
+        window.XLSX.writeFile(wb, `ofertas_vencidas_${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}.xlsx`);
+      });
     }
     function quitarOfertasVencidas(lista) {
       let n = 0;
@@ -3350,6 +3412,17 @@
     // INICIALIZACIÓN
     // =========================================================================
     // ----- Resumen, quitar vencidas, exportar -----
+    document.getElementById("btn-show-expired").addEventListener("click", () => {
+      const box = document.getElementById("expired-list");
+      if (!box.classList.contains("hidden") && box.dataset.abierta === "1") {
+        box.classList.add("hidden");
+        box.dataset.abierta = "0";
+        return;
+      }
+      renderVencidas();
+      box.classList.remove("hidden");
+      box.dataset.abierta = "1";
+    });
     document.getElementById("btn-clean-expired").addEventListener("click", () => {
       const fb = document.getElementById("summary-feedback");
       const r = resumenCatalogo(products);
