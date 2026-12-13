@@ -32,6 +32,21 @@
     /* Modo cliente: solo la cámara y el precio, sin menús ni buscador */
     body.modo-cliente .oculto-cliente { display: none !important; }
     .modo-cliente-only { display: none; }
+    /* Impresión de carteles: solo se imprime #print-area */
+    #print-area { display: none; }
+    #print-area .c { height: 185mm; padding-top: 6mm; box-sizing: border-box; page-break-after: always; position: relative; text-align: center; color: #111; font-family: Arial, Helvetica, sans-serif; }
+    #print-area .c:last-child { page-break-after: auto; }
+    #print-area .nom { font-size: 42px; font-weight: 800; margin: 8mm 0 6mm; }
+    #print-area .pre { font-size: 160px; font-weight: 900; line-height: 1; margin: 6mm 0; }
+    #print-area .et { display: inline-block; background: #dc2626; color: #fff; font-size: 34px; font-weight: 800; padding: 6px 22px; border-radius: 12px; margin-bottom: 4mm; }
+    #print-area .antes { font-size: 30px; color: #444; margin-top: 3mm; }
+    #print-area .hasta { font-size: 26px; color: #444; margin-top: 6mm; }
+    #print-area .cod { position: absolute; bottom: 2mm; left: 0; right: 0; font-size: 16px; color: #777; }
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      body.imprimiendo > *:not(#print-area) { display: none !important; }
+      body.imprimiendo #print-area { display: block; }
+    }
     body.modo-cliente .modo-cliente-only { display: block; }
   </style>
 </head>
@@ -154,6 +169,7 @@
 
         <div class="flex flex-wrap gap-2 oculto-cliente">
           <button id="btn-cuenta" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🧾 Cuenta rápida</button>
+          <button id="btn-carteles" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">🖨 Imprimir carteles</button>
           <button id="btn-cliente" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🖥 Modo cliente (pantalla completa)</button>
         </div>
 
@@ -201,6 +217,17 @@
           <span id="cuenta-total" class="text-2xl sm:text-3xl font-black text-slate-900">$ 0,00</span>
         </div>
         <p class="mt-1 text-[11px] text-slate-400">Total orientativo: confirmá el importe final en caja.</p>
+      </section>
+      <!-- Carteles para imprimir -->
+      <section id="carteles-section" class="hidden oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Carteles para imprimir</h2>
+          <button id="btn-carteles-clear" type="button" class="text-xs font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Vaciar</button>
+        </div>
+        <label class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 py-1.5"><input id="carteles-auto" type="checkbox" checked /> Agregar solo lo que escaneo o busco</label>
+        <p id="carteles-vacia" class="text-sm text-slate-400 py-2">Escaneá productos y se van juntando acá. Después los imprimís todos de una vez, un cartel por hoja.</p>
+        <div id="carteles-list" class="divide-y divide-slate-100"></div>
+        <button id="btn-carteles-print" type="button" class="mt-3 w-full px-4 py-3 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer disabled:opacity-50">🖨 Imprimir carteles</button>
       </section>
     </main>
 
@@ -1460,6 +1487,24 @@
       const hit = findProduct(candidates, !meta.fromCamera);
       registrarConsulta(hit, q, meta);
       renderHistory();
+      if (hit && isAdmin) {
+        const nota = document.createElement("p");
+        nota.className = "mt-3 text-xs font-bold text-blue-700";
+        if (cartelesAutoActivo()) {
+          nota.textContent = cartelesAgregar(hit.product) ? "✓ Agregado a los carteles para imprimir" : "Este producto ya estaba en los carteles";
+          resultCard.appendChild(nota);
+        }
+        const mas = document.createElement("button");
+        mas.type = "button";
+        mas.className = "mt-4 mr-2 px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-blue-700 hover:bg-blue-50 transition cursor-pointer";
+        mas.textContent = "＋ Agregar a carteles";
+        mas.addEventListener("click", () => {
+          cartelesAbierto = true;
+          mas.textContent = cartelesAgregar(hit.product) ? "✓ Agregado a carteles" : "Ya estaba en carteles";
+          cartelesRender();
+        });
+        resultCard.appendChild(mas);
+      }
       if (hit && cuentaActiva && !meta.fromCamera) {
         const add = document.createElement("button");
         add.type = "button";
@@ -1771,27 +1816,22 @@
       if (esOferta && p.hasta) abajo.push(`<div class="hasta">Válido hasta el ${escapeHtml(p.hasta)}</div>`);
       return `<div class="c"><div class="nom">${escapeHtml(p.nombre || "")}</div>${arriba}<div class="pre">${escapeHtml(formatMoney(s.price))}</div>${abajo.join("")}<div class="cod">${escapeHtml(String(p.codigo_barras || ""))}</div></div>`;
     }
-    /** Abre una ventana con los carteles y lanza la impresión (un cartel por hoja). */
+    /** Imprime los carteles (un cartel por hoja) desde esta misma página, sin ventanas emergentes. */
     function abrirImpresion(bloques) {
-      const w = window.open("", "_blank");
-      if (!w) {
-        window.alert("El navegador bloqueó la ventana. Permití las ventanas emergentes para imprimir los carteles.");
-        return;
+      let area = document.getElementById("print-area");
+      if (!area) {
+        area = document.createElement("div");
+        area.id = "print-area";
+        document.body.appendChild(area);
       }
-      w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Carteles</title><style>
-        @page{size:A4 landscape;margin:10mm}
-        body{font-family:Arial,Helvetica,sans-serif;text-align:center;margin:0;color:#111}
-        .c{height:185mm;padding-top:6mm;box-sizing:border-box;page-break-after:always;position:relative}
-        .c:last-child{page-break-after:auto}
-        .nom{font-size:42px;font-weight:800;margin:8mm 0 6mm}
-        .pre{font-size:160px;font-weight:900;line-height:1;margin:6mm 0}
-        .et{display:inline-block;background:#dc2626;color:#fff;font-size:34px;font-weight:800;padding:6px 22px;border-radius:12px;margin-bottom:4mm}
-        .antes{font-size:30px;color:#444;margin-top:3mm}.hasta{font-size:26px;color:#444;margin-top:6mm}
-        .cod{position:absolute;bottom:2mm;left:0;right:0;font-size:16px;color:#777}
-      </style></head><body>${bloques.join("")}
-        <scr${"ipt"}>window.onload=function(){setTimeout(function(){window.print()},300)}<\/scr${"ipt"}>
-      </body></html>`);
-      w.document.close();
+      area.innerHTML = bloques.join("");
+      document.body.classList.add("imprimiendo");
+      const limpiar = () => {
+        document.body.classList.remove("imprimiendo");
+        window.removeEventListener("afterprint", limpiar);
+      };
+      window.addEventListener("afterprint", limpiar);
+      setTimeout(() => window.print(), 150);
     }
     function imprimirCartel(producto) {
       abrirImpresion([cartelBloque(producto)]);
@@ -1951,6 +1991,49 @@
       const r = getPriceSummary(withSiblingOffer(item.p));
       // Un precio "llevando N" solo vale si se llevan N o más
       return r.kind === "llevando" && r.units && item.q < r.units ? r.regular : r.price;
+    }
+    // ----- Carteles: los productos que se escanean se juntan y se imprimen todos juntos -----
+    const CARTELES_KEY = "verificador_carteles_v1";
+    let cartelesAbierto = false;
+    function cartelesLeer() {
+      const l = leerJson(CARTELES_KEY, []);
+      return Array.isArray(l) ? l.filter((c) => typeof c === "string") : [];
+    }
+    function cartelesProductos() {
+      return cartelesLeer().map((c) => products.find((p) => p.codigo_barras === c)).filter(Boolean);
+    }
+    /** Devuelve true si se agregó, false si ya estaba (mismo código de barras o mismo artículo). */
+    function cartelesAgregar(p) {
+      const actuales = cartelesProductos();
+      const interno = String(p.codigo_interno || "").trim();
+      if (actuales.some((x) => x.codigo_barras === p.codigo_barras || (interno && String(x.codigo_interno || "").trim() === interno))) return false;
+      lsSet(CARTELES_KEY, JSON.stringify([...cartelesLeer(), p.codigo_barras]));
+      cartelesRender();
+      return true;
+    }
+    function cartelesRender() {
+      const lista = cartelesProductos();
+      const btn = document.getElementById("btn-carteles");
+      btn.textContent = `🖨 Imprimir carteles${lista.length ? ` (${lista.length})` : ""}`;
+      document.getElementById("carteles-section").classList.toggle("hidden", !cartelesAbierto);
+      document.getElementById("carteles-vacia").classList.toggle("hidden", lista.length > 0);
+      document.getElementById("btn-carteles-print").disabled = !lista.length;
+      document.getElementById("btn-carteles-print").textContent = `🖨 Imprimir ${lista.length} ${lista.length === 1 ? "cartel" : "carteles"}`;
+      const box = document.getElementById("carteles-list");
+      box.innerHTML = "";
+      lista.forEach((p) => {
+        const fila = document.createElement("div");
+        fila.className = "flex items-center justify-between gap-2 py-2";
+        fila.innerHTML = `<span class="min-w-0 flex-1 text-sm font-semibold text-slate-800 truncate">${escapeHtml(p.nombre)}</span><button type="button" class="shrink-0 w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-500 hover:text-rose-600 cursor-pointer" aria-label="Quitar">✕</button>`;
+        fila.querySelector("button").addEventListener("click", () => {
+          lsSet(CARTELES_KEY, JSON.stringify(cartelesLeer().filter((c) => c !== p.codigo_barras)));
+          cartelesRender();
+        });
+        box.appendChild(fila);
+      });
+    }
+    function cartelesAutoActivo() {
+      return isAdmin && cartelesAbierto && document.getElementById("carteles-auto").checked;
     }
     function cuentaAgregar(p) {
       const ex = cuenta.find((i) => i.p.codigo_barras === p.codigo_barras);
@@ -3068,6 +3151,7 @@
       lsSet(TOKEN_KEY, t);
       lsSet(ADMIN_KEY, "1");
       isAdmin = true;
+      document.getElementById("btn-carteles").classList.remove("hidden");
       ghTokenInput.value = "";
       refreshPublishUI();
     });
@@ -3759,6 +3843,21 @@
     });
 
     // ----- Cuenta rápida y modo cliente -----
+    document.getElementById("btn-carteles").addEventListener("click", () => {
+      cartelesAbierto = !cartelesAbierto;
+      cartelesRender();
+    });
+    document.getElementById("btn-carteles-print").addEventListener("click", () => {
+      const lista = cartelesProductos();
+      if (!lista.length) return;
+      abrirImpresion(lista.map((p) => cartelBloque(p)));
+    });
+    document.getElementById("btn-carteles-clear").addEventListener("click", () => {
+      lsRemove(CARTELES_KEY);
+      cartelesRender();
+    });
+    document.getElementById("btn-carteles").classList.toggle("hidden", !isAdmin);
+    cartelesRender();
     document.getElementById("btn-cuenta").addEventListener("click", () => {
       cuentaActiva = !cuentaActiva;
       document.getElementById("btn-cuenta").textContent = cuentaActiva ? "🧾 Cuenta rápida: activada" : "🧾 Cuenta rápida";
