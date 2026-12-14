@@ -366,6 +366,83 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Fallaron las novedades en pantalla: " + e.message);
   }
 
+  // Consulta de varios códigos: la ven todos; los datos de gestión solo el administrador
+  try {
+    const cod = w.eval("products.find((p) => !p.es_combo && p.codigo_barras).codigo_barras");
+    d.getElementById("multi-input").value = cod + "\n9999999999990";
+    d.getElementById("multi-buscar").click();
+    const res = d.getElementById("multi-result").textContent;
+    if (!res.includes("No encontrado") || !res.includes("$")) falla("La consulta de varios códigos no muestra precios o no avisa lo no encontrado");
+    if (d.getElementById("multi-xlsx").classList.contains("hidden") === esperaAdmin) falla("El botón de Excel de la consulta múltiple debe verse solo para el administrador");
+    if (res.includes("Cód. int.") !== esperaAdmin) falla("La consulta múltiple muestra datos de gestión a quien no es administrador, o los oculta al administrador");
+    w.eval("mostrarNovedades(0)");
+    const nov = d.getElementById("novedades-lista").textContent;
+    if (!esperaAdmin && /cartel|copia de seguridad|márgenes/i.test(nov)) falla("Las novedades que ve el usuario común mencionan cosas del administrador");
+    if (esperaAdmin && !/cartel/i.test(nov)) falla("Las novedades del administrador no incluyen lo de carteles");
+    if (!/varios códigos/.test(nov)) falla("Las novedades no mencionan la consulta de varios códigos");
+    w.eval("cerrarNovedades()");
+    if (d.getElementById("btn-carteles").classList.contains("hidden") === esperaAdmin) falla("El botón de carteles debe verse solo para el administrador");
+  } catch (e) {
+    falla("Falló la consulta de varios códigos o la separación admin/común: " + e.message);
+  }
+
+  // Herramientas del administrador: regular, carteles a retirar, márgenes, hoja de prueba, copia
+  if (esperaAdmin) {
+    try {
+      w.eval(`(() => {
+        const f = (dias) => { const m = new Date(Date.now() - dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
+        products.push({ codigo_interno: "9111", codigo_barras: "9990000000111", nombre: "VENCIO AYER DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(20), hasta: f(1), sector: "", es_combo: false });
+        products.push({ codigo_interno: "9112", codigo_barras: "9990000000112", nombre: "OFERTA VIGENTE DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(5), hasta: f(-5), sector: "", es_combo: false });
+        lsRemove("verificador_carteles_v1");
+      })()`);
+      // cartel de precio regular
+      const cReg = w.eval('cartelBloque(products.find((p) => p.codigo_barras === "9990000000112"), { regular: true })');
+      const cOf = w.eval('cartelBloque(products.find((p) => p.codigo_barras === "9990000000112"))');
+      if (cReg.includes("% OFF") || !cReg.includes("PRECIO") || !cOf.includes("20% OFF")) falla("El cartel de precio regular no saca la oferta");
+      // carteles a retirar
+      const venc = w.eval("ofertasVencidasRecientes(products, 7).map((x) => x.p.codigo_barras)");
+      if (!venc.includes("9990000000111") || venc.includes("9990000000112")) falla("La lista de carteles a retirar no es correcta");
+      d.getElementById("tab-admin").click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      w.eval("renderAvisoAdmin()");
+      if (!/venci/.test(d.getElementById("admin-aviso").textContent) || d.getElementById("admin-aviso").dataset.retirar === "0") falla("El aviso no menciona los carteles a retirar");
+      d.getElementById("btn-show-retirar").click();
+      const ag = d.getElementById("retirar-agregar");
+      if (!ag) falla("No aparece el botón para agregar los carteles de precio regular");
+      else {
+        ag.click();
+        const it = w.eval('cartelesLeer().find((x) => x.c === "9990000000111")');
+        if (!it || !it.r) falla("El cartel a retirar no quedó como precio regular");
+      }
+      // márgenes y hoja de prueba
+      const sel = d.getElementById("carteles-margen");
+      sel.value = "12";
+      sel.dispatchEvent(new w.Event("change"));
+      d.getElementById("btn-carteles-prueba").click();
+      const area = d.getElementById("print-area");
+      if ((area.innerHTML.match(/class="k"/g) || []).length !== 8) falla("La hoja de prueba no tiene 8 carteles");
+      if (area.style.getPropertyValue("--mm-cartel") !== "12mm") falla("El margen elegido no se aplica a la impresión");
+      sel.value = "8";
+      sel.dispatchEvent(new w.Event("change"));
+      // productos que cambiaron de precio -> carteles
+      const n = w.eval('productosPorInterno(["9111", "9112", "9111", ""]).length');
+      if (n !== 2) falla("No se encuentran los productos que cambiaron de precio por su código interno");
+      // copia de seguridad: recordatorio e historial
+      w.eval('lsSet("verificador_ultima_copia_v1", new Date(Date.now() - 10 * 86400000).toISOString()); renderAvisoAdmin()');
+      if (d.getElementById("admin-aviso").dataset.copia !== "1" || !/copia de seguridad/.test(d.getElementById("admin-aviso").textContent)) falla("No avisa que hace días no se baja una copia");
+      w.eval('registrarHistorialPrecios([{ interno: "9111", nombre: "X", antes: 1, despues: 2 }])');
+      if (!JSON.parse(w.eval("textoCopiaSeguridad()")).historial.length) falla("La copia de seguridad no incluye el historial de precios");
+      w.URL.createObjectURL = () => "blob:prueba";
+      w.URL.revokeObjectURL = () => {};
+      w.HTMLAnchorElement.prototype.click = () => {};
+      d.getElementById("btn-backup").click();
+      if (d.getElementById("admin-aviso").dataset.copia !== "0") falla("Después de bajar la copia sigue el recordatorio");
+      w.eval('lsRemove("verificador_carteles_v1"); lsRemove("verificador_historial_precios_v1"); products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA")); renderAvisoAdmin()');
+    } catch (e) {
+      falla("Fallaron las herramientas del administrador: " + e.message);
+    }
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {
@@ -379,12 +456,13 @@ async function probar(nombre, hash, esperaAdmin, base) {
     w.alert = () => {};
     w.open = () => null;
     w.prompt = () => null;
+    w.HTMLAnchorElement.prototype.click = () => {}; // las descargas no se hacen en la prueba
     w.fetch = () => Promise.reject(new Error("sin red en la prueba"));
     if (w.XLSX) w.XLSX.writeFile = () => {};
     const salta = new Set(["btn-camera-toggle", "btn-camera", "aviso-version"]); // el aviso de versión recarga la página
     const antesErrores = errores.length;
     for (const b of [...d.querySelectorAll("button")]) {
-      if (b.disabled || salta.has(b.id)) continue;
+      if (b.disabled || !b.isConnected || salta.has(b.id)) continue; // los que ya no están en pantalla no se pueden apretar
       try { b.click(); } catch (e) { falla("Al apretar " + (b.id || b.textContent.trim().slice(0, 40)) + " se rompió: " + e.message); }
     }
     await new Promise((ok) => setTimeout(ok, 300));
