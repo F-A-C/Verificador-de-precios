@@ -506,6 +506,61 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
   }
 
+  // Retirados, ofertas que empiezan, resumen por sector y buscador de listas
+  if (esperaAdmin) {
+    try {
+      w.eval(`(() => {
+        const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
+        products.push({ codigo_interno: "9411", codigo_barras: "9990000000411", nombre: "VENCIDA UNO DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(-20), hasta: f(-1), sector: "SECTOR PRUEBA", es_combo: false });
+        products.push({ codigo_interno: "9412", codigo_barras: "9990000000412", nombre: "VENCIDA DOS DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(-20), hasta: f(-2), sector: "SECTOR PRUEBA", es_combo: false });
+        products.push({ codigo_interno: "9413", codigo_barras: "9990000000413", nombre: "EMPIEZA MANANA DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(1), hasta: f(9), sector: "SECTOR PRUEBA", es_combo: false });
+        products.push({ codigo_interno: "9414", codigo_barras: "9990000000414", nombre: "VIGENTE DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(-2), hasta: f(30), sector: "SECTOR PRUEBA", es_combo: false });
+        lsRemove("verificador_retirados_v1"); lsRemove("verificador_carteles_v1");
+      })()`);
+      d.getElementById("tab-admin").click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      const cuenta = () => w.eval("ofertasVencidasRecientes(products, 7).filter((x) => x.p.sector === 'SECTOR PRUEBA').length");
+      if (cuenta() !== 2) falla("Deberían haber 2 carteles a retirar de prueba");
+      d.getElementById("btn-show-retirar").click();
+      const tilde = d.querySelector("#extra-list [data-ret]");
+      if (!tilde) falla("No hay casillas para marcar los carteles retirados");
+      else {
+        tilde.checked = true;
+        tilde.dispatchEvent(new w.Event("change"));
+        if (cuenta() !== 1) falla("Un cartel retirado debería salir del contador");
+        d.getElementById("retirar-agregar").click();
+        const n = w.eval("cartelesLeer().filter((x) => x.r).length");
+        if (n !== 1) falla("Al agregar carteles a retirar no debe incluir los ya retirados (agregó " + n + ")");
+      }
+      // empiezan pronto
+      if (w.eval("ofertasQueEmpiezan(products, 2).filter((x) => x.p.sector === 'SECTOR PRUEBA').length") !== 1) falla("No detecta la oferta que empieza mañana");
+      d.getElementById("btn-show-empiezan").click();
+      if (!d.getElementById("extra-list").textContent.includes("EMPIEZA MANANA")) falla("El botón Empiezan pronto no muestra la lista");
+      d.getElementById("empiezan-agregar").click();
+      if (!w.eval("cartelesLeer().some((x) => x.c === '9990000000413')")) falla("No se agregó el cartel de la oferta que empieza");
+      w.eval("renderAvisoAdmin()");
+      if (d.getElementById("admin-aviso").dataset.empiezan === "0") falla("El aviso del administrador no menciona las ofertas que empiezan");
+      // por sector
+      d.getElementById("btn-show-sector").click();
+      const bs = [...d.querySelectorAll("#extra-list [data-sec]")].find((b) => b.textContent === "SECTOR PRUEBA");
+      if (!bs) falla("El resumen por sector no muestra el sector");
+      else {
+        bs.click();
+        if (d.getElementById("vig-sector").value !== "SECTOR PRUEBA" || !d.getElementById("extra-list").textContent.includes("VIGENTE DE PRUEBA")) falla("Tocar un sector no abre sus ofertas vigentes");
+      }
+      // buscador de listas
+      w.eval("mostrarLista('t', ['A', 'B'], [['x1', 'perro'], ['x2', 'gato']], 'a.xlsx', 'v')");
+      const inp = d.getElementById("extra-filtro");
+      inp.value = "gato";
+      inp.dispatchEvent(new w.Event("input"));
+      const visibles = [...d.querySelectorAll("#extra-list tbody tr")].filter((r) => !r.classList.contains("hidden")).length;
+      if (visibles !== 1) falla("El buscador de las listas no filtra");
+      w.eval('products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA")); lsRemove("verificador_retirados_v1"); lsRemove("verificador_carteles_v1"); renderSummary()');
+    } catch (e) {
+      falla("Fallaron las herramientas de la v40: " + e.message);
+    }
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {

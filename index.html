@@ -68,6 +68,13 @@
       #print-area, #print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     body.modo-cliente .modo-cliente-only { display: block; }
+    @media (max-width: 640px) {
+      .tabla-tarjetas, .tabla-tarjetas tbody { display: block; }
+      .tabla-tarjetas thead { display: none; }
+      .tabla-tarjetas tr { display: block; padding: 6px 0; }
+      .tabla-tarjetas td { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0 !important; }
+      .tabla-tarjetas td::before { content: attr(data-label); font-weight: 700; color: #64748b; font-size: 11px; text-transform: uppercase; flex-shrink: 0; }
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen selection:bg-blue-600 selection:text-white">
@@ -298,6 +305,8 @@
         <p id="summary-publish" class="text-xs sm:text-sm text-slate-600"></p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-show-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ver cuáles están vencidas</button>
+          <button id="btn-show-empiezan" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Empiezan pronto</button>
+          <button id="btn-show-sector" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Resumen por sector</button>
           <button id="btn-show-today" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Ofertas que vencen hoy</button>
           <button id="btn-show-ending" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas que terminan esta semana</button>
           <button id="btn-show-retirar" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Carteles a retirar (vencidas)</button>
@@ -448,6 +457,7 @@
         <button id="btn-undo" type="button" disabled class="opacity-50 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-white shadow-sm transition cursor-pointer">
           ↩ Volver a la versión anterior
         </button>
+        <div id="undo-hist" class="space-y-1"></div>
         <div id="undo-feedback"></div>
       </section>
 
@@ -687,7 +697,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "39";
+    const APP_VERSION = "40";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1754,9 +1764,29 @@
       const db = await idbAbrir();
       return new Promise((resolve, reject) => {
         const tx = db.transaction("r", "readwrite");
-        tx.objectStore("r").put(valor, "ultimo");
+        const st = tx.objectStore("r");
+        const gu = st.get("ultimo");
+        const gh = st.get("hist");
+        let n = 0;
+        const fin = () => {
+          if (++n < 2) return;
+          const hist = Array.isArray(gh.result) ? gh.result : [];
+          if (gu.result) hist.unshift(gu.result);
+          st.put(hist.slice(0, 3), "hist");
+          st.put(valor, "ultimo");
+        };
+        gu.onsuccess = fin;
+        gh.onsuccess = fin;
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
+      });
+    }
+    async function idbHistorial() {
+      const db = await idbAbrir();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction("r").objectStore("r").get("hist");
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => reject(req.error);
       });
     }
     async function idbLeer() {
@@ -1784,6 +1814,19 @@
         btn.disabled = true;
         return;
       }
+      idbHistorial().then((h) => {
+        const box = document.getElementById("undo-hist");
+        if (!box) return;
+        box.innerHTML = h.length ? '<p class="text-xs font-bold text-slate-600">Versiones anteriores:</p>' : "";
+        h.forEach((r, k) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "block w-full text-left px-3 py-2 rounded-lg text-xs bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer";
+          b.textContent = `↩ Antes de «${r.etiqueta}» (${formatPublishedDate(new Date(r.ts).toISOString())}, ${r.productos.length} productos)`;
+          b.addEventListener("click", () => volverAVersion(r));
+          box.appendChild(b);
+        });
+      }, () => {});
       idbLeer().then(
         (r) => {
           btn.disabled = !r;
@@ -1878,6 +1921,7 @@
       const nHoy = ofertasPorVencer(products, 0).length;
       const nSemana = ofertasPorVencer(products, 7).length;
       const nRetirar = ofertasVencidasRecientes(products, 7).length;
+      const nEmpiezan = ofertasQueEmpiezan(products, 2).length;
       const ultima = lsGet(SHARED_KEY);
       const celda = (n, txt, cls = "text-slate-900", accion = "") => `<button type="button" data-accion="${accion}" class="bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl p-3 text-center transition cursor-pointer"><span class="block text-xl sm:text-2xl font-black ${cls}">${n}</span><span class="block text-[11px] font-semibold text-slate-500">${txt} <span class="text-blue-600">›</span></span></button>`;
       box.innerHTML =
@@ -1886,12 +1930,13 @@
         celda(r.vigentes, "ofertas vigentes", "text-emerald-700", "vigentes") +
         celda(nHoy, "vencen hoy", nHoy ? "text-rose-700" : "text-slate-900", "hoy") +
         celda(nSemana, "vencen en 7 días", nSemana ? "text-amber-700" : "text-slate-900", "semana") +
+        celda(nEmpiezan, "empiezan pronto", nEmpiezan ? "text-blue-700" : "text-slate-900", "empiezan") +
         celda(r.futuras, "ofertas futuras", "text-slate-700", "futuras") +
         celda(r.vencidas, "ofertas vencidas", r.vencidas ? "text-rose-700" : "text-slate-900", "vencidas") +
         celda(nRetirar, "carteles a retirar", nRetirar ? "text-amber-700" : "text-slate-900", "retirar") +
         celda(r.combos, "combos", "text-slate-900", "combos") +
         celda(r.sinPrecio, "sin precio regular", r.sinPrecio ? "text-amber-700" : "text-slate-900", "sinprecio");
-      const ACCIONES = { catalogo: irAlCatalogo, vigentes: () => verEnPanel(mostrarVigentes), hoy: () => verEnPanel(mostrarVencenHoy), semana: () => document.getElementById("btn-show-ending").click(), futuras: () => verEnPanel(mostrarFuturas), vencidas: () => document.getElementById("btn-show-expired").click(), retirar: () => verEnPanel(mostrarARetirar), combos: () => verEnPanel(mostrarCombos), sinprecio: () => verEnPanel(mostrarSinPrecio) };
+      const ACCIONES = { catalogo: irAlCatalogo, vigentes: () => verEnPanel(mostrarVigentes), hoy: () => verEnPanel(mostrarVencenHoy), semana: () => document.getElementById("btn-show-ending").click(), futuras: () => verEnPanel(mostrarFuturas), empiezan: () => verEnPanel(mostrarEmpiezan), vencidas: () => document.getElementById("btn-show-expired").click(), retirar: () => verEnPanel(mostrarARetirar), combos: () => verEnPanel(mostrarCombos), sinprecio: () => verEnPanel(mostrarSinPrecio) };
       box.querySelectorAll("[data-accion]").forEach((b) => b.addEventListener("click", ACCIONES[b.dataset.accion]));
       document.getElementById("summary-publish").textContent = isDirty()
         ? "Hay cambios sin publicar."
@@ -1979,7 +2024,7 @@
         return;
       }
       const tr = filas
-        .map((f) => `<tr class="border-t border-slate-200">${f.map((c) => `<td class="py-1.5 pr-2 align-top">${escapeHtml(c)}</td>`).join("")}</tr>`)
+        .map((f) => `<tr class="border-t border-slate-200">${f.map((c, i) => `<td class="py-1.5 pr-2 align-top" data-label="${escapeHtml(cabeceras[i] || "")}">${escapeHtml(c)}</td>`).join("")}</tr>`)
         .join("");
       box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
       box.innerHTML = `
@@ -1987,7 +2032,12 @@
           <p class="font-bold text-slate-900">${escapeHtml(titulo)}</p>
           <button id="btn-extra-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar esta lista</button>
         </div>
-        <div class="max-h-80 overflow-auto"><table class="w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500">${cabeceras.map((c) => `<th class="pr-2">${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${tr}</tbody></table></div>`;
+        <input id="extra-filtro" type="search" placeholder="Buscar en esta lista…" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs" />
+        <div class="max-h-80 overflow-auto"><table class="tabla-tarjetas w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500">${cabeceras.map((c) => `<th class="pr-2">${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${tr}</tbody></table></div>`;
+      document.getElementById("extra-filtro").addEventListener("input", (e) => {
+        const q = normalizeText(e.target.value);
+        box.querySelectorAll("tbody tr").forEach((r) => r.classList.toggle("hidden", Boolean(q) && !normalizeText(r.textContent).includes(q)));
+      });
       document.getElementById("btn-extra-xlsx").addEventListener("click", () => {
         if (typeof window.XLSX === "undefined") return;
         const ws = window.XLSX.utils.aoa_to_sheet([cabeceras, ...filas]);
@@ -2095,10 +2145,29 @@
       const p = { codigo_interno: "0000", codigo_barras: "0000000000000", nombre: "HOJA DE PRUEBA: TODO TIENE QUE VERSE COMPLETO", precio_regular: 12345.5, precio_oferta: 9876.4, en_oferta: true, concepto: "20% OFF", llevando: "1 unidad", desde: f(hoy), hasta: f(new Date(hoy.getTime() + 30 * 86400000)), es_combo: false };
       abrirImpresion(Array(8).fill(cartelBloque(p)));
     }
-    /** Ofertas que vencieron hace 1 a `dias` días y no tienen otra oferta vigente: sus carteles siguen en la góndola. */
-    function ofertasVencidasRecientes(lista, dias = 7) {
+    // ----- Carteles a retirar: se puede tildar los que ya se sacaron -----
+    const RETIRADOS_KEY = "verificador_retirados_v1";
+    function retiradosLeer() {
+      try {
+        const m = JSON.parse(lsGet(RETIRADOS_KEY) || "{}");
+        return m && typeof m === "object" && !Array.isArray(m) ? m : {};
+      } catch (e) {
+        return {};
+      }
+    }
+    function retiradoMarcar(clave, si) {
+      const m = retiradosLeer();
+      const lim = Date.now() - 30 * 86400000;
+      Object.keys(m).forEach((k) => m[k] < lim && delete m[k]);
+      if (si) m[clave] = Date.now();
+      else delete m[clave];
+      lsSet(RETIRADOS_KEY, JSON.stringify(m));
+    }
+    /** Ofertas que vencieron hace 1 a `dias` días y no tienen otra oferta vigente: sus carteles siguen en la góndola. Sin los ya retirados, salvo con todas = true. */
+    function ofertasVencidasRecientes(lista, dias = 7, todas = false) {
       const hoy = new Date();
       const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+      const ret = retiradosLeer();
       const vistos = new Set();
       const res = [];
       lista.forEach((p) => {
@@ -2111,35 +2180,124 @@
         const clave = String(p.codigo_interno || p.codigo_barras);
         if (vistos.has(clave)) return;
         vistos.add(clave);
-        res.push({ p, d });
+        const retirado = Boolean(ret[clave]);
+        if (retirado && !todas) return;
+        res.push({ p, d, clave, retirado });
       });
       return res.sort((a, b) => a.d - b.d);
     }
     function mostrarARetirar() {
       const box = document.getElementById("extra-list");
-      const l = ofertasVencidasRecientes(products, 7);
+      const l = ofertasVencidasRecientes(products, 7, true);
       box.classList.remove("hidden");
       if (!l.length) {
         box.className = "text-xs sm:text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5";
         box.textContent = "No hay carteles para retirar: ninguna oferta venció en los últimos 7 días.";
         return;
       }
+      const pendientes = () => l.filter((x) => !x.retirado);
       box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
       box.innerHTML = `
         <p class="font-bold text-slate-900">Carteles a retirar de la góndola (ofertas vencidas en los últimos 7 días)</p>
         <div class="flex flex-wrap items-center gap-2">
-          <span id="retirar-cuenta" class="font-semibold text-slate-700">${l.length} productos</span>
+          <span id="retirar-cuenta" class="font-semibold text-slate-700"></span>
           <button id="retirar-agregar" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">＋ Agregar cartel de precio regular a la lista</button>
         </div>
-        <div class="max-h-80 overflow-auto"><table class="w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Cód. int.</th><th class="pr-2">Producto</th><th class="pr-2">Venció</th><th class="pr-2">Hace</th></tr></thead><tbody>${l
-          .map((x) => `<tr class="border-t border-slate-200"><td class="py-1.5 pr-2 align-top">${escapeHtml(String(x.p.codigo_interno || ""))}</td><td class="py-1.5 pr-2 align-top">${escapeHtml(x.p.nombre || "")}</td><td class="py-1.5 pr-2 align-top">${escapeHtml(x.p.hasta || "")}</td><td class="py-1.5 pr-2 align-top">${x.d === 1 ? "ayer" : x.d + " días"}</td></tr>`)
+        <div class="max-h-80 overflow-auto"><table class="tabla-tarjetas w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Retirado</th><th class="pr-2">Cód. int.</th><th class="pr-2">Producto</th><th class="pr-2">Venció</th><th class="pr-2">Hace</th></tr></thead><tbody>${l
+          .map((x, k) => `<tr class="border-t border-slate-200"><td class="py-1.5 pr-2 align-top" data-label="Retirado"><input type="checkbox" data-ret="${k}" ${x.retirado ? "checked" : ""} aria-label="Ya lo retiré" /></td><td class="py-1.5 pr-2 align-top" data-label="Cód. int.">${escapeHtml(String(x.p.codigo_interno || ""))}</td><td class="py-1.5 pr-2 align-top" data-label="Producto">${escapeHtml(x.p.nombre || "")}</td><td class="py-1.5 pr-2 align-top" data-label="Venció">${escapeHtml(x.p.hasta || "")}</td><td class="py-1.5 pr-2 align-top" data-label="Hace">${x.d === 1 ? "ayer" : x.d + " días"}</td></tr>`)
           .join("")}</tbody></table></div>`;
+      const cuenta = () => {
+        document.getElementById("retirar-cuenta").textContent = `${pendientes().length} por retirar de ${l.length}`;
+      };
+      cuenta();
+      box.querySelectorAll("[data-ret]").forEach((c) =>
+        c.addEventListener("change", () => {
+          const x = l[Number(c.dataset.ret)];
+          x.retirado = c.checked;
+          retiradoMarcar(x.clave, c.checked);
+          cuenta();
+          renderSummary();
+        })
+      );
       document.getElementById("retirar-agregar").addEventListener("click", () => {
-        const n = cartelesAgregarVarios(l.map((x) => x.p), { regular: true });
+        const pend = pendientes();
+        const n = cartelesAgregarVarios(pend.map((x) => x.p), { regular: true });
         cartelesAbierto = true;
         cartelesRender();
-        document.getElementById("retirar-cuenta").textContent = `${n} carteles de precio regular agregados a la lista${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se imprimen desde Escáner y Precios.`;
+        document.getElementById("retirar-cuenta").textContent = `${n} carteles de precio regular agregados a la lista${pend.length - n ? ` (${pend.length - n} ya estaban)` : ""}. Se imprimen desde Escáner y Precios.`;
       });
+    }
+    // ----- Ofertas que empiezan pronto y resumen por sector (administrador) -----
+    function ofertasQueEmpiezan(lista, dias = 2) {
+      const hoy = new Date();
+      const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+      const vistos = new Set();
+      const res = [];
+      lista.forEach((p) => {
+        if (!tieneOferta(p) || offerStatus(p) !== "futura") return;
+        const h = parseDateAR(p.desde);
+        if (!h) return;
+        const d = Math.round((h.getTime() - hoy0) / 86400000);
+        if (d < 1 || d > dias) return;
+        const clave = String(p.codigo_interno || p.codigo_barras);
+        if (vistos.has(clave)) return;
+        vistos.add(clave);
+        res.push({ p, d });
+      });
+      return res.sort((a, b) => a.d - b.d);
+    }
+    function mostrarEmpiezan() {
+      const l = ofertasQueEmpiezan(products, 2);
+      mostrarLista("Ofertas que empiezan en los próximos 2 días", ["Cód. int.", "Producto", "Oferta", "Desde", "Empieza"], l.map((x) => [String(x.p.codigo_interno || ""), x.p.nombre || "", aMoneda(x.p.precio_oferta), x.p.desde || "", x.d === 1 ? "mañana" : "en " + x.d + " días"]), nombreArchivoHoy("ofertas_empiezan"), "No hay ofertas que empiecen en los próximos 2 días.");
+      if (!l.length) return;
+      const box = document.getElementById("extra-list");
+      box.insertAdjacentHTML("afterbegin", '<div class="flex flex-wrap items-center gap-2"><button id="empiezan-agregar" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">＋ Agregar sus carteles a la lista</button><span id="empiezan-cuenta" class="font-semibold text-slate-700"></span></div>');
+      document.getElementById("empiezan-agregar").addEventListener("click", () => {
+        const n = cartelesAgregarVarios(l.map((x) => x.p));
+        cartelesAbierto = true;
+        cartelesRender();
+        document.getElementById("empiezan-cuenta").textContent = `${n} carteles agregados a la lista${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se imprimen desde Escáner y Precios.`;
+      });
+    }
+    function resumenSectores() {
+      const hoy = new Date();
+      const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+      const m = new Map();
+      const get = (s) => {
+        const k = String(s || "").trim() || "(sin sector)";
+        if (!m.has(k)) m.set(k, { sector: k, vigentes: 0, vencen: 0, sinPrecio: 0 });
+        return m.get(k);
+      };
+      const vistos = new Set();
+      products.forEach((p) => {
+        if (!(parseNumOrNull(p.precio_regular) > 0) && !p.es_combo) get(p.sector).sinPrecio++;
+        if (!tieneOferta(p) || offerStatus(p) !== "vigente") return;
+        const clave = String(p.codigo_interno || p.codigo_barras);
+        if (vistos.has(clave)) return;
+        vistos.add(clave);
+        const r = get(p.sector);
+        r.vigentes++;
+        const h = parseDateAR(p.hasta);
+        if (h && Math.round((h.getTime() - hoy0) / 86400000) <= 7) r.vencen++;
+      });
+      return [...m.values()].sort((a, b) => b.vigentes - a.vigentes || a.sector.localeCompare(b.sector));
+    }
+    function mostrarPorSector() {
+      const l = resumenSectores();
+      const box = document.getElementById("extra-list");
+      box.classList.remove("hidden");
+      box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
+      box.innerHTML = `<p class="font-bold text-slate-900">Resumen por sector</p><p class="text-slate-500">Tocá un sector para ver sus ofertas vigentes.</p><div class="max-h-80 overflow-auto"><table class="tabla-tarjetas w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Sector</th><th class="pr-2">Vigentes</th><th class="pr-2">Vencen en 7 días</th><th class="pr-2">Sin precio</th></tr></thead><tbody>${l
+        .map((x, k) => `<tr class="border-t border-slate-200"><td class="py-1.5 pr-2" data-label="Sector"><button type="button" data-sec="${k}" class="font-bold text-blue-700 underline cursor-pointer text-left">${escapeHtml(x.sector)}</button></td><td class="py-1.5 pr-2" data-label="Vigentes">${x.vigentes}</td><td class="py-1.5 pr-2" data-label="Vencen en 7 días">${x.vencen}</td><td class="py-1.5 pr-2" data-label="Sin precio">${x.sinPrecio}</td></tr>`)
+        .join("")}</tbody></table></div>`;
+      box.querySelectorAll("[data-sec]").forEach((b) =>
+        b.addEventListener("click", () => {
+          mostrarVigentes();
+          const sel = document.getElementById("vig-sector");
+          sel.value = l[Number(b.dataset.sec)].sector;
+          sel.dispatchEvent(new Event("change"));
+        })
+      );
     }
     /** Un producto por artículo (código interno) para los códigos internos dados. */
     function productosPorInterno(internos) {
@@ -2393,6 +2551,9 @@
       const retirar = ofertasVencidasRecientes(products, 3).length;
       if (retirar) msg += (msg ? " " : "") + `${retirar} ${retirar === 1 ? "oferta venció" : "ofertas vencieron"} en los últimos 3 días: retirá sus carteles de la góndola.`;
       box.dataset.retirar = String(retirar);
+      const empiezan = ofertasQueEmpiezan(products, 2).length;
+      if (empiezan) msg += (msg ? " " : "") + `${empiezan} ${empiezan === 1 ? "oferta empieza" : "ofertas empiezan"} en los próximos 2 días: tené listos sus carteles.`;
+      box.dataset.empiezan = String(empiezan);
       if (!lsGet(PRIMER_USO_KEY)) lsSet(PRIMER_USO_KEY, new Date().toISOString());
       const baseCopia = lsGet(COPIA_KEY) || lsGet(PRIMER_USO_KEY);
       const diasCopia = baseCopia ? Math.floor((Date.now() - new Date(baseCopia).getTime()) / 86400000) : 0;
@@ -4456,6 +4617,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 40, t: "Retiro de carteles, ofertas que arrancan y copias", items: [], admin: ["Las listas largas tienen una caja para buscar por nombre, y en el celular se ven como tarjetas.", "En 'Carteles a retirar' podés tildar los que ya sacaste de la góndola: salen de la lista y del contador.", "Nuevo: 'Empiezan pronto'. Ofertas que arrancan en los próximos 2 días, con botón para agregar sus carteles a la lista y tenerlos impresos antes.", "Nuevo: 'Resumen por sector' con vigentes, por vencer y sin precio de cada sector. Tocando un sector se abre su lista.", "Se guardan las 3 versiones anteriores del catálogo, además de la última, para poder volver atrás más de una vez."] },
       { v: 39, t: "Resumen del catálogo con acciones", items: [], admin: ["Los cuadros del Resumen del catálogo ahora son botones: al tocarlos se abre la lista (ofertas vigentes, futuras, vencidas, combos, sin precio regular).", "Nuevos: 'Ofertas que vencen hoy' y 'Vencen en 7 días', con su contador y su botón."] },
       { v: 38, t: "Faltantes, avisos y historial", items: ["Nuevo: botón 'Falta en góndola' al ver un producto. Arma una lista de faltantes que se baja en Excel para pasársela a depósito.", "Si no hay internet, aparece un aviso arriba con la fecha del catálogo que estás viendo."], admin: ["Al cargar los precios del día, avisa si alguna oferta quedó más cara o igual que el precio regular, y no publica sola hasta que lo revises.", "Al ver un producto, el administrador ve todo el historial de cambios de su precio.", "Paquete de cambios: quien no tiene la clave de GitHub baja la copia de seguridad y se la pasa a quien la tiene, que la restaura y publica."] },
       { v: 37, t: "Consulta de varios códigos y más herramientas", items: ["Nuevo: 'Consultar varios códigos a la vez'. Pegás una lista de códigos o nombres y ves todos los precios juntos."], admin: ["Después de cargar los precios del día, un botón agrega a la lista de carteles los productos que cambiaron de precio.", "Nuevo botón 'Carteles a retirar': ofertas que ya vencieron y siguen en la góndola, con cartel de precio regular para reemplazarlos. También hay un botón REG en cada cartel de la lista.", "Márgenes de impresión (chico, normal, grande) y hoja de prueba para ver si los 8 carteles entran en tu impresora.", "Recordatorio semanal de copia de seguridad, que ahora incluye el historial de precios.", "En 'Consultar varios códigos' podés descargar el resultado en Excel."] },
@@ -4573,7 +4735,7 @@
     document.getElementById("btn-show-retirar").addEventListener("click", mostrarARetirar);
     document.getElementById("admin-aviso").addEventListener("click", () => {
       const d = document.getElementById("admin-aviso").dataset;
-      const id = Number(d.vencen) > 0 ? "btn-show-ending" : Number(d.retirar) > 0 ? "btn-show-retirar" : d.copia === "1" ? "btn-backup" : "";
+      const id = Number(d.vencen) > 0 ? "btn-show-ending" : Number(d.retirar) > 0 ? "btn-show-retirar" : Number(d.empiezan) > 0 ? "btn-show-empiezan" : d.copia === "1" ? "btn-backup" : "";
       if (!id) return;
       const btn = document.getElementById(id);
       const s = seccionesAdmin.find((x) => x.cuerpo.contains(btn));
@@ -4585,6 +4747,8 @@
       }
     });
     document.getElementById("btn-show-today").addEventListener("click", mostrarVencenHoy);
+    document.getElementById("btn-show-empiezan").addEventListener("click", mostrarEmpiezan);
+    document.getElementById("btn-show-sector").addEventListener("click", mostrarPorSector);
     document.getElementById("btn-show-ending").addEventListener("click", () => {
       mostrarLista(
         "Ofertas que terminan en los próximos 7 días",
@@ -4749,9 +4913,15 @@
     renderSummary();
 
     document.getElementById("btn-undo").addEventListener("click", async () => {
+      try {
+        await volverAVersion(await idbLeer());
+      } catch (err) {
+        document.getElementById("undo-feedback").textContent = "No se pudo volver atrás.";
+      }
+    });
+    async function volverAVersion(r) {
       const fb = document.getElementById("undo-feedback");
       try {
-        const r = await idbLeer();
         if (!r) return;
         const fecha = formatPublishedDate(new Date(r.ts).toISOString());
         if (!window.confirm(`¿Volver al catálogo de antes de «${r.etiqueta}» (${fecha})?\n\nLos cambios hechos desde entonces se pierden (podés volver a deshacer para recuperarlos).`)) return;
@@ -4771,7 +4941,7 @@
         console.error("Error al deshacer:", err);
         fb.textContent = "No se pudo volver atrás.";
       }
-    });
+    }
 
     document.getElementById("btn-notfound-copy").addEventListener("click", async () => {
       const lista = renderNotFound().join("\n");
