@@ -309,6 +309,13 @@ async function probar(nombre, hash, esperaAdmin, base) {
         renderAvisoAdmin();
       })()`);
       if (!/vence/.test(d.getElementById("admin-aviso").textContent)) falla("El aviso del administrador no menciona las ofertas que vencen mañana");
+      d.getElementById("tab-admin").click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      d.getElementById("admin-aviso").click();
+      let el = d.getElementById("extra-list");
+      let visible = !el.textContent.includes("No hay ofertas") && el.textContent.includes("VENCE MANANA");
+      for (; el && el !== d.body; el = el.parentElement) if (el.classList.contains("hidden")) visible = false;
+            if (!visible) falla("Al tocar el aviso de vencimientos no se ve la lista de ofertas que vencen");
       w.eval('products = products.filter((p) => p.codigo_barras !== "9990000000099"); renderAvisoAdmin()');
     }
   } catch (e) {
