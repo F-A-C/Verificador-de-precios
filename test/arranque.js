@@ -443,6 +443,40 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
   }
 
+  // Faltantes, aviso sin conexión, historial y precios raros
+  try {
+    const cod = w.eval("products.find((p) => !p.es_combo && p.codigo_barras && p.codigo_interno).codigo_barras");
+    const interno = w.eval("products.find((p) => p.codigo_barras === " + JSON.stringify(cod) + ").codigo_interno");
+    w.eval("lsRemove('verificador_faltantes_v1'); lsRemove('verificador_historial_precios_v1')");
+    w.eval('registrarHistorialPrecios([{ interno: ' + JSON.stringify(interno) + ', nombre: "X", antes: 100, despues: 120 }, { interno: ' + JSON.stringify(interno) + ', nombre: "X", antes: 120, despues: 150 }])');
+    d.getElementById("tab-scanner").click();
+    d.getElementById("search-input").value = cod;
+    d.getElementById("search-form").dispatchEvent(new w.Event("submit", { cancelable: true }));
+    const bf = d.getElementById("btn-faltante");
+    if (!bf) falla("No aparece el botón Falta en góndola");
+    else {
+      bf.click();
+      if (w.eval("faltantesLeer().length") !== 1 || !d.getElementById("faltantes-lista").textContent.length) falla("El faltante no se guarda en la lista");
+      d.getElementById("btn-faltante").click();
+      if (w.eval("faltantesLeer().length") !== 0) falla("El faltante no se puede sacar de la lista");
+    }
+    const hist = d.getElementById("result-card").textContent.includes("Historial de precio");
+    if (hist !== esperaAdmin) falla("El historial de precio debe verse solo para el administrador");
+    // sin conexión
+    Object.defineProperty(w.navigator, "onLine", { value: false, configurable: true });
+    w.dispatchEvent(new w.Event("offline"));
+    if (d.getElementById("aviso-offline").classList.contains("hidden") || !/Sin conexión/.test(d.getElementById("aviso-offline").textContent)) falla("No avisa que no hay conexión");
+    Object.defineProperty(w.navigator, "onLine", { value: true, configurable: true });
+    w.dispatchEvent(new w.Event("online"));
+    if (!d.getElementById("aviso-offline").classList.contains("hidden")) falla("El aviso de sin conexión no se va al volver internet");
+    // oferta más cara que el regular
+    w.eval(`products.push({ codigo_interno: "9211", codigo_barras: "9990000000211", nombre: "CARA DE PRUEBA", precio_regular: 100, precio_oferta: 130, en_oferta: true, concepto: "OFERTA", desde: "01/01/2020", hasta: "01/01/2099", es_combo: false });`);
+    if (w.eval('ofertasMasCaras(["9211", "9111"]).length') !== 1) falla("No detecta una oferta más cara que el precio regular");
+    w.eval('products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA")); lsRemove("verificador_historial_precios_v1")');
+  } catch (e) {
+    falla("Fallaron faltantes, sin conexión o historial: " + e.message);
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {

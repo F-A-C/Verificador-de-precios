@@ -79,6 +79,7 @@
       <button id="novedades-ok" type="button" class="mt-8 w-full bg-emerald-600 text-white font-extrabold text-lg rounded-2xl py-4">Entendido</button>
     </div>
   </div>
+  <div id="aviso-offline" class="hidden text-center text-xs font-bold bg-amber-100 text-amber-900 border-b border-amber-300 px-3 py-2"></div>
   <button id="aviso-version" type="button" class="hidden fixed top-0 inset-x-0 z-[60] bg-amber-500 text-white text-xs sm:text-sm font-bold px-4 py-2.5 text-center cursor-pointer oculto-cliente"><span id="aviso-version-txt"></span></button>
   <button id="btn-salir-cliente" type="button" aria-label="Salir del modo cliente (tocar 3 veces)" class="modo-cliente-only fixed top-2 right-2 z-[60] w-9 h-9 rounded-full bg-black/10 text-black/30 text-xs">✕</button>
   <!-- Contenedor principal -->
@@ -208,6 +209,16 @@
           <div id="multi-result" class="mt-3 overflow-auto"></div>
         </details>
 
+        <details id="faltantes-box" class="oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <summary class="cursor-pointer text-sm font-bold text-slate-700">Faltantes en góndola <span id="faltantes-cuenta" class="text-slate-400 font-semibold">(0)</span></summary>
+          <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "Falta en góndola" para sumarlo acá.</p>
+          <div id="faltantes-lista" class="mt-2 text-xs sm:text-sm"></div>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button id="faltantes-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar Excel</button>
+            <button id="faltantes-vaciar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Vaciar lista</button>
+          </div>
+        </details>
+
         <div class="flex flex-wrap gap-2 oculto-cliente">
           <button id="btn-cuenta" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🧾 Cuenta rápida</button>
           <button id="btn-carteles" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">🖨 Imprimir carteles</button>
@@ -297,6 +308,7 @@
           <label class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition cursor-pointer">Restaurar copia<input id="restore-input" type="file" accept=".json,application/json" class="hidden" /></label>
           <button id="btn-export" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer">⬇ Exportar el catálogo a Excel</button>
         </div>
+        <p id="nota-paquete" class="text-xs text-slate-500 mt-2"><strong>Paquete de cambios:</strong> si cargás precios en un dispositivo sin la clave de GitHub, bajá la copia de seguridad y pasásela a quien tiene la clave: la abre con "Restaurar copia" y publica. La clave nunca se comparte.</p>
         <div id="expired-list" class="hidden"></div>
         <div id="extra-list" class="hidden"></div>
         <div id="summary-feedback"></div>
@@ -674,7 +686,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "37";
+    const APP_VERSION = "38";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1637,7 +1649,26 @@
           );
         }
       }
+      if (hit && !hit.product.es_combo) {
+        const fb = document.createElement("button");
+        fb.type = "button";
+        fb.id = "btn-faltante";
+        const ya = () => faltantesLeer().some((x) => x.c === hit.product.codigo_barras);
+        const pinta = () => {
+          fb.className = "mt-4 mr-2 px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer " + (ya() ? "bg-rose-600 text-white border-rose-600" : "bg-white border-slate-300 text-rose-700 hover:bg-rose-50");
+          fb.textContent = ya() ? "✓ Falta en góndola (tocá para sacar)" : "⚠ Falta en góndola";
+        };
+        pinta();
+        fb.addEventListener("click", () => {
+          faltantesToggle(hit.product);
+          pinta();
+        });
+        resultCard.appendChild(fb);
+      }
       if (hit && isAdmin) {
+        const hp = historialDeProducto(hit.product);
+        if (hp.length > 1)
+          resultCard.insertAdjacentHTML("beforeend", `<details class="mt-3 text-left text-xs text-slate-600"><summary class="cursor-pointer font-bold text-slate-700">Historial de precio (${hp.length} cambios)</summary><ul class="mt-1 space-y-0.5">${hp.slice(0, 20).map((x) => `<li>${fechaCorta(x.t)}: ${formatMoney(x.a)} → <strong>${formatMoney(x.d)}</strong></li>`).join("")}</ul></details>`);
         const uc = ultimoCambioPrecio(hit.product);
         if (uc) resultCard.insertAdjacentHTML("beforeend", `<p class="mt-3 text-xs text-slate-500">Último cambio de precio (${fechaCorta(uc.t)}): ${formatMoney(uc.a)} → <strong>${formatMoney(uc.d)}</strong></p>`);
         const nota = document.createElement("p");
@@ -2076,6 +2107,69 @@
         res.push(p);
       });
       return res;
+    }
+    // ----- Faltantes en góndola (para todos) -----
+    const FALTANTES_KEY = "verificador_faltantes_v1";
+    function faltantesLeer() {
+      try {
+        const l = JSON.parse(lsGet(FALTANTES_KEY) || "[]");
+        return Array.isArray(l) ? l.filter((x) => x && x.c) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    function faltantesToggle(p) {
+      const l = faltantesLeer();
+      const k = l.findIndex((x) => x.c === p.codigo_barras);
+      if (k >= 0) l.splice(k, 1);
+      else l.push({ c: p.codigo_barras, i: String(p.codigo_interno || ""), n: String(p.nombre || "").slice(0, 60), t: Date.now() });
+      lsSet(FALTANTES_KEY, JSON.stringify(l.slice(-500)));
+      faltantesRender();
+      return k < 0;
+    }
+    function faltantesRender() {
+      const box = document.getElementById("faltantes-lista");
+      if (!box) return;
+      const l = faltantesLeer();
+      document.getElementById("faltantes-cuenta").textContent = "(" + l.length + ")";
+      box.innerHTML = l.length
+        ? l.map((x) => `<div class="flex justify-between gap-2 border-t border-slate-200 py-1"><span>${escapeHtml(x.n)} <span class="text-slate-400">${escapeHtml(x.i || x.c)}</span></span><button type="button" data-fq="${escapeHtml(x.c)}" class="text-rose-600 font-bold cursor-pointer" aria-label="Sacar de la lista">✕</button></div>`).join("")
+        : '<p class="text-slate-400">La lista está vacía.</p>';
+      box.querySelectorAll("[data-fq]").forEach((b) =>
+        b.addEventListener("click", () => {
+          lsSet(FALTANTES_KEY, JSON.stringify(faltantesLeer().filter((x) => x.c !== b.dataset.fq)));
+          faltantesRender();
+        })
+      );
+    }
+    // ----- Avisos de precios raros al cargar el archivo del día (administrador) -----
+    function ofertasMasCaras(internos) {
+      const q = new Set(internos.map((x) => String(x || "").trim()).filter(Boolean));
+      const res = [];
+      const vistos = new Set();
+      products.forEach((p) => {
+        const i = String(p.codigo_interno || "").trim();
+        if (!q.has(i) || vistos.has(i) || !tieneOferta(p)) return;
+        const o = parseNumOrNull(p.precio_oferta);
+        const r = parseNumOrNull(p.precio_regular);
+        if (o !== null && r !== null && o >= r) {
+          vistos.add(i);
+          res.push(p);
+        }
+      });
+      return res;
+    }
+    function historialDeProducto(p) {
+      const i = String(p.codigo_interno || "").trim();
+      return i ? historialPreciosLeer().filter((x) => x.i === i).reverse() : [];
+    }
+    function actualizarOffline() {
+      const box = document.getElementById("aviso-offline");
+      if (navigator.onLine === false) {
+        const f = formatPublishedDate(lsGet(SHARED_KEY));
+        box.textContent = "Sin conexión: estás viendo el catálogo " + (f ? "del " + f : "guardado en este dispositivo") + ". Los precios pueden no ser los de hoy.";
+        box.classList.remove("hidden");
+      } else box.classList.add("hidden");
     }
     // ----- Consulta de varios códigos a la vez (para todos) -----
     function consultarVarios(texto) {
@@ -2933,6 +3027,24 @@
       }
     });
 
+    document.getElementById("faltantes-xlsx").addEventListener("click", () => {
+      const l = faltantesLeer();
+      if (typeof window.XLSX === "undefined" || !l.length) return;
+      const ws = window.XLSX.utils.aoa_to_sheet([["Cód. barras", "Cód. int.", "Producto", "Fecha"], ...l.map((x) => [x.c, x.i, x.n, fechaCorta(x.t)])]);
+      ws["!cols"] = [{ wch: 16 }, { wch: 10 }, { wch: 44 }, { wch: 12 }];
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, "faltantes");
+      window.XLSX.writeFile(wb, nombreArchivoHoy("faltantes_gondola"));
+    });
+    document.getElementById("faltantes-vaciar").addEventListener("click", () => {
+      if (faltantesLeer().length && !window.confirm("¿Vaciar la lista de faltantes?")) return;
+      lsRemove(FALTANTES_KEY);
+      faltantesRender();
+    });
+    faltantesRender();
+    window.addEventListener("online", actualizarOffline);
+    window.addEventListener("offline", actualizarOffline);
+    actualizarOffline();
     let multiUltimo = [];
     document.getElementById("multi-xlsx").classList.toggle("hidden", !isAdmin);
     document.getElementById("multi-buscar").addEventListener("click", () => {
@@ -3937,6 +4049,8 @@
               )}${bruscos.length > 3 ? "…" : ""}`
             );
           }
+          const caras = ofertasMasCaras(stats.cambios.map((c) => c.interno));
+          if (caras.length) avisosPrecios.push(`<strong>${caras.length}</strong> ofertas quedaron más caras o iguales que el precio regular: ${escapeHtml(caras.slice(0, 3).map((p) => p.nombre).join("; "))}${caras.length > 3 ? "…" : ""}`);
           if (stats.sinPrecio) avisosPrecios.push(`<strong>${stats.sinPrecio}</strong> filas sin un precio válido (se ignoraron)`);
           if (noEsHoy) avisosPrecios.push("la fecha del archivo no es la de hoy");
           priceFeedback.innerHTML = `
@@ -4296,6 +4410,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 38, t: "Faltantes, avisos y historial", items: ["Nuevo: botón 'Falta en góndola' al ver un producto. Arma una lista de faltantes que se baja en Excel para pasársela a depósito.", "Si no hay internet, aparece un aviso arriba con la fecha del catálogo que estás viendo."], admin: ["Al cargar los precios del día, avisa si alguna oferta quedó más cara o igual que el precio regular, y no publica sola hasta que lo revises.", "Al ver un producto, el administrador ve todo el historial de cambios de su precio.", "Paquete de cambios: quien no tiene la clave de GitHub baja la copia de seguridad y se la pasa a quien la tiene, que la restaura y publica."] },
       { v: 37, t: "Consulta de varios códigos y más herramientas", items: ["Nuevo: 'Consultar varios códigos a la vez'. Pegás una lista de códigos o nombres y ves todos los precios juntos."], admin: ["Después de cargar los precios del día, un botón agrega a la lista de carteles los productos que cambiaron de precio.", "Nuevo botón 'Carteles a retirar': ofertas que ya vencieron y siguen en la góndola, con cartel de precio regular para reemplazarlos. También hay un botón REG en cada cartel de la lista.", "Márgenes de impresión (chico, normal, grande) y hoja de prueba para ver si los 8 carteles entran en tu impresora.", "Recordatorio semanal de copia de seguridad, que ahora incluye el historial de precios.", "En 'Consultar varios códigos' podés descargar el resultado en Excel."] },
       { v: 36, t: "Arreglo del aviso de vencimientos", admin: ["Al tocar el aviso de ofertas que vencen hoy o mañana, ahora se abre la sección y se muestra la lista."] },
       { v: 35, t: "Carteles más cómodos y avisos", admin: ["En Excel y gestión > Ofertas vigentes hay un botón nuevo para agregar todas las ofertas del filtro (por sector o las nuevas de la semana) a la lista de carteles.", "La lista de carteles marca lo que ya imprimiste, imprime solo lo pendiente y tiene un botón para quitar lo impreso.", "El aviso del administrador te dice cuántas ofertas vencen hoy o mañana, y tocándolo las ves."] },
