@@ -697,7 +697,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "40";
+    const APP_VERSION = "41";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1883,8 +1883,52 @@
       const el = document.getElementById("extra-list");
       if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+    /** Ofertas vigentes que terminan hoy (una por artículo). Las tildadas ya se retiraron. */
+    function ofertasVencenHoy(lista, todas = false) {
+      const hoy = new Date();
+      const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+      const ret = retiradosLeer();
+      const vistos = new Set();
+      const res = [];
+      lista.forEach((p) => {
+        if (!tieneOferta(p) || offerStatus(p) !== "vigente") return;
+        const h = parseDateAR(p.hasta);
+        if (!h || h.getTime() !== hoy0) return;
+        const clave = String(p.codigo_interno || p.codigo_barras);
+        if (vistos.has(clave)) return;
+        vistos.add(clave);
+        const retirado = Boolean(ret[clave]);
+        if (retirado && !todas) return;
+        res.push({ p, clave, retirado });
+      });
+      return res;
+    }
     function mostrarVencenHoy() {
-      mostrarLista("Ofertas que vencen hoy", ["Cód. int.", "Producto", "Oferta", "Hasta", "Termina"], ofertasPorVencer(products, 0), nombreArchivoHoy("ofertas_vencen_hoy"), "Hoy no vence ninguna oferta.");
+      const box = document.getElementById("extra-list");
+      const l = ofertasVencenHoy(products, true);
+      box.classList.remove("hidden");
+      if (!l.length) {
+        box.className = "text-xs sm:text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5";
+        box.textContent = "Hoy no vence ninguna oferta.";
+        return;
+      }
+      box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
+      box.innerHTML = `<p class="font-bold text-slate-900">Ofertas que vencen hoy</p><p id="hoy-cuenta" class="font-semibold text-slate-700"></p><div class="max-h-80 overflow-auto"><table class="tabla-tarjetas w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Listo</th><th class="pr-2">Cód. int.</th><th class="pr-2">Producto</th><th class="pr-2">Oferta</th></tr></thead><tbody>${l
+        .map((x, k) => `<tr class="border-t border-slate-200"><td class="py-1.5 pr-2 align-top" data-label="Listo"><input type="checkbox" data-hoy="${k}" ${x.retirado ? "checked" : ""} aria-label="Ya la retiré" /></td><td class="py-1.5 pr-2 align-top" data-label="Cód. int.">${escapeHtml(String(x.p.codigo_interno || ""))}</td><td class="py-1.5 pr-2 align-top" data-label="Producto">${escapeHtml(x.p.nombre || "")}</td><td class="py-1.5 pr-2 align-top" data-label="Oferta">${escapeHtml(aMoneda(x.p.precio_oferta))}</td></tr>`)
+        .join("")}</tbody></table></div>`;
+      const cuenta = () => {
+        document.getElementById("hoy-cuenta").textContent = `${l.filter((x) => !x.retirado).length} por retirar de ${l.length}`;
+      };
+      cuenta();
+      box.querySelectorAll("[data-hoy]").forEach((c) =>
+        c.addEventListener("change", () => {
+          const x = l[Number(c.dataset.hoy)];
+          x.retirado = c.checked;
+          retiradoMarcar(x.clave, c.checked);
+          cuenta();
+          renderSummary();
+        })
+      );
     }
     function filasUnicas(pred, fila) {
       const vistos = new Set();
@@ -1918,7 +1962,7 @@
       const box = document.getElementById("summary-box");
       if (!box) return;
       const r = resumenCatalogo(products);
-      const nHoy = ofertasPorVencer(products, 0).length;
+      const nHoy = ofertasVencenHoy(products).length;
       const nSemana = ofertasPorVencer(products, 7).length;
       const nRetirar = ofertasVencidasRecientes(products, 7).length;
       const nEmpiezan = ofertasQueEmpiezan(products, 2).length;
@@ -4617,6 +4661,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 41, t: "Ofertas que vencen hoy con tilde", items: [], admin: ["En 'Ofertas que vencen hoy' podés tildar las que ya retiraste o dejaste listas. El contador baja y, mañana, ya figuran como retiradas."] },
       { v: 40, t: "Retiro de carteles, ofertas que arrancan y copias", items: [], admin: ["Las listas largas tienen una caja para buscar por nombre, y en el celular se ven como tarjetas.", "En 'Carteles a retirar' podés tildar los que ya sacaste de la góndola: salen de la lista y del contador.", "Nuevo: 'Empiezan pronto'. Ofertas que arrancan en los próximos 2 días, con botón para agregar sus carteles a la lista y tenerlos impresos antes.", "Nuevo: 'Resumen por sector' con vigentes, por vencer y sin precio de cada sector. Tocando un sector se abre su lista.", "Se guardan las 3 versiones anteriores del catálogo, además de la última, para poder volver atrás más de una vez."] },
       { v: 39, t: "Resumen del catálogo con acciones", items: [], admin: ["Los cuadros del Resumen del catálogo ahora son botones: al tocarlos se abre la lista (ofertas vigentes, futuras, vencidas, combos, sin precio regular).", "Nuevos: 'Ofertas que vencen hoy' y 'Vencen en 7 días', con su contador y su botón."] },
       { v: 38, t: "Faltantes, avisos y historial", items: ["Nuevo: botón 'Falta en góndola' al ver un producto. Arma una lista de faltantes que se baja en Excel para pasársela a depósito.", "Si no hay internet, aparece un aviso arriba con la fecha del catálogo que estás viendo."], admin: ["Al cargar los precios del día, avisa si alguna oferta quedó más cara o igual que el precio regular, y no publica sola hasta que lo revises.", "Al ver un producto, el administrador ve todo el historial de cambios de su precio.", "Paquete de cambios: quien no tiene la clave de GitHub baja la copia de seguridad y se la pasa a quien la tiene, que la restaura y publica."] },
