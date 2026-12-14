@@ -357,7 +357,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
   try {
     const nov = d.getElementById("novedades-pantalla");
     if (!nov.classList.contains("hidden")) falla("Un usuario nuevo no debería ver las novedades");
-    w.eval('mostrarNovedades(Number(APP_VERSION) - 1)');
+    w.eval('mostrarNovedades(0)');
     if (nov.classList.contains("hidden") || !d.getElementById("novedades-lista").textContent.trim()) falla("No se muestran las novedades");
     d.getElementById("novedades-ok").click();
     if (!nov.classList.contains("hidden")) falla("No se cierran las novedades");
@@ -475,6 +475,35 @@ async function probar(nombre, hash, esperaAdmin, base) {
     w.eval('products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA")); lsRemove("verificador_historial_precios_v1")');
   } catch (e) {
     falla("Fallaron faltantes, sin conexión o historial: " + e.message);
+  }
+
+  // Cuadros del resumen del catálogo: son botones y abren su lista
+  if (esperaAdmin) {
+    try {
+      w.eval(`(() => {
+        const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
+        products.push({ codigo_interno: "9311", codigo_barras: "9990000000311", nombre: "HOY DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(-3), hasta: f(0), es_combo: false });
+        products.push({ codigo_interno: "9312", codigo_barras: "9990000000312", nombre: "FUTURA DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(5), hasta: f(9), es_combo: false });
+        renderSummary();
+      })()`);
+      d.getElementById("tab-admin").click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      const celdas = [...d.querySelectorAll("#summary-box button[data-accion]")];
+      if (celdas.length < 9) falla("Los cuadros del resumen no son botones");
+      const prueba = { hoy: "HOY DE PRUEBA", futuras: "FUTURA DE PRUEBA" };
+      for (const [acc, txt] of Object.entries(prueba)) {
+        d.getElementById("extra-list").innerHTML = "";
+        d.querySelector('#summary-box [data-accion="' + acc + '"]').click();
+        if (!d.getElementById("extra-list").textContent.includes(txt)) falla("El cuadro '" + acc + "' del resumen no abre su lista");
+      }
+      d.getElementById("extra-list").innerHTML = "";
+      d.getElementById("btn-show-today").click();
+      if (!d.getElementById("extra-list").textContent.includes("HOY DE PRUEBA")) falla("El botón Ofertas que vencen hoy no muestra la lista");
+      if (!/^[1-9]/.test(d.querySelector('#summary-box [data-accion="hoy"]').textContent)) falla("El contador de ofertas que vencen hoy está en cero");
+      w.eval('products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA")); renderSummary()');
+    } catch (e) {
+      falla("Fallaron los botones del resumen: " + e.message);
+    }
   }
 
   // Todos los botones de la página tienen que responder al clic
