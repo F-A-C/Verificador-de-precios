@@ -500,6 +500,15 @@ async function probar(nombre, hash, esperaAdmin, base) {
       d.getElementById("btn-show-today").click();
       if (!d.getElementById("extra-list").textContent.includes("HOY DE PRUEBA")) falla("El botón Ofertas que vencen hoy no muestra la lista");
       if (!/^[1-9]/.test(d.querySelector('#summary-box [data-accion="hoy"]').textContent)) falla("El contador de ofertas que vencen hoy está en cero");
+      const th = d.querySelector("#extra-list [data-hoy]");
+      if (!th) falla("No hay casillas para tildar las ofertas que vencen hoy");
+      else {
+        const antes = w.eval("ofertasVencenHoy(products).length");
+        th.checked = true;
+        th.dispatchEvent(new w.Event("change"));
+        if (w.eval("ofertasVencenHoy(products).length") !== antes - 1) falla("Una oferta tildada que vence hoy debería salir del contador");
+        w.eval('lsRemove("verificador_retirados_v1")');
+      }
       w.eval('products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA")); renderSummary()');
     } catch (e) {
       falla("Fallaron los botones del resumen: " + e.message);
