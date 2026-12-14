@@ -298,6 +298,7 @@
         <p id="summary-publish" class="text-xs sm:text-sm text-slate-600"></p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-show-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ver cuáles están vencidas</button>
+          <button id="btn-show-today" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Ofertas que vencen hoy</button>
           <button id="btn-show-ending" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas que terminan esta semana</button>
           <button id="btn-show-retirar" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Carteles a retirar (vencidas)</button>
           <button id="btn-show-weird" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas con precio raro</button>
@@ -686,7 +687,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "38";
+    const APP_VERSION = "39";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1833,20 +1834,65 @@
       r.articulos = r.internos.size;
       return r;
     }
+    /** Listas del resumen: se muestran en el panel de abajo y se baja la pantalla hasta ahí. */
+    function verEnPanel(fn) {
+      fn();
+      const el = document.getElementById("extra-list");
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    function mostrarVencenHoy() {
+      mostrarLista("Ofertas que vencen hoy", ["Cód. int.", "Producto", "Oferta", "Hasta", "Termina"], ofertasPorVencer(products, 0), nombreArchivoHoy("ofertas_vencen_hoy"), "Hoy no vence ninguna oferta.");
+    }
+    function filasUnicas(pred, fila) {
+      const vistos = new Set();
+      const res = [];
+      products.forEach((p) => {
+        if (!pred(p)) return;
+        const k = String(p.codigo_interno || "").trim() || "b:" + p.codigo_barras;
+        if (vistos.has(k)) return;
+        vistos.add(k);
+        res.push(fila(p));
+      });
+      return res;
+    }
+    const aMoneda = (v) => (parseNumOrNull(v) > 0 ? formatMoney(parseNumOrNull(v)) : "");
+    function mostrarFuturas() {
+      mostrarLista("Ofertas futuras (todavía no empezaron)", ["Cód. int.", "Producto", "Oferta", "Desde", "Hasta"], filasUnicas((p) => tieneOferta(p) && offerStatus(p) === "futura", (p) => [String(p.codigo_interno || ""), p.nombre || "", aMoneda(p.precio_oferta), p.desde || "", p.hasta || ""]), nombreArchivoHoy("ofertas_futuras"), "No hay ofertas futuras.");
+    }
+    function mostrarCombos() {
+      mostrarLista("Combos", ["Cód. barras", "Combo", "Precio", "Hasta"], products.filter((p) => p.es_combo).map((p) => [String(p.codigo_barras || ""), p.nombre || "", aMoneda(p.precio_oferta || p.precio_regular), p.hasta || ""]), nombreArchivoHoy("combos"), "No hay combos.");
+    }
+    function mostrarSinPrecio() {
+      mostrarLista("Productos sin precio regular", ["Cód. int.", "Cód. barras", "Producto"], products.filter((p) => !(parseNumOrNull(p.precio_regular) > 0)).map((p) => [String(p.codigo_interno || ""), String(p.codigo_barras || ""), p.nombre || ""]), nombreArchivoHoy("sin_precio_regular"), "Todos los productos tienen precio regular.");
+    }
+    function irAlCatalogo() {
+      const tb = document.getElementById("catalog-tbody");
+      const s = seccionesAdmin.find((x) => x.cuerpo.contains(tb));
+      if (s) abrirSeccionAdmin(s.seccion);
+      tb.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     function renderSummary() {
       const box = document.getElementById("summary-box");
       if (!box) return;
       const r = resumenCatalogo(products);
+      const nHoy = ofertasPorVencer(products, 0).length;
+      const nSemana = ofertasPorVencer(products, 7).length;
+      const nRetirar = ofertasVencidasRecientes(products, 7).length;
       const ultima = lsGet(SHARED_KEY);
-      const celda = (n, txt, cls = "text-slate-900") => `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center"><p class="text-xl sm:text-2xl font-black ${cls}">${n}</p><p class="text-[11px] font-semibold text-slate-500">${txt}</p></div>`;
+      const celda = (n, txt, cls = "text-slate-900", accion = "") => `<button type="button" data-accion="${accion}" class="bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl p-3 text-center transition cursor-pointer"><span class="block text-xl sm:text-2xl font-black ${cls}">${n}</span><span class="block text-[11px] font-semibold text-slate-500">${txt} <span class="text-blue-600">›</span></span></button>`;
       box.innerHTML =
-        celda(r.total, "códigos de barras") +
-        celda(r.articulos, "artículos (cód. interno)") +
-        celda(r.vigentes, "ofertas vigentes", "text-emerald-700") +
-        celda(r.futuras, "ofertas futuras", "text-slate-700") +
-        celda(r.vencidas, "ofertas vencidas", r.vencidas ? "text-rose-700" : "text-slate-900") +
-        celda(r.combos, "combos") +
-        celda(r.sinPrecio, "sin precio regular", r.sinPrecio ? "text-amber-700" : "text-slate-900");
+        celda(r.total, "códigos de barras", "text-slate-900", "catalogo") +
+        celda(r.articulos, "artículos (cód. interno)", "text-slate-900", "catalogo") +
+        celda(r.vigentes, "ofertas vigentes", "text-emerald-700", "vigentes") +
+        celda(nHoy, "vencen hoy", nHoy ? "text-rose-700" : "text-slate-900", "hoy") +
+        celda(nSemana, "vencen en 7 días", nSemana ? "text-amber-700" : "text-slate-900", "semana") +
+        celda(r.futuras, "ofertas futuras", "text-slate-700", "futuras") +
+        celda(r.vencidas, "ofertas vencidas", r.vencidas ? "text-rose-700" : "text-slate-900", "vencidas") +
+        celda(nRetirar, "carteles a retirar", nRetirar ? "text-amber-700" : "text-slate-900", "retirar") +
+        celda(r.combos, "combos", "text-slate-900", "combos") +
+        celda(r.sinPrecio, "sin precio regular", r.sinPrecio ? "text-amber-700" : "text-slate-900", "sinprecio");
+      const ACCIONES = { catalogo: irAlCatalogo, vigentes: () => verEnPanel(mostrarVigentes), hoy: () => verEnPanel(mostrarVencenHoy), semana: () => document.getElementById("btn-show-ending").click(), futuras: () => verEnPanel(mostrarFuturas), vencidas: () => document.getElementById("btn-show-expired").click(), retirar: () => verEnPanel(mostrarARetirar), combos: () => verEnPanel(mostrarCombos), sinprecio: () => verEnPanel(mostrarSinPrecio) };
+      box.querySelectorAll("[data-accion]").forEach((b) => b.addEventListener("click", ACCIONES[b.dataset.accion]));
       document.getElementById("summary-publish").textContent = isDirty()
         ? "Hay cambios sin publicar."
         : ultima
@@ -4410,6 +4456,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 39, t: "Resumen del catálogo con acciones", items: [], admin: ["Los cuadros del Resumen del catálogo ahora son botones: al tocarlos se abre la lista (ofertas vigentes, futuras, vencidas, combos, sin precio regular).", "Nuevos: 'Ofertas que vencen hoy' y 'Vencen en 7 días', con su contador y su botón."] },
       { v: 38, t: "Faltantes, avisos y historial", items: ["Nuevo: botón 'Falta en góndola' al ver un producto. Arma una lista de faltantes que se baja en Excel para pasársela a depósito.", "Si no hay internet, aparece un aviso arriba con la fecha del catálogo que estás viendo."], admin: ["Al cargar los precios del día, avisa si alguna oferta quedó más cara o igual que el precio regular, y no publica sola hasta que lo revises.", "Al ver un producto, el administrador ve todo el historial de cambios de su precio.", "Paquete de cambios: quien no tiene la clave de GitHub baja la copia de seguridad y se la pasa a quien la tiene, que la restaura y publica."] },
       { v: 37, t: "Consulta de varios códigos y más herramientas", items: ["Nuevo: 'Consultar varios códigos a la vez'. Pegás una lista de códigos o nombres y ves todos los precios juntos."], admin: ["Después de cargar los precios del día, un botón agrega a la lista de carteles los productos que cambiaron de precio.", "Nuevo botón 'Carteles a retirar': ofertas que ya vencieron y siguen en la góndola, con cartel de precio regular para reemplazarlos. También hay un botón REG en cada cartel de la lista.", "Márgenes de impresión (chico, normal, grande) y hoja de prueba para ver si los 8 carteles entran en tu impresora.", "Recordatorio semanal de copia de seguridad, que ahora incluye el historial de precios.", "En 'Consultar varios códigos' podés descargar el resultado en Excel."] },
       { v: 36, t: "Arreglo del aviso de vencimientos", admin: ["Al tocar el aviso de ofertas que vencen hoy o mañana, ahora se abre la sección y se muestra la lista."] },
@@ -4537,6 +4584,7 @@
         document.getElementById("extra-list").scrollIntoView({ behavior: "smooth", block: "start" });
       }
     });
+    document.getElementById("btn-show-today").addEventListener("click", mostrarVencenHoy);
     document.getElementById("btn-show-ending").addEventListener("click", () => {
       mostrarLista(
         "Ofertas que terminan en los próximos 7 días",
