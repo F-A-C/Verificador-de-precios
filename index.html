@@ -582,6 +582,20 @@
           </div>
 
           <div>
+            <label for="p-interno" class="block text-xs font-bold text-slate-700 mb-1">
+              Código interno (opcional)
+            </label>
+            <input
+              id="p-interno"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="Ej. 4250"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+            />
+          </div>
+
+          <div>
             <label for="p-name" class="block text-xs font-bold text-slate-700 mb-1">
               Artículo / Nombre del producto
             </label>
@@ -697,7 +711,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "41";
+    const APP_VERSION = "42";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1569,6 +1583,7 @@
       if (secForm && typeof abrirSeccionAdmin === "function") abrirSeccionAdmin(secForm);
       document.getElementById("p-code").value = item.codigo_barras || "";
       document.getElementById("p-name").value = item.nombre || "";
+      document.getElementById("p-interno").value = item.codigo_interno || "";
       document.getElementById("p-price").value = item.precio_regular ?? "";
       document.getElementById("p-offer-price").value = item.precio_oferta ?? "";
       document.getElementById("p-offer-label").value = item.concepto || "";
@@ -3420,6 +3435,7 @@
         return {
           ...PRODUCT_SHAPE,
           codigo_barras: f.codigo,
+          codigo_interno: f.interno || "",
           nombre: f.nombre,
           precio_regular: f.precioRegular,
           en_oferta: f.enOferta,
@@ -3433,6 +3449,7 @@
         ...PRODUCT_SHAPE,
         ...existing,
         codigo_barras: f.codigo,
+        codigo_interno: f.interno || "",
         nombre: f.nombre,
         precio_regular: f.precioRegular,
         en_oferta: f.enOferta,
@@ -3468,6 +3485,7 @@
       e.preventDefault();
       const codigo = document.getElementById("p-code").value.trim();
       const nombre = document.getElementById("p-name").value.trim();
+      const interno = document.getElementById("p-interno").value.trim();
       const precioRegular = parseNumOrNull(document.getElementById("p-price").value) ?? 0;
       const precioOferta = parseNumOrNull(document.getElementById("p-offer-price").value);
       const concepto = document.getElementById("p-offer-label").value.trim();
@@ -3487,6 +3505,7 @@
       const entry = buildProductFromForm(idx >= 0 ? products[idx] : null, {
         codigo,
         nombre,
+        interno,
         precioRegular,
         precioOferta,
         concepto,
@@ -4661,6 +4680,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 42, t: "Código interno al agregar un producto", items: [], admin: ["Al agregar o editar un producto a mano hay un campo para el código interno. Con él, el producto se actualiza con el archivo de precios del día y se une a su artículo."] },
       { v: 41, t: "Ofertas que vencen hoy con tilde", items: [], admin: ["En 'Ofertas que vencen hoy' podés tildar las que ya retiraste o dejaste listas. El contador baja y, mañana, ya figuran como retiradas."] },
       { v: 40, t: "Retiro de carteles, ofertas que arrancan y copias", items: [], admin: ["Las listas largas tienen una caja para buscar por nombre, y en el celular se ven como tarjetas.", "En 'Carteles a retirar' podés tildar los que ya sacaste de la góndola: salen de la lista y del contador.", "Nuevo: 'Empiezan pronto'. Ofertas que arrancan en los próximos 2 días, con botón para agregar sus carteles a la lista y tenerlos impresos antes.", "Nuevo: 'Resumen por sector' con vigentes, por vencer y sin precio de cada sector. Tocando un sector se abre su lista.", "Se guardan las 3 versiones anteriores del catálogo, además de la última, para poder volver atrás más de una vez."] },
       { v: 39, t: "Resumen del catálogo con acciones", items: [], admin: ["Los cuadros del Resumen del catálogo ahora son botones: al tocarlos se abre la lista (ofertas vigentes, futuras, vencidas, combos, sin precio regular).", "Nuevos: 'Ofertas que vencen hoy' y 'Vencen en 7 días', con su contador y su botón."] },
