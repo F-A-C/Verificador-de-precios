@@ -195,7 +195,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
 
   // Cartel de pantalla completa con los datos del producto
   try {
-    const popup = w.eval("showScanPopup(products[0], '123456789012', 1000, '12345678901'), document.getElementById('scan-popup-box').innerHTML");
+    const popup = w.eval("showScanPopup(products.find((p) => p.codigo_interno), '123456789012', 1000, '12345678901'), document.getElementById('scan-popup-box').innerHTML");
     ["Código en base", "Int:", "Código leído", "Buscado sin último dígito"].forEach((x) => {
       if (!popup.includes(x)) falla("La pantalla completa no muestra: " + x);
     });
@@ -567,6 +567,33 @@ async function probar(nombre, hash, esperaAdmin, base) {
       w.eval('products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA")); lsRemove("verificador_retirados_v1"); lsRemove("verificador_carteles_v1"); renderSummary()');
     } catch (e) {
       falla("Fallaron las herramientas de la v40: " + e.message);
+    }
+  }
+
+  // Agregar un producto a mano con código interno
+  if (esperaAdmin) {
+    try {
+      d.getElementById("tab-admin").click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      if (!d.getElementById("p-interno")) falla("Falta el campo de código interno al agregar un producto");
+      else {
+        d.getElementById("p-code").value = "9990000000777";
+        d.getElementById("p-interno").value = " 7777 ";
+        d.getElementById("p-name").value = "MANUAL DE PRUEBA";
+        d.getElementById("p-price").value = "1500";
+        d.getElementById("product-form").dispatchEvent(new w.Event("submit", { cancelable: true }));
+        let p = w.eval('products.find((x) => x.codigo_barras === "9990000000777")');
+        if (!p || p.codigo_interno !== "7777") falla("El producto agregado a mano no guardó el código interno");
+        w.eval('startEditProduct(products.find((x) => x.codigo_barras === "9990000000777"))');
+        if (d.getElementById("p-interno").value !== "7777") falla("Al editar no se carga el código interno");
+        d.getElementById("p-interno").value = "7778";
+        d.getElementById("product-form").dispatchEvent(new w.Event("submit", { cancelable: true }));
+        p = w.eval('products.find((x) => x.codigo_barras === "9990000000777")');
+        if (!p || p.codigo_interno !== "7778") falla("Al editar no se actualiza el código interno");
+        w.eval('products = products.filter((x) => x.codigo_barras !== "9990000000777"); renderSummary()');
+      }
+    } catch (e) {
+      falla("Falló agregar un producto con código interno: " + e.message);
     }
   }
 
