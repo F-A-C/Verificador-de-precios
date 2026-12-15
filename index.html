@@ -711,7 +711,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "42";
+    const APP_VERSION = "43";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -2919,6 +2919,12 @@
       else cuenta.push({ p, q: 1 });
       cuentaRender();
     }
+    /** true si el precio que se cobra en la cuenta es de oferta (una oferta "llevando N" solo cuenta si se llevan N o más). */
+    function cuentaEnOferta(item) {
+      const r = getPriceSummary(withSiblingOffer(item.p));
+      if (r.kind === "regular") return false;
+      return !(r.kind === "llevando" && r.units && item.q < r.units);
+    }
     function cuentaTotal() {
       return Math.round(cuenta.reduce((a, i) => a + precioUnitarioCuenta(i) * i.q, 0) * 100) / 100;
     }
@@ -2929,16 +2935,17 @@
       lista.innerHTML = "";
       cuenta.forEach((it, idx) => {
         const pu = precioUnitarioCuenta(it);
+        const oferta = cuentaEnOferta(it);
         const fila = document.createElement("div");
-        fila.className = "flex items-center justify-between gap-2 py-2";
+        fila.className = "flex items-center justify-between gap-2 py-2" + (oferta ? " cuenta-oferta" : "");
         fila.innerHTML = `
-          <span class="min-w-0 flex-1 text-sm font-semibold text-slate-800 truncate">${escapeHtml(it.p.nombre)}</span>
+          <span class="min-w-0 flex-1 text-sm font-semibold ${oferta ? "text-emerald-700" : "text-slate-800"} truncate">${escapeHtml(it.p.nombre)}${oferta ? ' <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 rounded px-1.5 py-0.5 align-middle">OFERTA</span>' : ""}</span>
           <span class="shrink-0 flex items-center gap-1">
             <button type="button" data-m="${idx}" class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer">−</button>
             <span class="w-7 text-center text-sm font-bold">${it.q}</span>
             <button type="button" data-p="${idx}" class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer">+</button>
           </span>
-          <span class="shrink-0 w-24 text-right text-sm font-black text-slate-900">${formatMoney(pu * it.q)}</span>`;
+          <span class="shrink-0 w-24 text-right text-sm font-black ${oferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(pu * it.q)}</span>`;
         lista.appendChild(fila);
       });
       lista.querySelectorAll("[data-m]").forEach((b) =>
@@ -4680,6 +4687,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 43, t: "Cuenta rápida: las ofertas en verde", items: ["En la cuenta rápida, los productos que se cobran con precio de oferta se ven en verde y con la etiqueta OFERTA."], admin: [] },
       { v: 42, t: "Código interno al agregar un producto", items: [], admin: ["Al agregar o editar un producto a mano hay un campo para el código interno. Con él, el producto se actualiza con el archivo de precios del día y se une a su artículo."] },
       { v: 41, t: "Ofertas que vencen hoy con tilde", items: [], admin: ["En 'Ofertas que vencen hoy' podés tildar las que ya retiraste o dejaste listas. El contador baja y, mañana, ya figuran como retiradas."] },
       { v: 40, t: "Retiro de carteles, ofertas que arrancan y copias", items: [], admin: ["Las listas largas tienen una caja para buscar por nombre, y en el celular se ven como tarjetas.", "En 'Carteles a retirar' podés tildar los que ya sacaste de la góndola: salen de la lista y del contador.", "Nuevo: 'Empiezan pronto'. Ofertas que arrancan en los próximos 2 días, con botón para agregar sus carteles a la lista y tenerlos impresos antes.", "Nuevo: 'Resumen por sector' con vigentes, por vencer y sin precio de cada sector. Tocando un sector se abre su lista.", "Se guardan las 3 versiones anteriores del catálogo, además de la última, para poder volver atrás más de una vez."] },
