@@ -195,7 +195,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
 
   // Cartel de pantalla completa con los datos del producto
   try {
-    const popup = w.eval("showScanPopup(products[0], '123456789012', 1000, '12345678901'), document.getElementById('scan-popup-box').innerHTML");
+    const popup = w.eval("showScanPopup(products.find((p) => p.codigo_interno), '123456789012', 1000, '12345678901'), document.getElementById('scan-popup-box').innerHTML");
     ["Código en base", "Int:", "Código leído", "Buscado sin último dígito"].forEach((x) => {
       if (!popup.includes(x)) falla("La pantalla completa no muestra: " + x);
     });
