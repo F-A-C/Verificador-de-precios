@@ -597,6 +597,17 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
   }
 
+  // Cuenta rápida: las ofertas en verde
+  try {
+    w.eval(`products.push({ codigo_barras: "9990000000801", nombre: "CUENTA OFERTA PRUEBA", precio_regular: 100, en_oferta: true, precio_oferta: 80, concepto: "OFERTA", sector: "X" }, { codigo_barras: "9990000000802", nombre: "CUENTA REGULAR PRUEBA", precio_regular: 50 }); cuentaActiva = true; cuenta.length = 0; cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000801")); cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000802"))`);
+    const filas = [...d.querySelectorAll("#cuenta-list > div")];
+    const verde = filas.filter((f) => f.classList.contains("cuenta-oferta"));
+    if (filas.length !== 2 || verde.length !== 1 || !/OFERTA PRUEBA/.test(verde[0].textContent) || !verde[0].innerHTML.includes("text-emerald-700")) falla("La cuenta rápida no marca en verde solo el producto en oferta");
+    w.eval('cuenta.length = 0; cuentaActiva = false; products = products.filter((x) => !String(x.nombre).includes("PRUEBA")); cuentaRender()');
+  } catch (e) {
+    falla("Falló la prueba de la cuenta rápida: " + e.message);
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {
