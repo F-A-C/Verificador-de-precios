@@ -531,15 +531,15 @@ async function probar(nombre, hash, esperaAdmin, base) {
       const cuenta = () => w.eval("ofertasVencidasRecientes(products, 7).filter((x) => x.p.sector === 'SECTOR PRUEBA').length");
       if (cuenta() !== 2) falla("Deberían haber 2 carteles a retirar de prueba");
       d.getElementById("btn-show-retirar").click();
-      const tilde = d.querySelector("#extra-list [data-ret]");
+      const tilde = [...d.querySelectorAll("#extra-list [data-ret]")].find((c) => c.closest("tr").textContent.includes("VENCIDA UNO DE PRUEBA"));
       if (!tilde) falla("No hay casillas para marcar los carteles retirados");
       else {
         tilde.checked = true;
         tilde.dispatchEvent(new w.Event("change"));
         if (cuenta() !== 1) falla("Un cartel retirado debería salir del contador");
         d.getElementById("retirar-agregar").click();
-        const n = w.eval("cartelesLeer().filter((x) => x.r).length");
-        if (n !== 1) falla("Al agregar carteles a retirar no debe incluir los ya retirados (agregó " + n + ")");
+        const n = w.eval("cartelesLeer().filter((x) => x.r && x.c.startsWith('9990000000')).length");
+        if (n !== 1 || w.eval("cartelesLeer().some((x) => x.c === '9990000000411')")) falla("Al agregar carteles a retirar no debe incluir los ya retirados (agregó " + n + ")");
       }
       // empiezan pronto
       if (w.eval("ofertasQueEmpiezan(products, 2).filter((x) => x.p.sector === 'SECTOR PRUEBA').length") !== 1) falla("No detecta la oferta que empieza mañana");
