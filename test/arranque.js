@@ -608,6 +608,28 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba de la cuenta rápida: " + e.message);
   }
 
+  // Al publicar se guarda la fecha de la publicación (con GitHub simulado: no sale nada a internet)
+  if (esperaAdmin) {
+    const fetchReal = w.fetch;
+    try {
+      if (!w.TextEncoder) w.TextEncoder = TextEncoder;
+      const viejo = new Date(Date.now() - 5 * 86400000).toISOString();
+      w.eval('lsSet(SHARED_KEY, "' + viejo + '"); lsRemove(DIRTY_KEY); lsSet("verificador_gh_token_v1", "clave-de-prueba")');
+      w.fetch = async (u, o) => (o && o.method === "PUT" ? { ok: true, status: 201, json: async () => ({}) } : { ok: true, status: 200, json: async () => [{ name: "catalogo.json", sha: "abc" }] });
+      const r = await w.eval("publishCatalog()");
+      if (!r.ok) falla("La publicación simulada falló: " + r.msg);
+      const guardada = w.eval("lsGet(SHARED_KEY)");
+      if (guardada === viejo || Date.now() - new Date(guardada).getTime() > 60000) falla("Al publicar no se guarda la fecha de la publicación");
+      w.eval("renderSummary()");
+      if (/que no se publica/.test(d.getElementById("admin-aviso").textContent)) falla("Después de publicar sigue el aviso de que no se publica");
+    } catch (e) {
+      falla("Falló la prueba de la fecha de publicación: " + e.message);
+    } finally {
+      w.fetch = fetchReal;
+      w.eval('lsRemove("verificador_gh_token_v1")');
+    }
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {

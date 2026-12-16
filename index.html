@@ -711,7 +711,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "43";
+    const APP_VERSION = "44";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -3980,6 +3980,7 @@
           });
           if (put.ok) {
             lsRemove(DIRTY_KEY);
+            lsSet(SHARED_KEY, payload.actualizado);
             return { ok: true, msg: `Catálogo publicado: ${payload.total} productos. Los demás lo verán en uno o dos minutos.` };
           }
           if (put.status !== 409 && put.status !== 422) return { ok: false, msg: ghErrorMessage(put.status) };
@@ -4687,6 +4688,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 44, t: "Fecha de la última publicación", items: [], admin: ["Al publicar el catálogo se guarda la fecha de esa publicación: el aviso \"hace N días que no se publica\" y la \"Última versión\" ya no quedan con una fecha vieja."] },
       { v: 43, t: "Cuenta rápida: las ofertas en verde", items: ["En la cuenta rápida, los productos que se cobran con precio de oferta se ven en verde y con la etiqueta OFERTA."], admin: [] },
       { v: 42, t: "Código interno al agregar un producto", items: [], admin: ["Al agregar o editar un producto a mano hay un campo para el código interno. Con él, el producto se actualiza con el archivo de precios del día y se une a su artículo."] },
       { v: 41, t: "Ofertas que vencen hoy con tilde", items: [], admin: ["En 'Ofertas que vencen hoy' podés tildar las que ya retiraste o dejaste listas. El contador baja y, mañana, ya figuran como retiradas."] },
