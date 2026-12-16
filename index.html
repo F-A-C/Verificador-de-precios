@@ -275,6 +275,7 @@
           <span class="text-sm font-bold text-slate-600">Total</span>
           <span id="cuenta-total" class="text-2xl sm:text-3xl font-black text-slate-900">$ 0,00</span>
         </div>
+        <p id="cuenta-ahorro" class="hidden mt-1 text-sm font-bold text-emerald-700"></p>
         <p class="mt-1 text-[11px] text-slate-400">Total orientativo: confirmá el importe final en caja.</p>
       </section>
       <!-- Carteles para imprimir -->
@@ -306,6 +307,9 @@
         <div class="flex flex-wrap gap-2">
           <button id="btn-show-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ver cuáles están vencidas</button>
           <button id="btn-show-empiezan" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Empiezan pronto</button>
+          <button id="btn-show-sininterno" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">Sin código interno</button>
+          <button id="btn-show-duplicados" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">Posibles duplicados</button>
+          <button id="btn-show-compartir" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">Ofertas del día para WhatsApp</button>
           <button id="btn-show-sector" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Resumen por sector</button>
           <button id="btn-show-today" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Ofertas que vencen hoy</button>
           <button id="btn-show-ending" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas que terminan esta semana</button>
@@ -711,7 +715,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "44";
+    const APP_VERSION = "45";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1725,6 +1729,15 @@
         });
         resultCard.appendChild(add);
       }
+      if (hit) {
+        const sh = document.createElement("button");
+        sh.type = "button";
+        sh.id = "btn-compartir-producto";
+        sh.className = "oculto-cliente mt-4 mr-2 px-4 py-2 rounded-xl text-xs font-bold bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition cursor-pointer";
+        sh.textContent = "📤 Compartir";
+        sh.addEventListener("click", () => compartirTexto(textoProducto(hit.product)));
+        resultCard.appendChild(sh);
+      }
       if (hit && isAdmin) {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -1966,6 +1979,140 @@
     }
     function mostrarSinPrecio() {
       mostrarLista("Productos sin precio regular", ["Cód. int.", "Cód. barras", "Producto"], products.filter((p) => !(parseNumOrNull(p.precio_regular) > 0)).map((p) => [String(p.codigo_interno || ""), String(p.codigo_barras || ""), p.nombre || ""]), nombreArchivoHoy("sin_precio_regular"), "Todos los productos tienen precio regular.");
+    }
+    /** Comparte un texto: con el menú de compartir del celular (WhatsApp, etc.) o, si no hay, abriendo WhatsApp. */
+    function compartirTexto(texto) {
+      try {
+        if (navigator.share) {
+          navigator.share({ text: texto }).catch(() => {});
+          return "menu";
+        }
+      } catch {}
+      window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank");
+      return "whatsapp";
+    }
+    /** Texto para compartir un producto: nombre, precio y oferta. */
+    function textoProducto(p) {
+      const s = getPriceSummary(withSiblingOffer(p));
+      const l = [p.nombre || ""];
+      if (s.kind === "regular") l.push("Precio: " + formatMoney(s.price));
+      else {
+        l.push("OFERTA: " + formatMoney(s.price) + (s.label && !/^oferta$/i.test(s.label) ? " (" + s.label + ")" : ""));
+        if (s.regular > s.price) l.push("Precio regular: " + formatMoney(s.regular));
+        if (s.vence) l.push(s.vence);
+      }
+      return l.join("\n");
+    }
+    /** Texto con las ofertas vigentes, agrupadas por sector (o de un solo sector). */
+    function textoOfertasDelDia(sector) {
+      const l = filtrarVigentes(ofertasVigentes(products), sector, false, "nombre");
+      if (!l.length) return "";
+      const hoy = new Date();
+      const fecha = String(hoy.getDate()).padStart(2, "0") + "/" + String(hoy.getMonth() + 1).padStart(2, "0") + "/" + hoy.getFullYear();
+      const grupos = new Map();
+      l.forEach((o) => {
+        if (!grupos.has(o.sector)) grupos.set(o.sector, []);
+        grupos.get(o.sector).push(o);
+      });
+      const partes = ["*Ofertas vigentes al " + fecha + "*"];
+      [...grupos.keys()].sort().forEach((sec) => {
+        partes.push("", "*" + sec + "*");
+        grupos.get(sec).forEach((o) => partes.push("• " + o.p.nombre + ": " + formatMoney(o.s.price) + (o.s.regular > o.s.price ? " (antes " + formatMoney(o.s.regular) + ")" : "") + (o.s.pill ? " " + o.s.pill : "")));
+      });
+      return partes.join("\n");
+    }
+    function mostrarCompartirOfertas() {
+      const box = document.getElementById("extra-list");
+      box.classList.remove("hidden");
+      box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
+      const sectores = [...new Set(ofertasVigentes(products).map((o) => o.sector))].sort();
+      if (!sectores.length) {
+        box.textContent = "No hay ofertas vigentes para compartir.";
+        return;
+      }
+      box.innerHTML = `
+        <p class="font-bold text-slate-900">Ofertas del día para compartir</p>
+        <select id="comp-sector" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"><option value="">Todos los sectores</option>${sectores.map((x) => `<option>${escapeHtml(x)}</option>`).join("")}</select>
+        <textarea id="comp-texto" readonly rows="10" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono"></textarea>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="comp-compartir" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">📤 Compartir</button>
+          <button id="comp-copiar" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">Copiar texto</button>
+          <span id="comp-nota" class="font-semibold text-slate-600"></span>
+        </div>`;
+      const ta = document.getElementById("comp-texto");
+      const nota = document.getElementById("comp-nota");
+      const armar = () => {
+        ta.value = textoOfertasDelDia(document.getElementById("comp-sector").value);
+        const n = ta.value.split("\n").filter((x) => x.startsWith("• ")).length;
+        nota.textContent = n + (n === 1 ? " oferta" : " ofertas");
+      };
+      armar();
+      document.getElementById("comp-sector").addEventListener("change", armar);
+      document.getElementById("comp-compartir").addEventListener("click", () => {
+        // Un texto muy largo no entra en un link de WhatsApp: se copia para pegarlo
+        if (!navigator.share && ta.value.length > 3500) {
+          copiarTexto(ta.value, nota);
+          nota.textContent = "El texto es largo: se copió. Pegalo en WhatsApp, o elegí un sector.";
+          return;
+        }
+        compartirTexto(ta.value);
+      });
+      document.getElementById("comp-copiar").addEventListener("click", () => copiarTexto(ta.value, nota));
+    }
+    function copiarTexto(texto, nota) {
+      const ok = () => (nota.textContent = "✓ Copiado. Pegalo en WhatsApp.");
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(texto).then(ok, () => (nota.textContent = "No se pudo copiar: mantené apretado el texto y copiá."));
+          return;
+        }
+      } catch {}
+      nota.textContent = "No se pudo copiar: mantené apretado el texto y copiá.";
+    }
+    /** Agrega a la lista de #extra-list un botón por fila para abrir el producto en el formulario. */
+    function agregarBotonesEditar(lista) {
+      const box = document.getElementById("extra-list");
+      const head = box.querySelector("thead tr");
+      if (!head) return;
+      head.insertAdjacentHTML("beforeend", "<th></th>");
+      box.querySelectorAll("tbody tr").forEach((tr, i) => {
+        const td = document.createElement("td");
+        td.className = "py-1.5 align-top";
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("data-editar", "");
+        b.className = "px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-blue-700 hover:bg-blue-50 cursor-pointer";
+        b.textContent = "✎ Editar";
+        b.addEventListener("click", () => startEditProduct(lista[i]));
+        td.appendChild(b);
+        tr.appendChild(td);
+      });
+    }
+    function productosSinInterno() {
+      return products.filter((p) => !p.es_combo && !String(p.codigo_interno ?? "").trim());
+    }
+    function mostrarSinInterno() {
+      const l = productosSinInterno();
+      mostrarLista("Productos sin código interno: no se actualizan con el archivo de precios del día", ["Cód. barras", "Producto", "Precio", "Origen"], l.map((p) => [String(p.codigo_barras || ""), p.nombre || "", aMoneda(p.precio_regular), p.origen === "manual" ? "Cargado a mano" : p.origen || ""]), nombreArchivoHoy("sin_codigo_interno"), "Todos los productos tienen código interno.");
+      agregarBotonesEditar(l);
+    }
+    /** Grupos de productos con el mismo nombre y distinto código interno (o uno sin código): casi siempre el mismo artículo cargado dos veces. */
+    function posiblesDuplicados() {
+      const grupos = new Map();
+      products.forEach((p) => {
+        if (p.es_combo) return;
+        const k = normalizeText(p.nombre || "").replace(/\s+/g, " ").trim();
+        if (!k) return;
+        if (!grupos.has(k)) grupos.set(k, []);
+        grupos.get(k).push(p);
+      });
+      return [...grupos.values()].filter((g) => new Set(g.map((p) => String(p.codigo_interno ?? "").trim() || "(sin)")).size > 1).sort((a, b) => String(a[0].nombre).localeCompare(String(b[0].nombre)));
+    }
+    function mostrarDuplicados() {
+      const g = posiblesDuplicados();
+      const l = g.flat();
+      mostrarLista(`Posibles duplicados: ${g.length} artículos con el mismo nombre y distinto código interno`, ["Producto", "Cód. int.", "Cód. barras", "Precio", "Origen"], l.map((p) => [p.nombre || "", String(p.codigo_interno || "(sin código)"), String(p.codigo_barras || ""), aMoneda(p.precio_regular), p.origen === "manual" ? "Cargado a mano" : p.origen || ""]), nombreArchivoHoy("posibles_duplicados"), "No hay productos con el mismo nombre y distinto código interno.");
+      agregarBotonesEditar(l);
     }
     function irAlCatalogo() {
       const tb = document.getElementById("catalog-tbody");
@@ -2925,6 +3072,16 @@
       if (r.kind === "regular") return false;
       return !(r.kind === "llevando" && r.units && item.q < r.units);
     }
+    /** Cuánto se ahorra en la cuenta con las ofertas (precio regular menos lo que se cobra). */
+    function cuentaAhorro() {
+      return Math.round(
+        cuenta.reduce((a, i) => {
+          const reg = getPriceSummary(withSiblingOffer(i.p)).regular;
+          const pu = precioUnitarioCuenta(i);
+          return a + (reg > pu ? (reg - pu) * i.q : 0);
+        }, 0) * 100
+      ) / 100;
+    }
     function cuentaTotal() {
       return Math.round(cuenta.reduce((a, i) => a + precioUnitarioCuenta(i) * i.q, 0) * 100) / 100;
     }
@@ -2963,6 +3120,10 @@
         })
       );
       document.getElementById("cuenta-total").textContent = formatMoney(cuentaTotal());
+      const ahorro = cuentaAhorro();
+      const ah = document.getElementById("cuenta-ahorro");
+      ah.textContent = ahorro > 0 ? `Ahorrás ${formatMoney(ahorro)} con ofertas` : "";
+      ah.classList.toggle("hidden", !(ahorro > 0));
       document.getElementById("cuenta-vacia").classList.toggle("hidden", cuenta.length > 0);
     }
     function setModoCliente(on) {
@@ -4688,6 +4849,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 45, t: "Ahorro en la cuenta y compartir", items: ["La cuenta rápida muestra cuánto se ahorra con las ofertas.", "Botón \"Compartir\" en el producto: manda nombre, precio y oferta por WhatsApp."], admin: ["Lista de productos sin código interno, con botón para completarlos.", "Lista de posibles duplicados: mismo nombre con distinto código interno.", "Ofertas del día para compartir por WhatsApp, por sector."] },
       { v: 44, t: "Fecha de la última publicación", items: [], admin: ["Al publicar el catálogo se guarda la fecha de esa publicación: el aviso \"hace N días que no se publica\" y la \"Última versión\" ya no quedan con una fecha vieja."] },
       { v: 43, t: "Cuenta rápida: las ofertas en verde", items: ["En la cuenta rápida, los productos que se cobran con precio de oferta se ven en verde y con la etiqueta OFERTA."], admin: [] },
       { v: 42, t: "Código interno al agregar un producto", items: [], admin: ["Al agregar o editar un producto a mano hay un campo para el código interno. Con él, el producto se actualiza con el archivo de precios del día y se une a su artículo."] },
@@ -4824,6 +4986,9 @@
     document.getElementById("btn-show-today").addEventListener("click", mostrarVencenHoy);
     document.getElementById("btn-show-empiezan").addEventListener("click", mostrarEmpiezan);
     document.getElementById("btn-show-sector").addEventListener("click", mostrarPorSector);
+    document.getElementById("btn-show-sininterno").addEventListener("click", mostrarSinInterno);
+    document.getElementById("btn-show-duplicados").addEventListener("click", mostrarDuplicados);
+    document.getElementById("btn-show-compartir").addEventListener("click", mostrarCompartirOfertas);
     document.getElementById("btn-show-ending").addEventListener("click", () => {
       mostrarLista(
         "Ofertas que terminan en los próximos 7 días",

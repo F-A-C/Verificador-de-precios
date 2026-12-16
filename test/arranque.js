@@ -630,6 +630,60 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
   }
 
+  // v45: ahorro en la cuenta, compartir y listas nuevas
+  try {
+    w.eval(`products.push({ codigo_interno: "9451", codigo_barras: "9990000000451", nombre: "AHORRO DE PRUEBA", precio_regular: 100, en_oferta: true, precio_oferta: 80, concepto: "OFERTA", sector: "SECTOR COMPARTIR" }, { codigo_interno: "9452", codigo_barras: "9990000000452", nombre: "SIN AHORRO DE PRUEBA", precio_regular: 50 }); cuentaActiva = true; cuenta.length = 0; cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000451")); cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000451")); cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000452"))`);
+    const ah = d.getElementById("cuenta-ahorro");
+    if (ah.classList.contains("hidden") || !/40,00/.test(ah.textContent)) falla("La cuenta rápida no muestra el ahorro con ofertas (" + ah.textContent + ")");
+    w.eval("cuenta.length = 0; cuentaRender()");
+    if (!ah.classList.contains("hidden")) falla("Sin productos, la cuenta no debería mostrar ahorro");
+    w.eval("cuentaActiva = false; cuentaRender()");
+    const tp = w.eval('textoProducto(products.find((x) => x.codigo_barras === "9990000000451"))');
+    if (!/AHORRO DE PRUEBA/.test(tp) || !/OFERTA: \$\s80,00/.test(tp) || !/regular: \$\s100,00/.test(tp)) falla("El texto para compartir el producto está mal: " + tp);
+    let abierto = "";
+    const openReal = w.open;
+    w.open = (u) => { abierto = String(u); return null; };
+    w.eval('renderResultCard("9990000000451", { raw: "9990000000451", lookup: "9990000000451", stripped: false, candidates: ["9990000000451"] })');
+    const bsh = d.getElementById("btn-compartir-producto");
+    if (!bsh) falla("Falta el botón Compartir en el producto");
+    else {
+      bsh.click();
+      if (!abierto.startsWith("https://wa.me/?text=") || !decodeURIComponent(abierto).includes("AHORRO DE PRUEBA")) falla("Compartir no abre WhatsApp con el producto");
+    }
+    w.open = openReal;
+    const to = w.eval('textoOfertasDelDia("SECTOR COMPARTIR")');
+    if (!/\*SECTOR COMPARTIR\*/.test(to) || !/• AHORRO DE PRUEBA: \$\s80,00 \(antes \$\s100,00\)/.test(to) || /SIN AHORRO/.test(to)) falla("El texto de las ofertas del día está mal: " + to);
+    w.eval('products = products.filter((x) => !String(x.nombre).includes("DE PRUEBA"))');
+  } catch (e) {
+    falla("Falló la prueba de ahorro y compartir: " + e.message);
+  }
+  if (esperaAdmin) {
+    try {
+      w.eval(`products.push({ codigo_barras: "9990000000461", nombre: "DUPLICADO DE PRUEBA", precio_regular: 10, origen: "manual" }, { codigo_interno: "9461", codigo_barras: "9990000000462", nombre: "Duplicado  de prueba", precio_regular: 10 }, { codigo_interno: "9462", codigo_barras: "9990000000463", nombre: "UNICO DE PRUEBA", precio_regular: 10 }, { codigo_interno: "9462", codigo_barras: "9990000000464", nombre: "UNICO DE PRUEBA", precio_regular: 10 })`);
+      if (!w.eval('productosSinInterno().some((p) => p.codigo_barras === "9990000000461")') || w.eval('productosSinInterno().some((p) => p.codigo_barras === "9990000000462")')) falla("La lista sin código interno está mal");
+      const dup = w.eval('posiblesDuplicados().filter((g) => String(g[0].nombre).toUpperCase().includes("DE PRUEBA")).map((g) => g.length)');
+      if (dup.length !== 1 || dup[0] !== 2) falla("Los posibles duplicados están mal: " + JSON.stringify(dup));
+      d.getElementById("tab-admin").click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      d.getElementById("btn-show-sininterno").click();
+      const fila = [...d.querySelectorAll("#extra-list tbody tr")].find((r) => r.textContent.includes("9990000000461"));
+      const be = fila && fila.querySelector("[data-editar]");
+      if (!be) falla("La lista sin código interno no tiene botón para editar");
+      else {
+        be.click();
+        if (d.getElementById("p-code").value !== "9990000000461") falla("El botón Editar no abre el producto en el formulario");
+        d.getElementById("btn-cancel-edit") && d.getElementById("btn-cancel-edit").click();
+      }
+      d.getElementById("btn-show-duplicados").click();
+      if (!d.getElementById("extra-list").textContent.includes("9990000000462")) falla("La lista de duplicados no muestra los productos");
+      d.getElementById("btn-show-compartir").click();
+      if (!d.getElementById("comp-texto") || !/Ofertas vigentes al/.test(d.getElementById("comp-texto").value)) falla("Ofertas del día para WhatsApp no arma el texto");
+      w.eval('products = products.filter((x) => !String(x.nombre).toUpperCase().includes("DE PRUEBA")); renderSummary()');
+    } catch (e) {
+      falla("Falló la prueba de las listas nuevas del administrador: " + e.message);
+    }
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {
