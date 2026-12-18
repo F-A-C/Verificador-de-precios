@@ -68,6 +68,7 @@
       #print-area, #print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     body.modo-cliente .modo-cliente-only { display: block; }
+    html.letra-grande { font-size: 120%; }
     @media (max-width: 640px) {
       .tabla-tarjetas, .tabla-tarjetas tbody { display: block; }
       .tabla-tarjetas thead { display: none; }
@@ -197,6 +198,7 @@
             placeholder="Ingresá código de barras, código interno o nombre..."
             class="flex-1 px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base transition"
           />
+          <button id="btn-voz" type="button" class="hidden px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-lg cursor-pointer" title="Buscar hablando" aria-label="Buscar hablando">🎤</button>
           <button
             type="submit"
             class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-sm transition cursor-pointer"
@@ -229,6 +231,7 @@
         <div class="flex flex-wrap gap-2 oculto-cliente">
           <button id="btn-cuenta" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🧾 Cuenta rápida</button>
           <button id="btn-carteles" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">🖨 Imprimir carteles</button>
+          <button id="btn-letra" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🔠 Letra grande</button>
           <button id="btn-cliente" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🖥 Modo cliente (pantalla completa)</button>
         </div>
 
@@ -382,6 +385,7 @@
         <div id="publish-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
           Guardá la clave y publicá el catálogo para compartirlo.
         </div>
+        <p id="publish-check" class="hidden text-xs sm:text-sm font-bold rounded-xl p-3"></p>
       </section>
 
       <!-- Búsqueda de códigos escaneados (automática) -->
@@ -683,8 +687,10 @@
           </h2>
         </div>
 
+        <input id="catalog-filtro" type="search" placeholder="Buscar en el catálogo (nombre, código de barras o código interno)…" class="w-full mb-2 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm" />
+        <p id="catalog-nota" class="hidden mb-2 text-xs text-slate-500"></p>
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <table class="tabla-tarjetas w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
               <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-400">
                 <th class="py-2.5 pr-3">Código</th>
@@ -715,7 +721,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "45";
+    const APP_VERSION = "46";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1532,7 +1538,23 @@
         return;
       }
 
-      products.slice(0, 150).forEach((p, idx) => {
+      const filtroEl = document.getElementById("catalog-filtro");
+      const q = filtroEl ? normalizeText(filtroEl.value).trim() : "";
+      const coinciden = [];
+      products.forEach((p, idx) => {
+        if (!q || normalizeText(`${p.nombre || ""} ${p.codigo_barras || ""} ${p.codigo_interno || ""}`).includes(q)) coinciden.push(idx);
+      });
+      const nota = document.getElementById("catalog-nota");
+      if (nota) {
+        nota.textContent = coinciden.length > 150 ? `Se muestran 150 de ${coinciden.length} productos: escribí en el buscador para encontrar otro.` : q ? `${coinciden.length} productos encontrados.` : "";
+        nota.classList.toggle("hidden", !nota.textContent);
+      }
+      if (!coinciden.length) {
+        catalogTbody.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-slate-400">Ningún producto coincide con la búsqueda.</td></tr>`;
+        return;
+      }
+      coinciden.slice(0, 150).forEach((idx) => {
+        const p = products[idx];
         const tr = document.createElement("tr");
         tr.className = "hover:bg-slate-50/80 transition-colors";
         const offerVal = parseNumOrNull(p.precio_oferta);
@@ -1549,12 +1571,12 @@
             : `<span class="text-xs text-slate-400">No</span>`;
 
         tr.innerHTML = `
-          <td class="py-2.5 pr-3 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">${escapeHtml(p.codigo_barras)}</td>
-          <td class="py-2.5 pr-3 font-semibold text-slate-900">${escapeHtml(p.nombre)}</td>
-          <td class="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(p.origen || "manual")}</td>
-          <td class="py-2.5 pr-3 font-bold text-slate-800 whitespace-nowrap">${formatMoney(p.precio_regular)}</td>
-          <td class="py-2.5 pr-3 whitespace-nowrap">${offerBadge}</td>
-          <td class="py-2.5 text-right whitespace-nowrap">
+          <td data-label="Código" class="py-2.5 pr-3 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">${escapeHtml(p.codigo_barras)}</td>
+          <td data-label="Artículo" class="py-2.5 pr-3 font-semibold text-slate-900">${escapeHtml(p.nombre)}</td>
+          <td data-label="Origen" class="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(p.origen || "manual")}</td>
+          <td data-label="Precio" class="py-2.5 pr-3 font-bold text-slate-800 whitespace-nowrap">${formatMoney(p.precio_regular)}</td>
+          <td data-label="Oferta" class="py-2.5 pr-3 whitespace-nowrap">${offerBadge}</td>
+          <td data-label="" class="py-2.5 text-right whitespace-nowrap">
             <button type="button" data-edit="${idx}" class="text-blue-600 hover:underline text-xs font-bold mr-2 cursor-pointer">Editar</button>
             <button type="button" data-del="${idx}" class="text-rose-600 hover:underline text-xs font-bold cursor-pointer">Borrar</button>
           </td>
@@ -2070,7 +2092,19 @@
       nota.textContent = "No se pudo copiar: mantené apretado el texto y copiá.";
     }
     /** Agrega a la lista de #extra-list un botón por fila para abrir el producto en el formulario. */
-    function agregarBotonesEditar(lista) {
+    /** Borra un producto del catálogo de este dispositivo, después de confirmar. Devuelve true si lo borró. */
+    function borrarProductoConfirmando(p) {
+      if (!window.confirm(`¿Borrar "${p.nombre}" (código ${p.codigo_barras}) del catálogo? Después hay que publicar para que se borre en los demás celulares.`)) return false;
+      const i = products.indexOf(p);
+      if (i < 0) return false;
+      products.splice(i, 1);
+      saveProducts(products);
+      renderCatalogTable();
+      renderQuickSamples();
+      refreshPublishUI();
+      return true;
+    }
+    function agregarBotonesEditar(lista, rehacer) {
       const box = document.getElementById("extra-list");
       const head = box.querySelector("thead tr");
       if (!head) return;
@@ -2085,6 +2119,17 @@
         b.textContent = "✎ Editar";
         b.addEventListener("click", () => startEditProduct(lista[i]));
         td.appendChild(b);
+        if (rehacer) {
+          const del = document.createElement("button");
+          del.type = "button";
+          del.setAttribute("data-borrar", "");
+          del.className = "ml-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 cursor-pointer";
+          del.textContent = "🗑 Borrar";
+          del.addEventListener("click", () => {
+            if (borrarProductoConfirmando(lista[i])) rehacer();
+          });
+          td.appendChild(del);
+        }
         tr.appendChild(td);
       });
     }
@@ -2094,7 +2139,7 @@
     function mostrarSinInterno() {
       const l = productosSinInterno();
       mostrarLista("Productos sin código interno: no se actualizan con el archivo de precios del día", ["Cód. barras", "Producto", "Precio", "Origen"], l.map((p) => [String(p.codigo_barras || ""), p.nombre || "", aMoneda(p.precio_regular), p.origen === "manual" ? "Cargado a mano" : p.origen || ""]), nombreArchivoHoy("sin_codigo_interno"), "Todos los productos tienen código interno.");
-      agregarBotonesEditar(l);
+      agregarBotonesEditar(l, mostrarSinInterno);
     }
     /** Grupos de productos con el mismo nombre y distinto código interno (o uno sin código): casi siempre el mismo artículo cargado dos veces. */
     function posiblesDuplicados() {
@@ -2112,7 +2157,7 @@
       const g = posiblesDuplicados();
       const l = g.flat();
       mostrarLista(`Posibles duplicados: ${g.length} artículos con el mismo nombre y distinto código interno`, ["Producto", "Cód. int.", "Cód. barras", "Precio", "Origen"], l.map((p) => [p.nombre || "", String(p.codigo_interno || "(sin código)"), String(p.codigo_barras || ""), aMoneda(p.precio_regular), p.origen === "manual" ? "Cargado a mano" : p.origen || ""]), nombreArchivoHoy("posibles_duplicados"), "No hay productos con el mismo nombre y distinto código interno.");
-      agregarBotonesEditar(l);
+      agregarBotonesEditar(l, mostrarDuplicados);
     }
     function irAlCatalogo() {
       const tb = document.getElementById("catalog-tbody");
@@ -2676,18 +2721,24 @@
           <button id="vig-agregar" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">＋ Agregar a la lista de carteles</button>
           <button id="vig-print" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">🖨 Imprimir carteles</button>
         </div>
+        <input id="vig-filtro" type="search" placeholder="Buscar en las ofertas…" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs" />
         <div id="vig-tabla" class="max-h-80 overflow-auto"></div>`;
-      const sel = () => filtrarVigentes(todas, document.getElementById("vig-sector").value, document.getElementById("vig-nuevas").checked, document.getElementById("vig-orden").value);
+      const sel = () => {
+        const q = normalizeText(document.getElementById("vig-filtro").value).trim();
+        const l = filtrarVigentes(todas, document.getElementById("vig-sector").value, document.getElementById("vig-nuevas").checked, document.getElementById("vig-orden").value);
+        return q ? l.filter((o) => normalizeText(`${o.p.nombre || ""} ${o.p.codigo_interno || ""} ${o.p.codigo_barras || ""} ${o.sector}`).includes(q)) : l;
+      };
       const filaDe = (o) => [String(o.p.codigo_interno || ""), o.p.nombre || "", o.s.price > 0 ? formatMoney(o.s.price) : "", o.pct ? `${o.pct}%` : "", o.p.hasta || "", o.sector];
       const cab = ["Cód. int.", "Producto", "Oferta", "Descuento", "Hasta", "Sector"];
       function pintar() {
         const l = sel();
         document.getElementById("vig-cuenta").textContent = `${l.length} ofertas`;
-        document.getElementById("vig-tabla").innerHTML = `<table class="w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500">${cab.map((c) => `<th class="pr-2">${c}</th>`).join("")}</tr></thead><tbody>${l
-          .map((o) => `<tr class="border-t border-slate-200">${filaDe(o).map((c) => `<td class="py-1.5 pr-2 align-top">${escapeHtml(c)}</td>`).join("")}</tr>`)
+        document.getElementById("vig-tabla").innerHTML = `<table class="tabla-tarjetas w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500">${cab.map((c) => `<th class="pr-2">${c}</th>`).join("")}</tr></thead><tbody>${l
+          .map((o) => `<tr class="border-t border-slate-200">${filaDe(o).map((c, i) => `<td class="py-1.5 pr-2 align-top" data-label="${escapeHtml(cab[i])}">${escapeHtml(c)}</td>`).join("")}</tr>`)
           .join("")}</tbody></table>`;
       }
       ["vig-sector", "vig-orden", "vig-nuevas"].forEach((id) => document.getElementById(id).addEventListener("change", pintar));
+      document.getElementById("vig-filtro").addEventListener("input", pintar);
       document.getElementById("vig-xlsx").addEventListener("click", () => {
         if (typeof window.XLSX === "undefined") return;
         const ws = window.XLSX.utils.aoa_to_sheet([cab, ...sel().map(filaDe)]);
@@ -2749,6 +2800,7 @@
       const dias = iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
       let msg = "";
       if (isDirty()) msg = "Hay cambios sin publicar: los demás celulares siguen viendo el catálogo anterior.";
+      else if (lsGet(PUB_FALLO_KEY)) msg = "La última publicación no llegó a la página (falló GitHub): publicá de nuevo el catálogo.";
       else if (dias === null) msg = "Todavía no se publicó el catálogo compartido.";
       else if (dias >= DIAS_AVISO_ADMIN) msg = `Hace ${dias} días que no se publica el catálogo. Revisá que los precios y las ofertas estén al día.`;
       const vencen = ofertasPorVencer(products, 1).length;
@@ -2947,8 +2999,21 @@
     // =========================================================================
     // CUENTA RÁPIDA Y MODO CLIENTE
     // =========================================================================
+    const CUENTA_KEY = "verificador_cuenta_v1";
     let cuentaActiva = false;
     let cuenta = [];
+    /** La cuenta queda guardada en el dispositivo (códigos y cantidades) hasta tocar Vaciar. */
+    function cuentaGuardar() {
+      lsSet(CUENTA_KEY, JSON.stringify({ a: cuentaActiva ? 1 : 0, l: cuenta.map((i) => ({ c: i.p.codigo_barras, q: i.q })) }));
+    }
+    function cuentaCargar() {
+      const d = leerJson(CUENTA_KEY, null);
+      if (!d || !Array.isArray(d.l)) return;
+      cuenta = d.l
+        .map((x) => ({ p: products.find((p) => p.codigo_barras === x.c), q: Math.max(1, Number(x.q) || 1) }))
+        .filter((x) => x.p);
+      cuentaActiva = Boolean(d.a);
+    }
     function precioUnitarioCuenta(item) {
       const r = getPriceSummary(withSiblingOffer(item.p));
       // Un precio "llevando N" solo vale si se llevan N o más
@@ -3086,6 +3151,7 @@
       return Math.round(cuenta.reduce((a, i) => a + precioUnitarioCuenta(i) * i.q, 0) * 100) / 100;
     }
     function cuentaRender() {
+      cuentaGuardar();
       const sec = document.getElementById("cuenta-section");
       sec.classList.toggle("hidden", !cuentaActiva);
       const lista = document.getElementById("cuenta-list");
@@ -4106,6 +4172,51 @@
       return `GitHub respondió con el error ${status}.`;
     }
 
+    // ----- Después de publicar: revisar que la página ya muestre el catálogo nuevo -----
+    const PUB_PEND_KEY = "verificador_publicacion_pendiente_v1";
+    const PUB_FALLO_KEY = "verificador_publicacion_fallida_v1";
+    const PUB_ESPERA_MS = 6 * 60 * 1000; // GitHub tarda 1 o 2 minutos; pasados 6, algo falló
+    let revisionTimer = null;
+    function mostrarRevision(estado) {
+      const el = document.getElementById("publish-check");
+      if (!el) return;
+      const textos = {
+        espera: ["⏳ Revisando que la página muestre el catálogo nuevo (tarda uno o dos minutos)...", "bg-slate-50 text-slate-600 border border-slate-200"],
+        ok: ["✓ La página ya muestra el catálogo nuevo.", "bg-emerald-50 text-emerald-800 border border-emerald-200"],
+        fallo: ["⚠ La página no se actualizó: GitHub falló al publicar. Publicá de nuevo el catálogo.", "bg-rose-50 text-rose-800 border border-rose-200"]
+      };
+      const t = textos[estado];
+      el.className = "text-xs sm:text-sm font-bold rounded-xl p-3 " + (t ? t[1] : "hidden");
+      el.textContent = t ? t[0] : "";
+    }
+    /** Compara la fecha del catálogo que sirve la página con la de la última publicación. */
+    async function revisarPublicacion(ahora = Date.now()) {
+      clearTimeout(revisionTimer);
+      const pend = leerJson(PUB_PEND_KEY, null);
+      if (!pend || !pend.a) {
+        if (lsGet(PUB_FALLO_KEY)) mostrarRevision("fallo");
+        return "nada";
+      }
+      const data = await fetchSharedCatalog();
+      if (data && String(data.actualizado) >= String(pend.a)) {
+        lsRemove(PUB_PEND_KEY);
+        lsRemove(PUB_FALLO_KEY);
+        mostrarRevision("ok");
+        renderSummary();
+        return "ok";
+      }
+      if (ahora - Number(pend.t || 0) > PUB_ESPERA_MS) {
+        lsRemove(PUB_PEND_KEY);
+        lsSet(PUB_FALLO_KEY, "1");
+        mostrarRevision("fallo");
+        renderSummary();
+        return "fallo";
+      }
+      mostrarRevision("espera");
+      revisionTimer = setTimeout(revisarPublicacion, 45000);
+      return "espera";
+    }
+
     /** Sube catalogo.json al repositorio. Devuelve { ok, msg }. */
     async function publishCatalog() {
       const token = getGhToken();
@@ -4142,6 +4253,10 @@
           if (put.ok) {
             lsRemove(DIRTY_KEY);
             lsSet(SHARED_KEY, payload.actualizado);
+            lsSet(PUB_PEND_KEY, JSON.stringify({ a: payload.actualizado, t: Date.now() }));
+            clearTimeout(revisionTimer);
+            revisionTimer = setTimeout(revisarPublicacion, 60000);
+            mostrarRevision("espera");
             return { ok: true, msg: `Catálogo publicado: ${payload.total} productos. Los demás lo verán en uno o dos minutos.` };
           }
           if (put.status !== 409 && put.status !== 422) return { ok: false, msg: ghErrorMessage(put.status) };
@@ -4849,6 +4964,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 46, t: "Cuenta guardada, búsqueda por voz y letra grande", items: ["La cuenta rápida queda guardada aunque se cierre la app, hasta tocar Vaciar.", "Botón 🎤 al lado del buscador para buscar hablando.", "Botón \"Letra grande\" para agrandar los textos."], admin: ["Después de publicar, la app revisa que la página muestre el catálogo nuevo y avisa si GitHub falló.", "En \"Posibles duplicados\" y \"Sin código interno\" se puede borrar el producto.", "Buscador y vista de tarjetas en las ofertas vigentes y en la tabla del catálogo."] },
       { v: 45, t: "Ahorro en la cuenta y compartir", items: ["La cuenta rápida muestra cuánto se ahorra con las ofertas.", "Botón \"Compartir\" en el producto: manda nombre, precio y oferta por WhatsApp."], admin: ["Lista de productos sin código interno, con botón para completarlos.", "Lista de posibles duplicados: mismo nombre con distinto código interno.", "Ofertas del día para compartir por WhatsApp, por sector."] },
       { v: 44, t: "Fecha de la última publicación", items: [], admin: ["Al publicar el catálogo se guarda la fecha de esa publicación: el aviso \"hace N días que no se publica\" y la \"Última versión\" ya no quedan con una fecha vieja."] },
       { v: 43, t: "Cuenta rápida: las ofertas en verde", items: ["En la cuenta rápida, los productos que se cobran con precio de oferta se ven en verde y con la etiqueta OFERTA."], admin: [] },
@@ -5084,6 +5200,48 @@
     });
     document.getElementById("btn-carteles").classList.toggle("hidden", !isAdmin);
     cartelesRender();
+    cuentaCargar();
+    document.getElementById("btn-cuenta").textContent = cuentaActiva ? "🧾 Cuenta rápida: activada" : "🧾 Cuenta rápida";
+    cuentaRender();
+    // Letra grande: se guarda en el dispositivo
+    const LETRA_KEY = "verificador_letra_grande_v1";
+    function aplicarLetra() {
+      const on = lsGet(LETRA_KEY) === "1";
+      document.documentElement.classList.toggle("letra-grande", on);
+      document.getElementById("btn-letra").textContent = on ? "🔠 Letra normal" : "🔠 Letra grande";
+    }
+    aplicarLetra();
+    document.getElementById("btn-letra").addEventListener("click", () => {
+      if (lsGet(LETRA_KEY) === "1") lsRemove(LETRA_KEY);
+      else lsSet(LETRA_KEY, "1");
+      aplicarLetra();
+    });
+    // Buscar hablando (si el navegador lo permite)
+    const btnVoz = document.getElementById("btn-voz");
+    const reconocedorVoz = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+    btnVoz.classList.toggle("hidden", !reconocedorVoz());
+    btnVoz.addEventListener("click", () => {
+      const SR = reconocedorVoz();
+      if (!SR) return;
+      try {
+        const r = new SR();
+        r.lang = "es-AR";
+        r.interimResults = false;
+        r.maxAlternatives = 1;
+        btnVoz.textContent = "👂";
+        r.onresult = (e) => {
+          const texto = String(e.results[0][0].transcript || "").trim().replace(/\.$/, "");
+          if (!texto) return;
+          searchInput.value = texto;
+          searchForm.dispatchEvent(new Event("submit", { cancelable: true }));
+        };
+        r.onend = () => (btnVoz.textContent = "🎤");
+        r.onerror = () => (btnVoz.textContent = "🎤");
+        r.start();
+      } catch {
+        btnVoz.textContent = "🎤";
+      }
+    });
     document.getElementById("btn-cuenta").addEventListener("click", () => {
       cuentaActiva = !cuentaActiva;
       document.getElementById("btn-cuenta").textContent = cuentaActiva ? "🧾 Cuenta rápida: activada" : "🧾 Cuenta rápida";
@@ -5264,11 +5422,17 @@
 
     renderQuickSamples();
     renderCatalogTable();
+    let catalogFiltroTimer = null;
+    document.getElementById("catalog-filtro").addEventListener("input", () => {
+      clearTimeout(catalogFiltroTimer);
+      catalogFiltroTimer = setTimeout(renderCatalogTable, 200);
+    });
 
     // Catálogo compartido: modo administrador y sincronización
     document.getElementById("share-link").textContent = window.location.origin + window.location.pathname;
     autoPublishBox.checked = lsGet(AUTO_KEY) !== "0";
     refreshPublishUI();
+    if (isAdmin) revisarPublicacion();
     if (!isAdmin) {
       // Los demás dispositivos solo consultan: no ven la pestaña de gestión
       document.getElementById("main-nav").classList.add("hidden");

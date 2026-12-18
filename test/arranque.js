@@ -684,6 +684,134 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
   }
 
+  // v46: cuenta guardada, letra grande y búsqueda por voz (todos)
+  try {
+    w.eval('products.push({ codigo_interno: "9481", codigo_barras: "9990000000481", nombre: "GUARDADA DE PRUEBA", precio_regular: 100 }); cuentaActiva = true; cuenta = []; cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000481")); cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000481"))');
+    const g = JSON.parse(w.localStorage.getItem("verificador_cuenta_v1") || "null");
+    if (!g || g.a !== 1 || !g.l.some((x) => x.c === "9990000000481" && x.q === 2)) falla("La cuenta rápida no se guarda en el dispositivo");
+    w.eval("cuenta = []; cuentaActiva = false; cuentaCargar()");
+    if (w.eval('cuenta.length') !== 1 || w.eval("cuenta[0].q") !== 2 || !w.eval("cuentaActiva")) falla("La cuenta rápida guardada no se recupera al volver a abrir");
+    d.getElementById("btn-cuenta-clear").click();
+    const g2 = JSON.parse(w.localStorage.getItem("verificador_cuenta_v1") || "null");
+    if (!g2 || g2.l.length !== 0) falla("Vaciar no borra la cuenta guardada");
+    w.eval('cuentaActiva = false; cuentaRender(); products = products.filter((x) => x.codigo_barras !== "9990000000481")');
+
+    const bl = d.getElementById("btn-letra");
+    if (!bl) falla("Falta el botón de letra grande");
+    else {
+      bl.click();
+      if (!d.documentElement.classList.contains("letra-grande") || w.localStorage.getItem("verificador_letra_grande_v1") !== "1") falla("Letra grande no se activa");
+      bl.click();
+      if (d.documentElement.classList.contains("letra-grande")) falla("Letra grande no se desactiva");
+    }
+
+    const bv = d.getElementById("btn-voz");
+    if (!bv) falla("Falta el botón para buscar hablando");
+    else {
+      if (!bv.classList.contains("hidden")) falla("El botón de voz se muestra aunque el navegador no permite buscar hablando");
+      w.SpeechRecognition = class {
+        start() {
+          setTimeout(() => {
+            this.onresult({ results: [[{ transcript: "guardada de prueba." }]] });
+            this.onend();
+          }, 0);
+        }
+      };
+      bv.click();
+      await new Promise((ok) => setTimeout(ok, 50));
+      if (d.getElementById("search-input").value !== "guardada de prueba") falla("La búsqueda por voz no escribe lo dicho en el buscador (" + d.getElementById("search-input").value + ")");
+      delete w.SpeechRecognition;
+    }
+  } catch (e) {
+    falla("Falló la prueba de cuenta guardada, letra y voz: " + e.message);
+  }
+
+  // v46: herramientas del administrador
+  if (esperaAdmin) {
+    const fetchReal = w.fetch;
+    const confirmReal = w.confirm;
+    try {
+      // Revisión de la publicación
+      const servida = "2026-12-18T10:00:00.000Z";
+      w.fetch = async () => ({ ok: true, status: 200, json: async () => ({ version: 1, actualizado: servida, total: 0, productos: [] }) });
+      w.eval('lsRemove(DIRTY_KEY); lsSet(PUB_PEND_KEY, JSON.stringify({ a: "2026-12-18T11:00:00.000Z", t: Date.now() }))');
+      let r = await w.eval("revisarPublicacion()");
+      if (r !== "espera") falla("Recién publicado, la revisión debería esperar (dio " + r + ")");
+      r = await w.eval("revisarPublicacion(Date.now() + 7 * 60000)");
+      const chk = d.getElementById("publish-check");
+      if (r !== "fallo" || !/no se actualizó/.test(chk.textContent)) falla("No avisa cuando la publicación no llegó a la página");
+      w.eval("renderSummary()");
+      if (!/no llegó a la página/.test(d.getElementById("admin-aviso").textContent)) falla("El aviso del administrador no dice que la publicación no llegó");
+      w.eval('lsSet(PUB_PEND_KEY, JSON.stringify({ a: "2026-12-18T09:00:00.000Z", t: Date.now() }))');
+      r = await w.eval("revisarPublicacion()");
+      if (r !== "ok" || !/ya muestra/.test(chk.textContent) || w.eval("lsGet(PUB_FALLO_KEY)")) falla("No confirma cuando la página ya muestra el catálogo nuevo");
+      w.eval("clearTimeout(revisionTimer); renderSummary()");
+      w.fetch = fetchReal;
+
+      // Borrar desde la lista sin código interno
+      w.eval('products.push({ codigo_barras: "9990000000491", nombre: "BORRAR DE PRUEBA", precio_regular: 10, origen: "manual" })');
+      d.getElementById("tab-admin").click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      const botonBorrar = () => {
+        const f = [...d.querySelectorAll("#extra-list tbody tr")].find((x) => x.textContent.includes("9990000000491"));
+        return f && f.querySelector("[data-borrar]");
+      };
+      d.getElementById("btn-show-sininterno").click();
+      if (!botonBorrar()) falla("La lista sin código interno no tiene botón para borrar");
+      else {
+        w.confirm = () => false;
+        botonBorrar().click();
+        if (!w.eval('products.some((x) => x.codigo_barras === "9990000000491")')) falla("Se borró el producto sin confirmar");
+        w.confirm = () => true;
+        botonBorrar().click();
+        if (w.eval('products.some((x) => x.codigo_barras === "9990000000491")')) falla("El botón Borrar no borra el producto");
+        if (botonBorrar()) falla("Después de borrar, la lista no se actualizó");
+      }
+      w.confirm = confirmReal;
+
+      // Buscador y tarjetas en el catálogo
+      w.eval('products.push({ codigo_interno: "9492", codigo_barras: "9990000000492", nombre: "CATALOGO BUSCADO DE PRUEBA", precio_regular: 10 })');
+      const cf = d.getElementById("catalog-filtro");
+      cf.value = "catalogo buscado";
+      cf.dispatchEvent(new w.Event("input"));
+      await new Promise((ok) => setTimeout(ok, 300));
+      const filasCat = [...d.querySelectorAll("#catalog-tbody tr")];
+      if (filasCat.length !== 1 || !filasCat[0].textContent.includes("9990000000492")) falla("El buscador del catálogo no encuentra el producto (" + filasCat.length + " filas)");
+      if (!d.getElementById("catalog-tbody").closest("table").classList.contains("tabla-tarjetas") || !filasCat[0].querySelector('td[data-label="Artículo"]')) falla("La tabla del catálogo no tiene vista de tarjetas");
+      const ed = filasCat[0] && filasCat[0].querySelector("[data-edit]");
+      if (ed) {
+        ed.click();
+        if (d.getElementById("p-code").value !== "9990000000492") falla("Editar desde el catálogo filtrado abre otro producto");
+        d.getElementById("btn-cancel-edit").click();
+      }
+      cf.value = "";
+      cf.dispatchEvent(new w.Event("input"));
+      await new Promise((ok) => setTimeout(ok, 300));
+
+      // Buscador en ofertas vigentes
+      w.eval(`(() => {
+        const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
+        products.push({ codigo_interno: "9493", codigo_barras: "9990000000493", nombre: "VIGENTE BUSCADA DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(-2), hasta: f(30), sector: "SECTOR PRUEBA" });
+      })()`);
+      d.getElementById("btn-show-live").click();
+      const vf = d.getElementById("vig-filtro");
+      if (!vf) falla("Falta el buscador en las ofertas vigentes");
+      else {
+        vf.value = "vigente buscada";
+        vf.dispatchEvent(new w.Event("input"));
+        const fv = [...d.querySelectorAll("#vig-tabla tbody tr")];
+        if (fv.length !== 1 || !fv[0].textContent.includes("VIGENTE BUSCADA")) falla("El buscador de ofertas vigentes no filtra (" + fv.length + " filas)");
+        if (!d.querySelector("#vig-tabla table.tabla-tarjetas") || !fv[0].querySelector("td[data-label]")) falla("Las ofertas vigentes no tienen vista de tarjetas");
+      }
+      w.eval('products = products.filter((x) => !String(x.nombre).includes("DE PRUEBA")); renderCatalogTable()');
+    } catch (e) {
+      falla("Falló la prueba de las herramientas de la v46: " + e.message);
+    } finally {
+      w.fetch = fetchReal;
+      w.confirm = confirmReal;
+    }
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {
