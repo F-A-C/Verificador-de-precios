@@ -206,6 +206,7 @@
             Buscar
           </button>
         </form>
+        <p id="voz-estado" class="hidden oculto-cliente text-xs sm:text-sm font-semibold rounded-xl px-3 py-2"></p>
 
         <details id="multi-box" class="oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
           <summary class="cursor-pointer text-sm font-bold text-slate-700">Consultar varios códigos a la vez</summary>
@@ -721,7 +722,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "46";
+    const APP_VERSION = "47";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -4964,6 +4965,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 47, t: "Micrófono: avisa qué pasa", items: ["Al buscar hablando, la app dice \"Escuchando…\" y, si el micrófono no funciona, explica por qué y qué hacer."], admin: [] },
       { v: 46, t: "Cuenta guardada, búsqueda por voz y letra grande", items: ["La cuenta rápida queda guardada aunque se cierre la app, hasta tocar Vaciar.", "Botón 🎤 al lado del buscador para buscar hablando.", "Botón \"Letra grande\" para agrandar los textos."], admin: ["Después de publicar, la app revisa que la página muestre el catálogo nuevo y avisa si GitHub falló.", "En \"Posibles duplicados\" y \"Sin código interno\" se puede borrar el producto.", "Buscador y vista de tarjetas en las ofertas vigentes y en la tabla del catálogo."] },
       { v: 45, t: "Ahorro en la cuenta y compartir", items: ["La cuenta rápida muestra cuánto se ahorra con las ofertas.", "Botón \"Compartir\" en el producto: manda nombre, precio y oferta por WhatsApp."], admin: ["Lista de productos sin código interno, con botón para completarlos.", "Lista de posibles duplicados: mismo nombre con distinto código interno.", "Ofertas del día para compartir por WhatsApp, por sector."] },
       { v: 44, t: "Fecha de la última publicación", items: [], admin: ["Al publicar el catálogo se guarda la fecha de esa publicación: el aviso \"hace N días que no se publica\" y la \"Última versión\" ya no quedan con una fecha vieja."] },
@@ -5220,26 +5222,58 @@
     const btnVoz = document.getElementById("btn-voz");
     const reconocedorVoz = () => window.SpeechRecognition || window.webkitSpeechRecognition;
     btnVoz.classList.toggle("hidden", !reconocedorVoz());
+    const vozEstado = document.getElementById("voz-estado");
+    const TECLADO = "Podés usar el micrófono del teclado: tocá el buscador y después el 🎤 del teclado.";
+    /** Mensaje debajo del buscador: "escuchando" (azul), "error" (rojo) o vacío para ocultarlo. */
+    function vozMensaje(texto, tipo) {
+      vozEstado.textContent = texto || "";
+      vozEstado.className = "oculto-cliente text-xs sm:text-sm font-semibold rounded-xl px-3 py-2 " + (!texto ? "hidden" : tipo === "error" ? "bg-rose-50 text-rose-800 border border-rose-200" : "bg-blue-50 text-blue-800 border border-blue-200");
+    }
+    /** Explicación de cada error del reconocimiento de voz. */
+    function vozError(codigo) {
+      if (codigo === "not-allowed" || codigo === "service-not-allowed")
+        return "El navegador no deja usar el micrófono. Permitilo en el candado de la barra de direcciones (Permisos → Micrófono) o usá Chrome. " + TECLADO;
+      if (codigo === "network") return "Este navegador no puede reconocer la voz (Brave y algunos otros lo bloquean). Abrí la app en Chrome, o: " + TECLADO;
+      if (codigo === "no-speech") return "No se escuchó nada. Tocá 🎤 y hablá enseguida, cerca del celular.";
+      if (codigo === "audio-capture") return "No se encontró el micrófono del celular. " + TECLADO;
+      return "No se pudo buscar por voz (" + (codigo || "error desconocido") + "). " + TECLADO;
+    }
     btnVoz.addEventListener("click", () => {
       const SR = reconocedorVoz();
-      if (!SR) return;
+      if (!SR) {
+        vozMensaje("Este navegador no permite buscar por voz. " + TECLADO, "error");
+        return;
+      }
+      let oyo = false;
+      let fallo = false;
       try {
         const r = new SR();
         r.lang = "es-AR";
         r.interimResults = false;
         r.maxAlternatives = 1;
         btnVoz.textContent = "👂";
+        vozMensaje("Escuchando… decí el nombre del producto.", "info");
         r.onresult = (e) => {
           const texto = String(e.results[0][0].transcript || "").trim().replace(/\.$/, "");
           if (!texto) return;
+          oyo = true;
+          vozMensaje("");
           searchInput.value = texto;
           searchForm.dispatchEvent(new Event("submit", { cancelable: true }));
         };
-        r.onend = () => (btnVoz.textContent = "🎤");
-        r.onerror = () => (btnVoz.textContent = "🎤");
+        r.onerror = (e) => {
+          fallo = true;
+          btnVoz.textContent = "🎤";
+          vozMensaje(vozError(e && e.error), "error");
+        };
+        r.onend = () => {
+          btnVoz.textContent = "🎤";
+          if (!oyo && !fallo) vozMensaje(vozError("no-speech"), "error");
+        };
         r.start();
-      } catch {
+      } catch (err) {
         btnVoz.textContent = "🎤";
+        vozMensaje(vozError(err && err.name === "NotAllowedError" ? "not-allowed" : ""), "error");
       }
     });
     document.getElementById("btn-cuenta").addEventListener("click", () => {

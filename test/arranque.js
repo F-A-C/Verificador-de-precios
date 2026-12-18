@@ -720,6 +720,30 @@ async function probar(nombre, hash, esperaAdmin, base) {
       bv.click();
       await new Promise((ok) => setTimeout(ok, 50));
       if (d.getElementById("search-input").value !== "guardada de prueba") falla("La búsqueda por voz no escribe lo dicho en el buscador (" + d.getElementById("search-input").value + ")");
+      if (!d.getElementById("voz-estado").classList.contains("hidden")) falla("Después de buscar por voz queda un mensaje del micrófono");
+      // Si el navegador bloquea el reconocimiento (Brave), tiene que avisarlo
+      w.SpeechRecognition = class {
+        start() {
+          setTimeout(() => {
+            this.onerror({ error: "network" });
+            this.onend();
+          }, 0);
+        }
+      };
+      bv.click();
+      if (!/Escuchando/.test(d.getElementById("voz-estado").textContent)) falla("Al tocar el micrófono no dice que está escuchando");
+      await new Promise((ok) => setTimeout(ok, 50));
+      const ve = d.getElementById("voz-estado");
+      if (ve.classList.contains("hidden") || !/Chrome/.test(ve.textContent) || !/teclado/.test(ve.textContent)) falla("Si el micrófono falla no se explica qué hacer: " + ve.textContent);
+      // Sin oír nada
+      w.SpeechRecognition = class {
+        start() {
+          setTimeout(() => this.onend(), 0);
+        }
+      };
+      bv.click();
+      await new Promise((ok) => setTimeout(ok, 50));
+      if (!/No se escuchó nada/.test(ve.textContent)) falla("Si no se oye nada, no lo avisa: " + ve.textContent);
       delete w.SpeechRecognition;
     }
   } catch (e) {
