@@ -1067,6 +1067,54 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba de vencimientos: " + e.message);
   }
 
+  // v53: padrón de artículos (solo administrador): completa sector, razón social y código de proveedor
+  if (!esperaAdmin) {
+    if (!d.getElementById("padron-box").closest("#view-admin")) falla("La carga del padrón no está dentro de la parte del administrador");
+  } else try {
+    w.eval(`products.push(
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000701", codigo_interno: "999701", nombre: "PADRON A DE PRUEBA", precio_regular: 100 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000702", codigo_interno: "999702", nombre: "PADRON B DE PRUEBA", precio_regular: 200, sector: "VIEJO" },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000703", codigo_interno: "999702", nombre: "PADRON C DE PRUEBA", precio_regular: 200 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000704", codigo_interno: "999704", nombre: "PADRON D DE PRUEBA", precio_regular: 300, sector: "QUEDA" })`);
+    const subir = async (filas) => {
+      const fb = d.getElementById("padron-feedback");
+      fb.textContent = "";
+      const ws = w.XLSX.utils.aoa_to_sheet(filas);
+      const wb = w.XLSX.utils.book_new();
+      w.XLSX.utils.book_append_sheet(wb, ws, "Padron de Articulos");
+      const datos = w.XLSX.write(wb, { type: "array", bookType: "xlsx" });
+      const inp = d.getElementById("padron-file-input");
+      Object.defineProperty(inp, "files", { configurable: true, value: [new w.File([datos], "padron.xlsx")] });
+      inp.dispatchEvent(new w.Event("change"));
+      for (let k = 0; k < 100 && !/Padrón cargado|No se encontraron|Error/.test(fb.textContent); k++) await new Promise((r) => setTimeout(r, 20));
+      return fb.textContent;
+    };
+    const malo = await subir([["Producto", "Precio"], ["X", 1]]);
+    if (!/No se encontraron los encabezados/.test(malo)) falla("Un Excel sin las columnas del padrón no avisa: " + malo);
+    const txt = await subir([
+      ["Sucursal", "codigo scanner", "Codigo Interno", "Codigo Interno Proveedor", "Descripcion", "Descrip Sector", "Razon Social", "Fecha vto"],
+      ["SUC", "9990000000701     ", 999701, "P701     ", "PADRON A", "BEBIDAS     ", "PROVEEDOR  DE PRUEBA SA   ", ""],
+      ["SUC", "", 999702, "", "PADRON B", "LIMPIEZA", "", ""],
+      ["SUC", "9990000000704", 999704, "", "PADRON D", "", "", ""],
+      ["SUC", "9990000000799", 999799, "", "NO ESTA", "BEBIDAS", "", ""]
+    ]);
+    const p = (c) => w.eval(`JSON.stringify(products.find((x) => x.codigo_barras === "${c}"))`);
+    const A = JSON.parse(p("9990000000701")), B = JSON.parse(p("9990000000702")), C = JSON.parse(p("9990000000703")), D = JSON.parse(p("9990000000704"));
+    if (A.sector !== "BEBIDAS" || A.razon_social !== "PROVEEDOR DE PRUEBA SA" || A.codigo_proveedor !== "P701") falla("El padrón no completó el producto por código de barras: " + JSON.stringify(A));
+    if (B.sector !== "LIMPIEZA" || C.sector !== "LIMPIEZA") falla("El padrón no completó por código interno a todos los productos del artículo");
+    if (D.sector !== "QUEDA") falla("Una celda vacía del padrón borró el sector");
+    if (A.precio_regular !== 100) falla("El padrón cambió el precio");
+    if (!/3 productos completados/.test(txt) || !/1 filas del padrón no están/.test(txt)) falla("El resumen del padrón está mal: " + txt);
+    if (!w.localStorage.getItem("verificador_precios_productos_v2").includes("PROVEEDOR DE PRUEBA SA")) falla("El padrón no quedó guardado en el celular");
+    if (w.eval("JSON.stringify(buildSharedPayload(products))").includes("PROVEEDOR DE PRUEBA SA")) falla("La razón social se publicaría");
+    const fila = w.eval(`vencFilasPlanilla([{ c: "9990000000701", i: "999701", n: "PADRON A", f: "2027-01-10", q: 3, w: { 1: 3 }, t: 1 }])[1]`);
+    if (fila[3] !== "P701" || fila[5] !== "BEBIDAS" || fila[6] !== "PROVEEDOR DE PRUEBA SA") falla("El Excel de vencimientos no usa los datos del padrón: " + JSON.stringify(fila));
+    const otra = await subir([["codigo scanner", "Descrip Sector"], ["9990000000701", "BEBIDAS"]]);
+    if (!/0 productos completados/.test(otra)) falla("Volver a cargar el mismo padrón cuenta cambios: " + otra);
+  } catch (e) {
+    falla("Falló la prueba del padrón: " + e.message);
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {
