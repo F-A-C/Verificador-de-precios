@@ -981,8 +981,14 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
   }
 
-  // v52: vencimientos (todos): fecha y cantidad desde el producto, lista ordenada y Excel
-  try {
+  // v52: vencimientos (solo administrador): fecha y cantidad desde el producto, lista ordenada y Excel
+  if (!esperaAdmin) {
+    const cod0 = w.eval("products.find((p) => !p.es_combo && p.codigo_barras).codigo_barras");
+    d.getElementById("search-input").value = cod0;
+    d.getElementById("search-form").dispatchEvent(new w.Event("submit", { cancelable: true }));
+    if (d.getElementById("btn-venc")) falla("El usuario común ve el botón Vencimiento");
+    if (!d.getElementById("venc-box").classList.contains("hidden")) falla("El usuario común ve el apartado Vencimientos");
+  } else try {
     w.eval("lsRemove('verificador_vencimientos_v1'); vencRender()");
     const fecha = (dias) => { const m = new Date(Date.now() + dias * 86400000); return m.getFullYear() + "-" + String(m.getMonth() + 1).padStart(2, "0") + "-" + String(m.getDate()).padStart(2, "0"); };
     const cod = w.eval("products.find((p) => !p.es_combo && p.codigo_barras && p.codigo_interno).codigo_barras");
@@ -990,6 +996,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
     d.getElementById("search-input").value = cod;
     d.getElementById("search-form").dispatchEvent(new w.Event("submit", { cancelable: true }));
     const bv = d.getElementById("btn-venc");
+    if (d.getElementById("venc-box").classList.contains("hidden")) falla("El administrador no ve el apartado Vencimientos");
     if (!bv) falla("No aparece el botón Vencimiento en el producto");
     else {
       if (!bv.closest(".oculto-cliente")) falla("El botón Vencimiento se vería en modo cliente");

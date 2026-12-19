@@ -229,7 +229,7 @@
           </div>
         </details>
 
-        <details id="venc-box" class="oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+        <details id="venc-box" class="hidden oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
           <summary class="cursor-pointer text-sm font-bold text-slate-700">📅 Vencimientos <span id="venc-cuenta" class="text-slate-400 font-semibold">(0)</span> <span id="venc-alerta" class="hidden ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700"></span></summary>
           <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "📅 Vencimiento" y cargá la fecha y cuántas unidades son. Se ordenan por fecha: primero las que vencen antes.</p>
           <div id="venc-lista" class="mt-2 text-xs sm:text-sm"></div>
@@ -1728,7 +1728,7 @@
           pinta();
         });
         resultCard.appendChild(fb);
-        resultCard.appendChild(vencBoton(hit.product));
+        if (isAdmin) resultCard.appendChild(vencBoton(hit.product));
       }
       if (hit && isAdmin) {
         const hp = historialDeProducto(hit.product);
@@ -2744,7 +2744,7 @@
         })
       );
     }
-    // ----- Vencimientos de productos (para todos) -----
+    // ----- Vencimientos de productos (solo administrador) -----
     const VENC_KEY = "verificador_vencimientos_v1";
     function vencLeer() {
       const l = leerJson(VENC_KEY, []);
@@ -2779,6 +2779,7 @@
     function vencRender() {
       const box = document.getElementById("venc-lista");
       if (!box) return;
+      document.getElementById("venc-box").classList.toggle("hidden", !isAdmin);
       const l = vencOrdenados();
       const pronto = l.filter((x) => vencDias(x.f) <= 7).length;
       document.getElementById("venc-cuenta").textContent = "(" + l.length + ")";
@@ -5244,7 +5245,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
-      { v: 52, t: "Vencimientos", items: ["Nuevo: al ver un producto, tocá \"📅 Vencimiento\" y cargá la fecha y cuántas unidades son.", "En \"📅 Vencimientos\" (debajo de Faltantes) ves la lista ordenada por fecha, con aviso de los que vencen en 7 días o menos, y la bajás en Excel."], admin: [] },
+      { v: 52, t: "Vencimientos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📅 Vencimiento\" y cargá la fecha y cuántas unidades son.", "En \"📅 Vencimientos\" (debajo de Faltantes) ves la lista ordenada por fecha, con aviso de los que vencen en 7 días o menos, y la bajás en Excel."] },
       { v: 51, t: "Arreglar ofertas con precio raro", items: [], admin: ["En \"precio raro\", el botón \"= Poner precio regular\" deja la oferta al mismo precio que el regular (queda como precio destacado). También hay uno para hacerlo en todas, y se puede deshacer."] },
       { v: 50, t: "Editar desde las listas", items: [], admin: ["Las listas de precio raro, por vencer, futuras, empiezan pronto, combos y sin precio regular tienen el botón ✎ Editar en cada producto."] },
       { v: 49, t: "Avisos más claros al cargar los precios", items: [], admin: ["Al subir los precios del día, las ofertas que quedan iguales al regular ya no frenan la publicación: son precios destacados. Solo avisa y frena por las que quedan más caras.", "Un precio que cambia menos de un centavo ya no cuenta como cambio ni se agrega a carteles."] },
