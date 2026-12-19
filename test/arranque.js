@@ -846,6 +846,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
         const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
         products.push({ codigo_barras: "9990000000501", nombre: "SIN INTERNO CUADRO DE PRUEBA", precio_regular: 10, origen: "manual" });
         products.push({ codigo_interno: "9502", codigo_barras: "9990000000502", nombre: "RARA CUADRO DE PRUEBA", precio_regular: 100, precio_oferta: 150, en_oferta: true, concepto: "OFERTA", desde: f(-2), hasta: f(20), sector: "SECTOR CUADRO" });
+        products.push({ codigo_interno: "9504", codigo_barras: "9990000000504", nombre: "SINPRECIO CUADRO DE PRUEBA" });
         products.push({ codigo_interno: "9503", codigo_barras: "9990000000503", nombre: "VENCIDA CUADRO DE PRUEBA", precio_regular: 100, precio_oferta: 80, en_oferta: true, concepto: "20% OFF", desde: f(-20), hasta: f(-10) });
         renderSummary();
       })()`);
@@ -867,6 +868,19 @@ async function probar(nombre, hash, esperaAdmin, base) {
         else if (txt && !el.textContent.includes(txt)) falla("El cuadro '" + acc + "' no abre su lista");
       }
       if (!/^[1-9]/.test(cuadro("raras").textContent.trim())) falla("El cuadro de precio raro no cuenta la oferta rara");
+      // v49: desde las listas se puede editar el producto
+      for (const [acc, codigo] of [["raras", "9990000000502"], ["sinprecio", "9990000000504"]]) {
+        cuadro(acc).click();
+        const filas = [...d.querySelectorAll("#extra-list tbody tr")];
+        const fr = filas.find((r) => r.textContent.includes(codigo) || (acc === "raras" && r.textContent.includes("RARA CUADRO")));
+        const be = fr && fr.querySelector("[data-editar]");
+        if (!be) falla("La lista '" + acc + "' no tiene botón Editar");
+        else if (codigo) {
+          be.click();
+          if (d.getElementById("p-code").value !== codigo) falla("Editar en la lista '" + acc + "' no abre el producto correcto");
+          d.getElementById("btn-cancel-edit") && d.getElementById("btn-cancel-edit").click();
+        }
+      }
       if (Number(cuadro("sininterno").textContent.trim().match(/^\d+/)[0]) !== w.eval("productosSinInterno().length")) falla("El cuadro sin código interno no muestra la cantidad correcta");
       // Los botones viejos de listas ya no se ven: están los cuadros
       ["btn-show-sininterno", "btn-show-duplicados", "btn-show-weird", "btn-show-sector", "btn-show-compartir"].forEach((id) => {
