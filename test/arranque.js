@@ -928,6 +928,59 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
   }
 
+  // v51: en "precio raro" se puede poner la oferta al mismo precio que el regular (administrador)
+  if (esperaAdmin) {
+    const confirmReal = w.confirm;
+    try {
+      w.eval(`(() => {
+        const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
+        const o = { precio_oferta: 150, en_oferta: true, concepto: "OFERTA", desde: f(-2), hasta: f(20), es_combo: false };
+        products.push({ ...o, codigo_interno: "999601", codigo_barras: "9990000000601", nombre: "RARA UNO DE PRUEBA", precio_regular: 100 });
+        products.push({ ...o, codigo_interno: "999601", codigo_barras: "9990000000602", nombre: "RARA UNO DE PRUEBA", precio_regular: 100 });
+        products.push({ ...o, codigo_interno: "999601", codigo_barras: "9990000000606", nombre: "RARA UNO DE PRUEBA", precio_regular: 200 });
+        products.push({ ...o, codigo_interno: "999602", codigo_barras: "9990000000603", nombre: "RARA DOS DE PRUEBA", precio_regular: 120 });
+        products.push({ ...o, codigo_interno: "999603", codigo_barras: "9990000000604", nombre: "RARA TRES DE PRUEBA", precio_regular: 130 });
+        products.push({ ...o, codigo_interno: "999604", codigo_barras: "9990000000605", nombre: "BUENA DE PRUEBA", precio_regular: 200 });
+        renderSummary();
+      })()`);
+      d.getElementById("tab-admin").click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      const oferta = (cb) => w.eval('products.find((p) => p.codigo_barras === "' + cb + '").precio_oferta');
+      d.querySelector('#summary-box [data-accion="raras"]').click();
+      const fila = [...d.querySelectorAll("#extra-list tbody tr")].find((r) => r.textContent.includes("RARA UNO"));
+      const bi = fila && fila.querySelector("[data-igualar]");
+      if (!bi) falla("En precio raro falta el botón para poner el precio regular");
+      else {
+        bi.click();
+        if (oferta("9990000000601") !== 100 || oferta("9990000000602") !== 100) falla("Poner precio regular no iguala la oferta en todos los códigos del artículo");
+        if (oferta("9990000000603") !== 150) falla("Poner precio regular cambió otro producto");
+        if (oferta("9990000000606") !== 150) falla("Poner precio regular subió una oferta que estaba bien");
+        if (d.getElementById("extra-list").textContent.includes("RARA UNO")) falla("La oferta arreglada sigue en la lista de precio raro");
+        if (!d.getElementById("raras-hecho")) falla("No avisa que la oferta quedó al precio regular");
+        if (!w.eval("isDirty()")) falla("Después de poner el precio regular no queda para publicar");
+        const guardado = JSON.parse(w.localStorage.getItem("verificador_precios_productos_v2") || "[]");
+        const g = (Array.isArray(guardado) ? guardado : guardado.productos || []).find((p) => p.codigo_barras === "9990000000601");
+        if (!g || g.precio_oferta !== 100) falla("Poner precio regular no se guarda en el celular");
+      }
+      const todas = d.getElementById("raras-igualar-todas");
+      if (!todas) falla("Falta el botón para poner el precio regular en todas");
+      else {
+        w.confirm = () => false;
+        todas.click();
+        if (oferta("9990000000603") !== 150) falla("Poner en todas cambió aunque se canceló");
+        w.confirm = () => true;
+        d.getElementById("raras-igualar-todas").click();
+        if (oferta("9990000000603") !== 120 || oferta("9990000000604") !== 130) falla("Poner el precio regular en todas no las cambió");
+        if (oferta("9990000000605") !== 150) falla("Poner en todas tocó una oferta que estaba bien");
+      }
+    } catch (e) {
+      falla("Falló la prueba de poner el precio regular: " + e.message);
+    } finally {
+      w.confirm = confirmReal;
+      w.eval('products = products.filter((x) => !String(x.nombre).includes("DE PRUEBA")); renderSummary()');
+    }
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {
