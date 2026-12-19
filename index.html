@@ -4781,7 +4781,7 @@
       // Productos del catálogo agrupados por código interno (un artículo puede tener varios códigos de barras)
       const porInterno = new Map();
       products.forEach((p) => {
-        const k = String(p.codigo_interno ?? "").trim();
+        const k = internoDe(p.codigo_interno);
         if (!k) return;
         if (!porInterno.has(k)) porInterno.set(k, []);
         porInterno.get(k).push(p);
@@ -4796,8 +4796,8 @@
         }
         const candidatos = [...codeCandidates(r.codBarras), r.codInterno].filter(Boolean);
         const hit = findProduct(candidatos, false);
-        const internoHit = hit ? String(hit.product.codigo_interno ?? "").trim() : "";
-        const interno = internoHit || r.codInterno;
+        const internoHit = hit ? internoDe(hit.product.codigo_interno) : "";
+        const interno = internoHit || internoDe(r.codInterno);
         const clave = interno ? "i:" + interno : "b:" + (r.codBarras || r.nombre);
         if (!grupos.has(clave)) grupos.set(clave, { interno, filas: [], hit: null });
         const g = grupos.get(clave);
@@ -5177,8 +5177,9 @@
         porCodigo.set(k, porCodigo.has(k) ? mergeProducts(porCodigo.get(k), it) : it);
       });
 
-      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, quitadas: 0, total: porCodigo.size };
+      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, quitadas: 0, otrosCodigos: 0, total: porCodigo.size };
       const tocados = new Set();
+      const hits = [];
 
       porCodigo.forEach((item) => {
         const candidatos = [...codeCandidates(item.codigo_barras), item.codigo_interno].filter(Boolean);
@@ -5196,7 +5197,10 @@
           return;
         }
 
-        const p = hit.product;
+        hits.push({ item, p: hit.product });
+      });
+
+      const aplicar = (p, item) => {
         tocados.add(p);
         const antes = compactProduct(p);
         OFFER_FIELDS.forEach((f) => {
@@ -5208,6 +5212,22 @@
         if (!(Number(p.precio_regular) > 0) && item.precio_regular > 0) p.precio_regular = item.precio_regular;
         if (sameProduct(antes, p)) stats.sinCambios++;
         else stats.actualizados++;
+      };
+      // La oferta va por código interno: los otros códigos de barras del artículo que no vienen en el archivo
+      // reciben la misma oferta (si varias filas son del mismo artículo, gana la vigente y la más barata).
+      const porArticulo = new Map();
+      hits.forEach(({ item, p }) => {
+        if (p.es_combo || item.es_combo) return;
+        const i = internoDe(p.codigo_interno || item.codigo_interno);
+        if (i) porArticulo.set(i, porArticulo.has(i) ? mergeProducts(porArticulo.get(i), item) : item);
+      });
+      hits.forEach(({ item, p }) => aplicar(p, item));
+      products.forEach((p) => {
+        if (tocados.has(p) || p.es_combo) return;
+        const item = porArticulo.get(internoDe(p.codigo_interno));
+        if (!item) return;
+        aplicar(p, item);
+        stats.otrosCodigos++;
       });
 
       if (clearOthers) {
@@ -5282,6 +5302,7 @@
             <strong>${stats.sinCambios}</strong> sin cambios${stats.nuevos ? ` · <strong>${stats.nuevos}</strong> productos nuevos` : ""}${
               stats.quitadas ? ` · <strong>${stats.quitadas}</strong> ofertas anteriores quitadas` : ""
             }
+            ${stats.otrosCodigos ? `<br/>• <strong>${stats.otrosCodigos}</strong> códigos de barras más recibieron la oferta de su artículo (mismo código interno)` : ""}
             ${vencidas ? `<br/><span class="font-bold text-amber-700">⚠ ${vencidas} filas del archivo ya tienen la oferta vencida (según su fecha "Hasta").</span>` : ""}
             ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
             ${avisosHtml(avisos, "<p class='mt-1'>No se publicó automáticamente. Si el archivo está bien, publicá con el botón <strong>Publicar catálogo</strong>.</p>")}
@@ -5431,7 +5452,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
-      { v: 53, t: "Cargar el padrón de artículos", items: [], admin: ["Nuevo en Administrar: \"Cargar padrón de artículos\". Subís el Excel del padrón (por ejemplo, la planilla de próximos a vencer) y los productos del catálogo quedan con su sector, razón social y código de proveedor. No cambia precios ni ofertas.", "El Excel de vencimientos sale con el sector, la razón social y el código de proveedor completos.", "Vencimientos y faltantes van por código interno: si el artículo tiene varios códigos de barras, cualquiera de ellos muestra lo ya cargado."] },
+      { v: 53, t: "Cargar el padrón de artículos", items: [], admin: ["Nuevo en Administrar: \"Cargar padrón de artículos\". Subís el Excel del padrón (por ejemplo, la planilla de próximos a vencer) y los productos del catálogo quedan con su sector, razón social y código de proveedor. No cambia precios ni ofertas.", "El Excel de vencimientos sale con el sector, la razón social y el código de proveedor completos.", "Vencimientos y faltantes van por código interno: si el artículo tiene varios códigos de barras, cualquiera de ellos muestra lo ya cargado.", "Las ofertas van por código interno: al cargar el Excel de ofertas, todos los códigos de barras del artículo reciben la oferta, aunque el archivo traiga uno solo. Volvé a cargar el Excel de ofertas para corregir los que quedaron sin oferta."] },
       { v: 52, t: "Vencimientos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📅 Vencimiento\" y cargá la fecha y cuántas unidades son.", "En \"📅 Vencimientos\" (debajo de Faltantes) ves la lista ordenada por fecha, con aviso de los que vencen en 7 días o menos, y la bajás en Excel con el formato de la planilla de próximos a vencer (Semana 1 a 4).", "Si contás el mismo producto otra semana, cargalo con la misma fecha: se anota en la columna de esa semana."] },
       { v: 51, t: "Arreglar ofertas con precio raro", items: [], admin: ["En \"precio raro\", el botón \"= Poner precio regular\" deja la oferta al mismo precio que el regular (queda como precio destacado). También hay uno para hacerlo en todas, y se puede deshacer."] },
       { v: 50, t: "Editar desde las listas", items: [], admin: ["Las listas de precio raro, por vencer, futuras, empiezan pronto, combos y sin precio regular tienen el botón ✎ Editar en cada producto."] },

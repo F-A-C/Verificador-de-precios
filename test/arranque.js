@@ -1144,6 +1144,33 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba del padrón: " + e.message);
   }
 
+  // v53: ofertas y precios del día por código interno
+  if (esperaAdmin) try {
+    const r = w.eval(`(() => {
+      const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
+      products.push(
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000711", codigo_interno: "999711", nombre: "OFERTA J1 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000712", codigo_interno: "0999711", nombre: "OFERTA J2 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000713", codigo_interno: "999711", nombre: "OFERTA J3 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000714", codigo_interno: "999714", nombre: "OFERTA K DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000721", codigo_interno: "999721", nombre: "PRECIO L1 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000722", codigo_interno: "999721", nombre: "PRECIO L2 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000723", codigo_interno: "00999721", nombre: "PRECIO L3 DE PRUEBA", precio_regular: 100 });
+      const fila = (interno, barras, oferta) => parse13ColRow([interno, "", barras, "OFERTA DE PRUEBA", 100, oferta, 100 - oferta, "", "", "", f(-1), f(10), ""], "mensual");
+      const st = applyOffersOnly([fila("999711", "9990000000711", 80), fila("999711", "9990000000713", 90)], false);
+      const of = (c) => products.find((p) => p.codigo_barras === c).precio_oferta;
+      const sp = applyPriceUpdates([{ codInterno: "0999721", codBarras: "", nombre: "", precio: 555, fecha: "", sector: "" }], false);
+      const pr = (c) => products.find((p) => p.codigo_barras === c).precio_regular;
+      return { j1: of("9990000000711"), j2: of("9990000000712"), j3: of("9990000000713"), k: of("9990000000714"), otros: st.otrosCodigos, l1: pr("9990000000721"), l2: pr("9990000000722"), l3: pr("9990000000723"), noEnc: sp.noEncontrados.length };
+    })()`);
+    if (r.j1 !== 80 || r.j3 !== 90) falla("Cada código de barras del Excel de ofertas tiene que quedar con su propia oferta: " + JSON.stringify(r));
+    if (r.j2 !== 80 || r.otros !== 1) falla("La oferta no pasó a los otros códigos de barras del mismo código interno: " + JSON.stringify(r));
+    if (r.k !== null) falla("La oferta pasó a un artículo con otro código interno");
+    if (r.l1 !== 555 || r.l2 !== 555 || r.l3 !== 555 || r.noEnc) falla("El precio del día no encuentra el código interno con ceros adelante: " + JSON.stringify(r));
+  } catch (e) {
+    falla("Falló la prueba de ofertas por código interno: " + e.message);
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {
