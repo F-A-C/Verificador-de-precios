@@ -981,6 +981,64 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
   }
 
+  // v52: vencimientos (todos): fecha y cantidad desde el producto, lista ordenada y Excel
+  try {
+    w.eval("lsRemove('verificador_vencimientos_v1'); vencRender()");
+    const fecha = (dias) => { const m = new Date(Date.now() + dias * 86400000); return m.getFullYear() + "-" + String(m.getMonth() + 1).padStart(2, "0") + "-" + String(m.getDate()).padStart(2, "0"); };
+    const cod = w.eval("products.find((p) => !p.es_combo && p.codigo_barras && p.codigo_interno).codigo_barras");
+    d.getElementById("tab-scanner").click();
+    d.getElementById("search-input").value = cod;
+    d.getElementById("search-form").dispatchEvent(new w.Event("submit", { cancelable: true }));
+    const bv = d.getElementById("btn-venc");
+    if (!bv) falla("No aparece el botón Vencimiento en el producto");
+    else {
+      if (!bv.closest(".oculto-cliente")) falla("El botón Vencimiento se vería en modo cliente");
+      bv.click();
+      if (d.getElementById("venc-form").classList.contains("hidden")) falla("El botón Vencimiento no abre el formulario");
+      // Sin fecha no guarda
+      d.getElementById("venc-guardar").click();
+      if (w.eval("vencLeer().length") !== 0 || !/fecha/i.test(d.getElementById("venc-msg").textContent)) falla("Vencimiento sin fecha se guarda o no avisa");
+      // Cantidad mala no guarda
+      d.getElementById("venc-fecha").value = fecha(30);
+      d.getElementById("venc-cant").value = "0";
+      d.getElementById("venc-guardar").click();
+      if (w.eval("vencLeer().length") !== 0) falla("Vencimiento con cantidad 0 se guarda");
+      d.getElementById("venc-cant").value = "6";
+      d.getElementById("venc-guardar").click();
+      d.getElementById("venc-fecha").value = fecha(3);
+      d.getElementById("venc-cant").value = "2";
+      d.getElementById("venc-guardar").click();
+      const l = w.eval("vencOrdenados()");
+      if (l.length !== 2 || l[0].q !== 2 || l[1].q !== 6 || l[0].c !== cod) falla("Los vencimientos no se guardan bien u ordenados por fecha: " + JSON.stringify(l));
+      if (!/Cargado:.*\(2\)/.test(d.getElementById("venc-ya").textContent)) falla("El producto no muestra los vencimientos ya cargados");
+      if (d.getElementById("venc-cuenta").textContent !== "(2)") falla("El contador de vencimientos no se actualiza");
+      if (!/^1 vence pronto/.test(d.getElementById("venc-alerta").textContent)) falla("No avisa de los que vencen en 7 días o menos");
+      if (!/vence en 3 días/.test(d.getElementById("venc-lista").textContent)) falla("La lista no dice cuánto falta para vencer");
+      // Excel
+      let hoja = null;
+      const xr = w.XLSX.writeFile;
+      w.XLSX.writeFile = (wb) => (hoja = w.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }));
+      d.getElementById("venc-xlsx").click();
+      w.XLSX.writeFile = xr;
+      if (!hoja || hoja.length !== 3 || hoja[0][3] !== "Vence" || hoja[1][4] !== 2) falla("El Excel de vencimientos está mal: " + JSON.stringify(hoja && hoja.slice(0, 2)));
+      // Quitar vencidos solo saca los vencidos
+      w.eval('(() => { const l = vencLeer(); l.push({ c: "1", i: "", n: "VENCIDO DE PRUEBA", f: "' + fecha(-2) + '", q: 1, t: 1 }); vencGuardarLista(l); vencRender(); })()');
+      if (!/venció hace 2 días/.test(d.getElementById("venc-lista").textContent)) falla("No muestra los vencidos");
+      const cr = w.confirm;
+      w.confirm = () => true;
+      d.getElementById("venc-quitar-vencidos").click();
+      if (w.eval("vencLeer().length") !== 2) falla("Quitar los vencidos no saca solo los vencidos");
+      // El ✕ saca uno
+      d.querySelector("#venc-lista [data-vq]").click();
+      if (w.eval("vencLeer().length") !== 1) falla("El ✕ no saca el vencimiento");
+      d.getElementById("venc-vaciar").click();
+      w.confirm = cr;
+      if (w.eval("vencLeer().length") !== 0) falla("Vaciar no vacía los vencimientos");
+    }
+  } catch (e) {
+    falla("Falló la prueba de vencimientos: " + e.message);
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {
