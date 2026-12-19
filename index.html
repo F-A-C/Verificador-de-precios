@@ -229,6 +229,18 @@
           </div>
         </details>
 
+        <details id="venc-box" class="hidden oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <summary class="cursor-pointer text-sm font-bold text-slate-700">📅 Vencimientos <span id="venc-cuenta" class="text-slate-400 font-semibold">(0)</span> <span id="venc-alerta" class="hidden ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700"></span></summary>
+          <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "📅 Vencimiento" y cargá la fecha y cuántas unidades son. Se ordenan por fecha: primero las que vencen antes. Si lo volvés a contar otra semana, cargalo con la misma fecha: el Excel lo pone en la columna de esa semana (Semana 1 a 4).</p>
+          <label class="mt-2 block text-xs font-bold text-slate-700">Sucursal (para el Excel)<br/><input id="venc-sucursal" type="text" maxlength="40" placeholder="Ej.: 17 - Nombre de la sucursal" class="mt-1 w-full sm:w-72 border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white font-normal" /></label>
+          <div id="venc-lista" class="mt-2 text-xs sm:text-sm"></div>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button id="venc-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar Excel</button>
+            <button id="venc-quitar-vencidos" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Quitar los ya vencidos</button>
+            <button id="venc-vaciar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Vaciar lista</button>
+          </div>
+        </details>
+
         <div class="flex flex-wrap gap-2 oculto-cliente">
           <button id="btn-cuenta" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🧾 Cuenta rápida</button>
           <button id="btn-carteles" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">🖨 Imprimir carteles</button>
@@ -722,7 +734,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "51";
+    const APP_VERSION = "52";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1717,6 +1729,7 @@
           pinta();
         });
         resultCard.appendChild(fb);
+        if (isAdmin) resultCard.appendChild(vencBoton(hit.product));
       }
       if (hit && isAdmin) {
         const hp = historialDeProducto(hit.product);
@@ -2732,6 +2745,134 @@
         })
       );
     }
+    // ----- Vencimientos de productos (solo administrador) -----
+    const VENC_KEY = "verificador_vencimientos_v1";
+    function vencLeer() {
+      const l = leerJson(VENC_KEY, []);
+      return Array.isArray(l) ? l.filter((x) => x && x.c && /^\d{4}-\d{2}-\d{2}$/.test(x.f)) : [];
+    }
+    function vencGuardarLista(l) {
+      lsSet(VENC_KEY, JSON.stringify(l.slice(-1000)));
+    }
+    /** Días que faltan para la fecha (AAAA-MM-DD): 0 = hoy, negativo = ya venció. */
+    function vencDias(fecha) {
+      const [y, m, d] = fecha.split("-").map(Number);
+      const hoy = new Date();
+      return Math.round((new Date(y, m - 1, d).getTime() - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()) / 86400000);
+    }
+    const vencFechaAR = (fecha) => fecha.split("-").reverse().join("/");
+    const vencTexto = (dias) => (dias < 0 ? (dias === -1 ? "venció ayer" : "venció hace " + -dias + " días") : dias === 0 ? "vence hoy" : dias === 1 ? "vence mañana" : "vence en " + dias + " días");
+    /** Lista ordenada por fecha (la que vence antes primero). */
+    function vencOrdenados() {
+      return vencLeer().sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : a.t - b.t));
+    }
+    /** Semana del mes (1 a 4; del 29 en adelante cuenta como semana 4), como en la planilla de próximos a vencer. */
+    const vencSemana = (t = Date.now()) => Math.min(4, Math.ceil(new Date(t).getDate() / 7));
+    /** Cantidades contadas por semana: { "1": 15, "2": 12 }. */
+    const vencSemanas = (x) => (x.w && typeof x.w === "object" ? x.w : { [vencSemana(x.t)]: x.q });
+    const vencMismo = (p, fecha) => (x) => x.c === String(p.codigo_barras || "") && x.f === fecha;
+    /** Agrega un vencimiento. Si el producto ya está con esa fecha, actualiza la cantidad de esta semana. Devuelve un texto de error o "" si se guardó. */
+    function vencAgregar(p, fecha, cantidad) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || ""))) return "Elegí la fecha de vencimiento.";
+      const q = Number(cantidad);
+      if (!Number.isInteger(q) || q < 1) return "Poné cuántas unidades son (1 o más).";
+      const l = vencLeer();
+      const sem = vencSemana();
+      const ya = l.find(vencMismo(p, fecha));
+      if (ya) {
+        ya.w = { ...vencSemanas(ya), [sem]: q };
+        ya.q = q;
+      } else l.push({ c: String(p.codigo_barras || ""), i: String(p.codigo_interno || ""), n: String(p.nombre || "").slice(0, 60), f: fecha, q, w: { [sem]: q }, t: Date.now() });
+      vencGuardarLista(l);
+      vencRender();
+      return "";
+    }
+    const VENC_SUCURSAL_KEY = "verificador_sucursal_v1";
+    /** Filas del Excel con las columnas de la planilla de próximos a vencer. */
+    function vencFilasPlanilla(l) {
+      const suc = String(lsGet(VENC_SUCURSAL_KEY) || "").trim();
+      return [
+        ["Sucursal", "codigo scanner", "Codigo Interno", "Codigo Interno Proveedor", "Descripcion", "Descrip Sector", "Razon Social", "Fecha vto", "Semana 1", "Semana 2", "Semana 3", "Semana 4", "obs"],
+        ...l.map((x) => {
+          const p = products.find((y) => String(y.codigo_barras || "") === x.c) || {};
+          const w = vencSemanas(x);
+          const sem = (k) => (w[k] === undefined ? "" : w[k]);
+          return [suc, x.c, /^\d+$/.test(x.i) ? Number(x.i) : x.i, String(p.codigo_proveedor || "").trim(), String(p.nombre || x.n), String(p.sector || "").trim(), "", vencFechaAR(x.f), sem(1), sem(2), sem(3), sem(4), ""];
+        }),
+      ];
+    }
+    function vencRender() {
+      const box = document.getElementById("venc-lista");
+      if (!box) return;
+      document.getElementById("venc-box").classList.toggle("hidden", !isAdmin);
+      const l = vencOrdenados();
+      const pronto = l.filter((x) => vencDias(x.f) <= 7).length;
+      document.getElementById("venc-cuenta").textContent = "(" + l.length + ")";
+      const al = document.getElementById("venc-alerta");
+      al.textContent = pronto ? pronto + (pronto === 1 ? " vence pronto" : " vencen pronto") : "";
+      al.classList.toggle("hidden", !pronto);
+      al.title = "En 7 días o menos";
+      box.innerHTML = l.length
+        ? l
+            .map((x) => {
+              const d = vencDias(x.f);
+              const color = d < 0 ? "text-rose-700" : d <= 7 ? "text-amber-700" : "text-slate-500";
+              return `<div class="flex justify-between items-start gap-2 border-t border-slate-200 py-1.5"><span>${escapeHtml(x.n)} <span class="text-slate-400">${escapeHtml(x.i || x.c)}</span><br/><strong>${vencFechaAR(x.f)}</strong> · ${x.q} ${x.q === 1 ? "unidad" : "unidades"}${Object.keys(vencSemanas(x)).length > 1 ? " (" + Object.entries(vencSemanas(x)).map(([k, v]) => "sem. " + k + ": " + v).join(", ") + ")" : ""} · <span class="font-bold ${color}">${vencTexto(d)}</span></span><button type="button" data-vq="${x.t}" class="text-rose-600 font-bold cursor-pointer" aria-label="Sacar de la lista">✕</button></div>`;
+            })
+            .join("")
+        : '<p class="text-slate-400">Todavía no cargaste vencimientos.</p>';
+      box.querySelectorAll("[data-vq]").forEach((b) =>
+        b.addEventListener("click", () => {
+          vencGuardarLista(vencLeer().filter((x) => String(x.t) !== b.dataset.vq));
+          vencRender();
+        })
+      );
+    }
+    /** Botón "Vencimiento" de la tarjeta del producto, con el formulario de fecha y cantidad. */
+    function vencBoton(p) {
+      const cont = document.createElement("div");
+      cont.className = "mt-3 oculto-cliente";
+      const yaHay = () => vencLeer().filter((x) => x.c === String(p.codigo_barras || ""));
+      cont.innerHTML = `<button id="btn-venc" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">📅 Vencimiento</button>
+        <span id="venc-ya" class="ml-1 text-xs text-slate-500"></span>
+        <div id="venc-form" class="hidden mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2 text-left">
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="text-xs font-bold text-slate-700">Vence el<br/><input id="venc-fecha" type="date" class="mt-1 border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white" /></label>
+            <label class="text-xs font-bold text-slate-700">Cantidad<br/><input id="venc-cant" type="number" min="1" step="1" inputmode="numeric" value="1" class="mt-1 w-20 border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white" /></label>
+            <button id="venc-guardar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">Guardar</button>
+            <button id="venc-cancelar" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer">Cancelar</button>
+          </div>
+          <p id="venc-msg" class="text-xs font-bold"></p>
+        </div>`;
+      const q = (id) => cont.querySelector("#" + id);
+      const ya = () => {
+        const l = yaHay();
+        q("venc-ya").textContent = l.length ? "Cargado: " + l.map((x) => vencFechaAR(x.f) + " (" + x.q + ")").join(", ") : "";
+      };
+      ya();
+      q("btn-venc").addEventListener("click", () => {
+        q("venc-form").classList.toggle("hidden");
+        q("venc-msg").textContent = "";
+        if (!q("venc-form").classList.contains("hidden")) q("venc-fecha").focus();
+      });
+      q("venc-cancelar").addEventListener("click", () => q("venc-form").classList.add("hidden"));
+      q("venc-guardar").addEventListener("click", () => {
+        const repetido = vencLeer().some(vencMismo(p, q("venc-fecha").value));
+        const err = vencAgregar(p, q("venc-fecha").value, q("venc-cant").value);
+        const msg = q("venc-msg");
+        if (err) {
+          msg.className = "text-xs font-bold text-rose-700";
+          msg.textContent = err;
+          return;
+        }
+        msg.className = "text-xs font-bold text-emerald-700";
+        msg.textContent = (repetido ? "✓ Actualizado (semana " + vencSemana() + ")" : "✓ Guardado") + ": vence el " + vencFechaAR(q("venc-fecha").value) + ". Lo ves en 📅 Vencimientos.";
+        q("venc-fecha").value = "";
+        q("venc-cant").value = "1";
+        ya();
+      });
+      return cont;
+    }
     // ----- Avisos de precios raros al cargar el archivo del día (administrador) -----
     /** Ofertas de esos artículos más caras que el precio regular (error de carga). Con iguales = true, las que quedaron igual al regular (precio destacado). */
     function ofertasMasCaras(internos, iguales = false) {
@@ -3681,6 +3822,36 @@
       faltantesRender();
     });
     faltantesRender();
+    const vencSuc = document.getElementById("venc-sucursal");
+    vencSuc.value = lsGet(VENC_SUCURSAL_KEY) || "";
+    vencSuc.addEventListener("input", () => lsSet(VENC_SUCURSAL_KEY, vencSuc.value.trim()));
+    document.getElementById("venc-xlsx").addEventListener("click", () => {
+      const l = vencOrdenados();
+      if (typeof window.XLSX === "undefined" || !l.length) return;
+      const ws = window.XLSX.utils.aoa_to_sheet(vencFilasPlanilla(l));
+      // La fecha como fecha de Excel (se puede ordenar y filtrar)
+      l.forEach((x, k) => {
+        const [y, m, d] = x.f.split("-").map(Number);
+        ws[window.XLSX.utils.encode_cell({ r: k + 1, c: 7 })] = { t: "n", v: (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000, z: "dd/mm/yyyy" };
+      });
+      ws["!cols"] = [15, 17, 16, 26, 50, 30, 40, 12, 10, 10, 10, 10, 20].map((wch) => ({ wch }));
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, "Padron de Articulos");
+      window.XLSX.writeFile(wb, nombreArchivoHoy("vencimientos"));
+    });
+    document.getElementById("venc-quitar-vencidos").addEventListener("click", () => {
+      const l = vencLeer();
+      const n = l.filter((x) => vencDias(x.f) < 0).length;
+      if (!n || !window.confirm(`¿Sacar de la lista los ${n} productos que ya vencieron?`)) return;
+      vencGuardarLista(l.filter((x) => vencDias(x.f) >= 0));
+      vencRender();
+    });
+    document.getElementById("venc-vaciar").addEventListener("click", () => {
+      if (vencLeer().length && !window.confirm("¿Vaciar toda la lista de vencimientos?")) return;
+      lsRemove(VENC_KEY);
+      vencRender();
+    });
+    vencRender();
     window.addEventListener("online", actualizarOffline);
     window.addEventListener("offline", actualizarOffline);
     actualizarOffline();
@@ -5108,6 +5279,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 52, t: "Vencimientos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📅 Vencimiento\" y cargá la fecha y cuántas unidades son.", "En \"📅 Vencimientos\" (debajo de Faltantes) ves la lista ordenada por fecha, con aviso de los que vencen en 7 días o menos, y la bajás en Excel con el formato de la planilla de próximos a vencer (Semana 1 a 4).", "Si contás el mismo producto otra semana, cargalo con la misma fecha: se anota en la columna de esa semana."] },
       { v: 51, t: "Arreglar ofertas con precio raro", items: [], admin: ["En \"precio raro\", el botón \"= Poner precio regular\" deja la oferta al mismo precio que el regular (queda como precio destacado). También hay uno para hacerlo en todas, y se puede deshacer."] },
       { v: 50, t: "Editar desde las listas", items: [], admin: ["Las listas de precio raro, por vencer, futuras, empiezan pronto, combos y sin precio regular tienen el botón ✎ Editar en cada producto."] },
       { v: 49, t: "Avisos más claros al cargar los precios", items: [], admin: ["Al subir los precios del día, las ofertas que quedan iguales al regular ya no frenan la publicación: son precios destacados. Solo avisa y frena por las que quedan más caras.", "Un precio que cambia menos de un centavo ya no cuenta como cambio ni se agrega a carteles."] },
