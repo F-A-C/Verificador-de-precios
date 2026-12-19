@@ -722,7 +722,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "48";
+    const APP_VERSION = "49";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -2668,7 +2668,8 @@
       );
     }
     // ----- Avisos de precios raros al cargar el archivo del día (administrador) -----
-    function ofertasMasCaras(internos) {
+    /** Ofertas de esos artículos más caras que el precio regular (error de carga). Con iguales = true, las que quedaron igual al regular (precio destacado). */
+    function ofertasMasCaras(internos, iguales = false) {
       const q = new Set(internos.map((x) => String(x || "").trim()).filter(Boolean));
       const res = [];
       const vistos = new Set();
@@ -2677,7 +2678,10 @@
         if (!q.has(i) || vistos.has(i) || !tieneOferta(p)) return;
         const o = parseNumOrNull(p.precio_oferta);
         const r = parseNumOrNull(p.precio_regular);
-        if (o !== null && r !== null && o >= r) {
+        if (o === null || r === null) return;
+        // Iguales: menos de medio centavo de diferencia (lo mismo que se ve en pantalla)
+        const igual = Math.abs(o - r) < 0.005;
+        if (iguales ? igual : o > r && !igual) {
           vistos.add(i);
           res.push(p);
         }
@@ -4574,7 +4578,9 @@
         let registrado = false;
         objetivos.forEach((p) => {
           let cambio = false;
-          if (Number(p.precio_regular) !== r.precio) {
+          if (Number(p.precio_regular) !== r.precio && formatMoney(Number(p.precio_regular)) === formatMoney(r.precio)) {
+            p.precio_regular = r.precio;
+          } else if (Number(p.precio_regular) !== r.precio) {
             if (!registrado) {
               stats.cambios.push({ nombre: p.nombre, interno: p.codigo_interno, antes: p.precio_regular, despues: r.precio });
               registrado = true;
@@ -4674,7 +4680,9 @@
             );
           }
           const caras = ofertasMasCaras(stats.cambios.map((c) => c.interno));
-          if (caras.length) avisosPrecios.push(`<strong>${caras.length}</strong> ofertas quedaron más caras o iguales que el precio regular: ${escapeHtml(caras.slice(0, 3).map((p) => p.nombre).join("; "))}${caras.length > 3 ? "…" : ""}`);
+          if (caras.length) avisosPrecios.push(`<strong>${caras.length}</strong> ofertas quedaron MÁS CARAS que el precio regular (revisalas en el cuadro "precio raro"): ${escapeHtml(caras.slice(0, 3).map((p) => p.nombre).join("; "))}${caras.length > 3 ? "…" : ""}`);
+          const igualesReg = ofertasMasCaras(stats.cambios.map((c) => c.interno), true);
+          const igualesHtml = igualesReg.length ? `<br/>• <span id="precios-iguales"><strong>${igualesReg.length}</strong> ofertas quedaron iguales al precio regular: se muestran como precio destacado, está bien (${escapeHtml(igualesReg.slice(0, 3).map((p) => p.nombre).join("; "))}${igualesReg.length > 3 ? "…" : ""})</span>` : "";
           if (stats.sinPrecio) avisosPrecios.push(`<strong>${stats.sinPrecio}</strong> filas sin un precio válido (se ignoraron)`);
           if (noEsHoy) avisosPrecios.push("la fecha del archivo no es la de hoy");
           priceFeedback.innerHTML = `
@@ -4688,6 +4696,7 @@
                 ? `<br/>• <strong>${stats.noEncontrados.length}</strong> no están en el catálogo (se ignoraron): ${escapeHtml(stats.noEncontrados.slice(0, 5).join(", "))}${stats.noEncontrados.length > 5 ? "…" : ""}`
                 : ""
             }
+            ${igualesHtml}
             ${fechaHtml}
             ${lineas ? `<ul class="list-disc pl-5 mt-1.5 text-slate-700">${lineas}${resto > 0 ? `<li>y ${resto} cambios de precio más</li>` : ""}</ul>` : ""}
             ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
@@ -5034,6 +5043,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 49, t: "Avisos más claros al cargar los precios", items: [], admin: ["Al subir los precios del día, las ofertas que quedan iguales al regular ya no frenan la publicación: son precios destacados. Solo avisa y frena por las que quedan más caras.", "Un precio que cambia menos de un centavo ya no cuenta como cambio ni se agrega a carteles."] },
       { v: 48, t: "Resumen con cuadros y casillas", items: [], admin: ["Todas las listas del resumen son cuadros con su cantidad: sin código interno, duplicados, precio raro, temas para revisar, sectores y ofertas para WhatsApp.", "Las listas tienen casillas para ir marcando lo que ya revisaste, con \"Marcar todos\" y \"Desmarcar\". Quedan guardadas en el celular."] },
       { v: 47, t: "Micrófono: avisa qué pasa", items: ["Al buscar hablando, la app dice \"Escuchando…\" y, si el micrófono no funciona, explica por qué y qué hacer."], admin: [] },
       { v: 46, t: "Cuenta guardada, búsqueda por voz y letra grande", items: ["La cuenta rápida queda guardada aunque se cierre la app, hasta tocar Vaciar.", "Botón 🎤 al lado del buscador para buscar hablando.", "Botón \"Letra grande\" para agrandar los textos."], admin: ["Después de publicar, la app revisa que la página muestre el catálogo nuevo y avisa si GitHub falló.", "En \"Posibles duplicados\" y \"Sin código interno\" se puede borrar el producto.", "Buscador y vista de tarjetas en las ofertas vigentes y en la tabla del catálogo."] },
