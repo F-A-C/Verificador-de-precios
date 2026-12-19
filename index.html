@@ -580,7 +580,7 @@
           <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
             Cargá el Excel del padrón (por ejemplo, la planilla de próximos a vencer). Se buscan por el encabezado las columnas
             <strong>codigo scanner</strong>, <strong>Codigo Interno</strong>, <strong>Codigo Interno Proveedor</strong>, <strong>Descrip Sector</strong> y <strong>Razon Social</strong>.
-            Completa esos datos en los productos que ya están en el catálogo: no cambia precios ni ofertas, ni agrega productos.
+            Completa esos datos en los productos que ya están en el catálogo, buscándolos por código interno (por código de barras solo si falta el interno): no cambia precios ni ofertas, ni agrega productos.
           </p>
         </div>
         <input
@@ -1739,7 +1739,7 @@
         const fb = document.createElement("button");
         fb.type = "button";
         fb.id = "btn-faltante";
-        const ya = () => faltantesLeer().some((x) => x.c === hit.product.codigo_barras);
+        const ya = () => faltantesLeer().some((x) => mismoArticulo(x, hit.product));
         const pinta = () => {
           fb.className = "mt-4 mr-2 px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer " + (ya() ? "bg-rose-600 text-white border-rose-600" : "bg-white border-slate-300 text-rose-700 hover:bg-rose-50");
           fb.textContent = ya() ? "✓ Falta en góndola (tocá para sacar)" : "⚠ Falta en góndola";
@@ -2734,6 +2734,15 @@
     }
     // ----- Faltantes en góndola (para todos) -----
     const FALTANTES_KEY = "verificador_faltantes_v1";
+    /** Código interno sin espacios ni ceros adelante, para comparar. */
+    const internoDe = (v) => String(v ?? "").trim().replace(/^0+(?=\d)/, "");
+    /** ¿El registro guardado (x.i = código interno, x.c = código de barras) es del mismo artículo que p? Se compara por código interno; por código de barras solo si falta el interno. */
+    const mismoArticulo = (x, p) => {
+      const i = internoDe(p.codigo_interno);
+      return i && internoDe(x.i) ? internoDe(x.i) === i : x.c === String(p.codigo_barras || "");
+    };
+    /** Producto del catálogo de un registro guardado: por código interno y, si no, por código de barras. */
+    const productoDeRegistro = (x) => (internoDe(x.i) && products.find((y) => internoDe(y.codigo_interno) === internoDe(x.i))) || products.find((y) => String(y.codigo_barras || "") === x.c);
     function faltantesLeer() {
       try {
         const l = JSON.parse(lsGet(FALTANTES_KEY) || "[]");
@@ -2744,7 +2753,7 @@
     }
     function faltantesToggle(p) {
       const l = faltantesLeer();
-      const k = l.findIndex((x) => x.c === p.codigo_barras);
+      const k = l.findIndex((x) => mismoArticulo(x, p));
       if (k >= 0) l.splice(k, 1);
       else l.push({ c: p.codigo_barras, i: String(p.codigo_interno || ""), n: String(p.nombre || "").slice(0, 60), t: Date.now() });
       lsSet(FALTANTES_KEY, JSON.stringify(l.slice(-500)));
@@ -2791,7 +2800,7 @@
     const vencSemana = (t = Date.now()) => Math.min(4, Math.ceil(new Date(t).getDate() / 7));
     /** Cantidades contadas por semana: { "1": 15, "2": 12 }. */
     const vencSemanas = (x) => (x.w && typeof x.w === "object" ? x.w : { [vencSemana(x.t)]: x.q });
-    const vencMismo = (p, fecha) => (x) => x.c === String(p.codigo_barras || "") && x.f === fecha;
+    const vencMismo = (p, fecha) => (x) => mismoArticulo(x, p) && x.f === fecha;
     /** Agrega un vencimiento. Si el producto ya está con esa fecha, actualiza la cantidad de esta semana. Devuelve un texto de error o "" si se guardó. */
     function vencAgregar(p, fecha, cantidad) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || ""))) return "Elegí la fecha de vencimiento.";
@@ -2815,7 +2824,7 @@
       return [
         ["Sucursal", "codigo scanner", "Codigo Interno", "Codigo Interno Proveedor", "Descripcion", "Descrip Sector", "Razon Social", "Fecha vto", "Semana 1", "Semana 2", "Semana 3", "Semana 4", "obs"],
         ...l.map((x) => {
-          const p = products.find((y) => String(y.codigo_barras || "") === x.c) || {};
+          const p = productoDeRegistro(x) || {};
           const w = vencSemanas(x);
           const sem = (k) => (w[k] === undefined ? "" : w[k]);
           return [suc, x.c, /^\d+$/.test(x.i) ? Number(x.i) : x.i, String(p.codigo_proveedor || "").trim(), String(p.nombre || x.n), String(p.sector || "").trim(), String(p.razon_social || "").trim(), vencFechaAR(x.f), sem(1), sem(2), sem(3), sem(4), ""];
@@ -2853,7 +2862,7 @@
     function vencBoton(p) {
       const cont = document.createElement("div");
       cont.className = "mt-3 oculto-cliente";
-      const yaHay = () => vencLeer().filter((x) => x.c === String(p.codigo_barras || ""));
+      const yaHay = () => vencLeer().filter((x) => mismoArticulo(x, p));
       cont.innerHTML = `<button id="btn-venc" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">📅 Vencimiento</button>
         <span id="venc-ya" class="ml-1 text-xs text-slate-500"></span>
         <div id="venc-form" class="hidden mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2 text-left">
@@ -5037,8 +5046,8 @@
         if (!barras && !interno) return;
         st.filas++;
         const datos = { sector: celda(fila, col.sector), razon_social: celda(fila, col.razon), codigo_proveedor: celda(fila, col.proveedor) };
-        // El producto con ese código de barras y todos los del mismo código interno (otros códigos de barras del artículo)
-        const destino = new Set([...(porBarras.get(padronSinCeros(barras)) || []), ...(porInterno.get(padronSinCeros(interno)) || [])]);
+        // Por código interno (todos los códigos de barras del artículo). Por código de barras solo si la fila no trae un interno que esté en el catálogo.
+        const destino = new Set(porInterno.get(padronSinCeros(interno)) || porBarras.get(padronSinCeros(barras)) || []);
         if (!destino.size) {
           st.sinCatalogo++;
           if (st.noEncontrados.length < 5) st.noEncontrados.push(barras || interno);
@@ -5422,7 +5431,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
-      { v: 53, t: "Cargar el padrón de artículos", items: [], admin: ["Nuevo en Administrar: \"Cargar padrón de artículos\". Subís el Excel del padrón (por ejemplo, la planilla de próximos a vencer) y los productos del catálogo quedan con su sector, razón social y código de proveedor. No cambia precios ni ofertas.", "El Excel de vencimientos sale con el sector, la razón social y el código de proveedor completos."] },
+      { v: 53, t: "Cargar el padrón de artículos", items: [], admin: ["Nuevo en Administrar: \"Cargar padrón de artículos\". Subís el Excel del padrón (por ejemplo, la planilla de próximos a vencer) y los productos del catálogo quedan con su sector, razón social y código de proveedor. No cambia precios ni ofertas.", "El Excel de vencimientos sale con el sector, la razón social y el código de proveedor completos.", "Vencimientos y faltantes van por código interno: si el artículo tiene varios códigos de barras, cualquiera de ellos muestra lo ya cargado."] },
       { v: 52, t: "Vencimientos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📅 Vencimiento\" y cargá la fecha y cuántas unidades son.", "En \"📅 Vencimientos\" (debajo de Faltantes) ves la lista ordenada por fecha, con aviso de los que vencen en 7 días o menos, y la bajás en Excel con el formato de la planilla de próximos a vencer (Semana 1 a 4).", "Si contás el mismo producto otra semana, cargalo con la misma fecha: se anota en la columna de esa semana."] },
       { v: 51, t: "Arreglar ofertas con precio raro", items: [], admin: ["En \"precio raro\", el botón \"= Poner precio regular\" deja la oferta al mismo precio que el regular (queda como precio destacado). También hay uno para hacerlo en todas, y se puede deshacer."] },
       { v: 50, t: "Editar desde las listas", items: [], admin: ["Las listas de precio raro, por vencer, futuras, empiezan pronto, combos y sin precio regular tienen el botón ✎ Editar en cada producto."] },

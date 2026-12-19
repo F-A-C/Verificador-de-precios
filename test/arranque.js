@@ -1075,7 +1075,11 @@ async function probar(nombre, hash, esperaAdmin, base) {
       { ...PRODUCT_SHAPE, codigo_barras: "9990000000701", codigo_interno: "999701", nombre: "PADRON A DE PRUEBA", precio_regular: 100 },
       { ...PRODUCT_SHAPE, codigo_barras: "9990000000702", codigo_interno: "999702", nombre: "PADRON B DE PRUEBA", precio_regular: 200, sector: "VIEJO" },
       { ...PRODUCT_SHAPE, codigo_barras: "9990000000703", codigo_interno: "999702", nombre: "PADRON C DE PRUEBA", precio_regular: 200 },
-      { ...PRODUCT_SHAPE, codigo_barras: "9990000000704", codigo_interno: "999704", nombre: "PADRON D DE PRUEBA", precio_regular: 300, sector: "QUEDA" })`);
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000704", codigo_interno: "999704", nombre: "PADRON D DE PRUEBA", precio_regular: 300, sector: "QUEDA" },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000705", codigo_interno: "999705", nombre: "PADRON E DE PRUEBA", precio_regular: 300 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000706", codigo_interno: "999706", nombre: "PADRON F DE PRUEBA", precio_regular: 300 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000707", codigo_interno: "999707", nombre: "PADRON G DE PRUEBA", precio_regular: 300 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000708", codigo_interno: "0999707", nombre: "PADRON H DE PRUEBA", precio_regular: 300 })`);
     const subir = async (filas) => {
       const fb = d.getElementById("padron-feedback");
       fb.textContent = "";
@@ -1096,6 +1100,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       ["SUC", "9990000000701     ", 999701, "P701     ", "PADRON A", "BEBIDAS     ", "PROVEEDOR  DE PRUEBA SA   ", ""],
       ["SUC", "", 999702, "", "PADRON B", "LIMPIEZA", "", ""],
       ["SUC", "9990000000704", 999704, "", "PADRON D", "", "", ""],
+      ["SUC", "9990000000705", 999706, "", "CODIGO DE BARRAS DE OTRO", "FIAMBRERIA", "", ""],
       ["SUC", "9990000000799", 999799, "", "NO ESTA", "BEBIDAS", "", ""]
     ]);
     const p = (c) => w.eval(`JSON.stringify(products.find((x) => x.codigo_barras === "${c}"))`);
@@ -1104,13 +1109,37 @@ async function probar(nombre, hash, esperaAdmin, base) {
     if (B.sector !== "LIMPIEZA" || C.sector !== "LIMPIEZA") falla("El padrón no completó por código interno a todos los productos del artículo");
     if (D.sector !== "QUEDA") falla("Una celda vacía del padrón borró el sector");
     if (A.precio_regular !== 100) falla("El padrón cambió el precio");
-    if (!/3 productos completados/.test(txt) || !/1 filas del padrón no están/.test(txt)) falla("El resumen del padrón está mal: " + txt);
+    if (JSON.parse(p("9990000000706")).sector !== "FIAMBRERIA" || JSON.parse(p("9990000000705")).sector) falla("El padrón no busca primero por código interno");
+    if (!/4 productos completados/.test(txt) || !/1 filas del padrón no están/.test(txt)) falla("El resumen del padrón está mal: " + txt);
     if (!w.localStorage.getItem("verificador_precios_productos_v2").includes("PROVEEDOR DE PRUEBA SA")) falla("El padrón no quedó guardado en el celular");
     if (w.eval("JSON.stringify(buildSharedPayload(products))").includes("PROVEEDOR DE PRUEBA SA")) falla("La razón social se publicaría");
     const fila = w.eval(`vencFilasPlanilla([{ c: "9990000000701", i: "999701", n: "PADRON A", f: "2027-01-10", q: 3, w: { 1: 3 }, t: 1 }])[1]`);
     if (fila[3] !== "P701" || fila[5] !== "BEBIDAS" || fila[6] !== "PROVEEDOR DE PRUEBA SA") falla("El Excel de vencimientos no usa los datos del padrón: " + JSON.stringify(fila));
+    const fila2 = w.eval(`vencFilasPlanilla([{ c: "1234", i: "999701", n: "PADRON A", f: "2027-01-10", q: 3, w: { 1: 3 }, t: 1 }])[1]`);
+    if (fila2[5] !== "BEBIDAS") falla("El Excel de vencimientos no busca el producto por código interno: " + JSON.stringify(fila2));
     const otra = await subir([["codigo scanner", "Descrip Sector"], ["9990000000701", "BEBIDAS"]]);
     if (!/0 productos completados/.test(otra)) falla("Volver a cargar el mismo padrón cuenta cambios: " + otra);
+    // Vencimientos y faltantes van por código interno: otro código de barras del mismo artículo los muestra
+    w.eval("lsRemove('verificador_vencimientos_v1'); lsRemove('verificador_faltantes_v1'); vencRender(); faltantesRender()");
+    const ver = (c) => {
+      d.getElementById("search-input").value = c;
+      d.getElementById("search-form").dispatchEvent(new w.Event("submit", { cancelable: true }));
+    };
+    ver("9990000000707");
+    d.getElementById("btn-faltante").click();
+    d.getElementById("venc-fecha").value = "2027-03-01";
+    d.getElementById("venc-cant").value = "4";
+    d.getElementById("venc-guardar").click();
+    ver("9990000000708");
+    if (!/✓ Falta en góndola/.test(d.getElementById("btn-faltante").textContent)) falla("Faltantes no reconoce otro código de barras del mismo código interno");
+    if (!/01\/03\/2027 \(4\)/.test(d.getElementById("venc-ya").textContent)) falla("Vencimientos no muestra lo cargado con otro código de barras del mismo código interno");
+    d.getElementById("venc-fecha").value = "2027-03-01";
+    d.getElementById("venc-cant").value = "2";
+    d.getElementById("venc-guardar").click();
+    if (w.eval("vencLeer().length") !== 1 || w.eval("vencLeer()[0].q") !== 2) falla("El mismo código interno y fecha con otro código de barras se duplicó en vencimientos");
+    d.getElementById("btn-faltante").click();
+    if (w.eval("faltantesLeer().length") !== 0) falla("No se puede sacar el faltante desde otro código de barras del mismo artículo");
+    w.eval("lsRemove('verificador_vencimientos_v1'); vencRender()");
   } catch (e) {
     falla("Falló la prueba del padrón: " + e.message);
   }
