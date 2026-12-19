@@ -573,6 +573,27 @@
         </div>
       </section>
 
+      <!-- Padrón de artículos: sector, razón social y código de proveedor -->
+      <section id="padron-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar padrón de artículos</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Cargá el Excel del padrón (por ejemplo, la planilla de próximos a vencer). Se buscan por el encabezado las columnas
+            <strong>codigo scanner</strong>, <strong>Codigo Interno</strong>, <strong>Codigo Interno Proveedor</strong>, <strong>Descrip Sector</strong> y <strong>Razon Social</strong>.
+            Completa esos datos en los productos que ya están en el catálogo, buscándolos por código interno (por código de barras solo si falta el interno): no cambia precios ni ofertas, ni agrega productos.
+          </p>
+        </div>
+        <input
+          id="padron-file-input"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer"
+        />
+        <div id="padron-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          Listo para cargar el padrón.
+        </div>
+      </section>
+
       <!-- Alta o edición manual de producto -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
         <div class="flex items-center justify-between gap-2">
@@ -734,7 +755,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "52";
+    const APP_VERSION = "53";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1718,7 +1739,7 @@
         const fb = document.createElement("button");
         fb.type = "button";
         fb.id = "btn-faltante";
-        const ya = () => faltantesLeer().some((x) => x.c === hit.product.codigo_barras);
+        const ya = () => faltantesLeer().some((x) => mismoArticulo(x, hit.product));
         const pinta = () => {
           fb.className = "mt-4 mr-2 px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer " + (ya() ? "bg-rose-600 text-white border-rose-600" : "bg-white border-slate-300 text-rose-700 hover:bg-rose-50");
           fb.textContent = ya() ? "✓ Falta en góndola (tocá para sacar)" : "⚠ Falta en góndola";
@@ -2713,6 +2734,15 @@
     }
     // ----- Faltantes en góndola (para todos) -----
     const FALTANTES_KEY = "verificador_faltantes_v1";
+    /** Código interno sin espacios ni ceros adelante, para comparar. */
+    const internoDe = (v) => String(v ?? "").trim().replace(/^0+(?=\d)/, "");
+    /** ¿El registro guardado (x.i = código interno, x.c = código de barras) es del mismo artículo que p? Se compara por código interno; por código de barras solo si falta el interno. */
+    const mismoArticulo = (x, p) => {
+      const i = internoDe(p.codigo_interno);
+      return i && internoDe(x.i) ? internoDe(x.i) === i : x.c === String(p.codigo_barras || "");
+    };
+    /** Producto del catálogo de un registro guardado: por código interno y, si no, por código de barras. */
+    const productoDeRegistro = (x) => (internoDe(x.i) && products.find((y) => internoDe(y.codigo_interno) === internoDe(x.i))) || products.find((y) => String(y.codigo_barras || "") === x.c);
     function faltantesLeer() {
       try {
         const l = JSON.parse(lsGet(FALTANTES_KEY) || "[]");
@@ -2723,7 +2753,7 @@
     }
     function faltantesToggle(p) {
       const l = faltantesLeer();
-      const k = l.findIndex((x) => x.c === p.codigo_barras);
+      const k = l.findIndex((x) => mismoArticulo(x, p));
       if (k >= 0) l.splice(k, 1);
       else l.push({ c: p.codigo_barras, i: String(p.codigo_interno || ""), n: String(p.nombre || "").slice(0, 60), t: Date.now() });
       lsSet(FALTANTES_KEY, JSON.stringify(l.slice(-500)));
@@ -2770,7 +2800,7 @@
     const vencSemana = (t = Date.now()) => Math.min(4, Math.ceil(new Date(t).getDate() / 7));
     /** Cantidades contadas por semana: { "1": 15, "2": 12 }. */
     const vencSemanas = (x) => (x.w && typeof x.w === "object" ? x.w : { [vencSemana(x.t)]: x.q });
-    const vencMismo = (p, fecha) => (x) => x.c === String(p.codigo_barras || "") && x.f === fecha;
+    const vencMismo = (p, fecha) => (x) => mismoArticulo(x, p) && x.f === fecha;
     /** Agrega un vencimiento. Si el producto ya está con esa fecha, actualiza la cantidad de esta semana. Devuelve un texto de error o "" si se guardó. */
     function vencAgregar(p, fecha, cantidad) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || ""))) return "Elegí la fecha de vencimiento.";
@@ -2794,10 +2824,10 @@
       return [
         ["Sucursal", "codigo scanner", "Codigo Interno", "Codigo Interno Proveedor", "Descripcion", "Descrip Sector", "Razon Social", "Fecha vto", "Semana 1", "Semana 2", "Semana 3", "Semana 4", "obs"],
         ...l.map((x) => {
-          const p = products.find((y) => String(y.codigo_barras || "") === x.c) || {};
+          const p = productoDeRegistro(x) || {};
           const w = vencSemanas(x);
           const sem = (k) => (w[k] === undefined ? "" : w[k]);
-          return [suc, x.c, /^\d+$/.test(x.i) ? Number(x.i) : x.i, String(p.codigo_proveedor || "").trim(), String(p.nombre || x.n), String(p.sector || "").trim(), "", vencFechaAR(x.f), sem(1), sem(2), sem(3), sem(4), ""];
+          return [suc, x.c, /^\d+$/.test(x.i) ? Number(x.i) : x.i, String(p.codigo_proveedor || "").trim(), String(p.nombre || x.n), String(p.sector || "").trim(), String(p.razon_social || "").trim(), vencFechaAR(x.f), sem(1), sem(2), sem(3), sem(4), ""];
         }),
       ];
     }
@@ -2832,7 +2862,7 @@
     function vencBoton(p) {
       const cont = document.createElement("div");
       cont.className = "mt-3 oculto-cliente";
-      const yaHay = () => vencLeer().filter((x) => x.c === String(p.codigo_barras || ""));
+      const yaHay = () => vencLeer().filter((x) => mismoArticulo(x, p));
       cont.innerHTML = `<button id="btn-venc" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">📅 Vencimiento</button>
         <span id="venc-ya" class="ml-1 text-xs text-slate-500"></span>
         <div id="venc-form" class="hidden mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2 text-left">
@@ -4465,11 +4495,12 @@
       return btoa(bin);
     }
 
-    /** Arma el contenido a publicar. No incluye el código de proveedor. */
+    /** Arma el contenido a publicar. No incluye el código de proveedor ni la razón social. */
     function buildSharedPayload(list) {
       const productos = list.map((p) => {
         const c = compactProduct(p);
         delete c.codigo_proveedor;
+        delete c.razon_social;
         return c;
       });
       return { version: 1, actualizado: new Date().toISOString(), total: productos.length, productos };
@@ -4750,7 +4781,7 @@
       // Productos del catálogo agrupados por código interno (un artículo puede tener varios códigos de barras)
       const porInterno = new Map();
       products.forEach((p) => {
-        const k = String(p.codigo_interno ?? "").trim();
+        const k = internoDe(p.codigo_interno);
         if (!k) return;
         if (!porInterno.has(k)) porInterno.set(k, []);
         porInterno.get(k).push(p);
@@ -4765,8 +4796,8 @@
         }
         const candidatos = [...codeCandidates(r.codBarras), r.codInterno].filter(Boolean);
         const hit = findProduct(candidatos, false);
-        const internoHit = hit ? String(hit.product.codigo_interno ?? "").trim() : "";
-        const interno = internoHit || r.codInterno;
+        const internoHit = hit ? internoDe(hit.product.codigo_interno) : "";
+        const interno = internoHit || internoDe(r.codInterno);
         const clave = interno ? "i:" + interno : "b:" + (r.codBarras || r.nombre);
         if (!grupos.has(clave)) grupos.set(clave, { interno, filas: [], hit: null });
         const g = grupos.get(clave);
@@ -4966,6 +4997,127 @@
     });
 
     // =========================================================================
+    // PADRÓN DE ARTÍCULOS: sector, razón social y código de proveedor
+    // =========================================================================
+    const padronLimpio = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
+    const padronSinCeros = (c) => padronLimpio(c).replace(/^0+(?=\d)/, "");
+    /** Busca la fila de encabezados (en las primeras 10) y la posición de cada columna. Devuelve null si no la encuentra. */
+    function padronColumnas(filas) {
+      const nombres = {
+        barras: ["codigo scanner", "codigo de barras", "codigo barras", "cod. barras", "cod barras", "ean"],
+        interno: ["codigo interno", "cod. int.", "cod. interno", "cod interno"],
+        proveedor: ["codigo interno proveedor", "codigo proveedor", "codigo de proveedor", "cod. proveedor", "cod proveedor"],
+        sector: ["descrip sector", "descripcion sector", "sector"],
+        razon: ["razon social"]
+      };
+      for (let r = 0; r < Math.min(10, filas.length); r++) {
+        const cab = (filas[r] || []).map((c) => normalizeText(padronLimpio(c)));
+        const col = {};
+        Object.entries(nombres).forEach(([k, ns]) => (col[k] = cab.findIndex((c) => ns.includes(c))));
+        if ((col.barras >= 0 || col.interno >= 0) && (col.sector >= 0 || col.razon >= 0 || col.proveedor >= 0)) return { fila: r, col };
+      }
+      return null;
+    }
+    /**
+     * Completa sector, razón social y código de proveedor de los productos del catálogo (modifica `products`).
+     * Busca por código de barras y, si no está, por código interno. No agrega productos ni toca precios.
+     */
+    function aplicarPadron(filas) {
+      const enc = padronColumnas(filas);
+      if (!enc) return null;
+      const { col } = enc;
+      const porBarras = new Map();
+      const porInterno = new Map();
+      const agregar = (m, k, p) => {
+        if (!k) return;
+        if (!m.has(k)) m.set(k, []);
+        m.get(k).push(p);
+      };
+      products.forEach((p) => {
+        agregar(porBarras, padronSinCeros(p.codigo_barras), p);
+        agregar(porInterno, padronSinCeros(p.codigo_interno), p);
+      });
+      const st = { filas: 0, productos: 0, sector: 0, razon: 0, proveedor: 0, sinCatalogo: 0, noEncontrados: [] };
+      const tocados = new Set();
+      const celda = (fila, c) => (c >= 0 ? padronLimpio(fila[c]) : "");
+      filas.slice(enc.fila + 1).forEach((fila) => {
+        const barras = celda(fila, col.barras);
+        const interno = celda(fila, col.interno);
+        if (!barras && !interno) return;
+        st.filas++;
+        const datos = { sector: celda(fila, col.sector), razon_social: celda(fila, col.razon), codigo_proveedor: celda(fila, col.proveedor) };
+        // Por código interno (todos los códigos de barras del artículo). Por código de barras solo si la fila no trae un interno que esté en el catálogo.
+        const destino = new Set(porInterno.get(padronSinCeros(interno)) || porBarras.get(padronSinCeros(barras)) || []);
+        if (!destino.size) {
+          st.sinCatalogo++;
+          if (st.noEncontrados.length < 5) st.noEncontrados.push(barras || interno);
+          return;
+        }
+        destino.forEach((p) => {
+          let cambio = false;
+          [["sector", "sector"], ["razon_social", "razon"], ["codigo_proveedor", "proveedor"]].forEach(([campo, cuenta]) => {
+            if (datos[campo] && padronLimpio(p[campo]) !== datos[campo]) {
+              p[campo] = datos[campo];
+              st[cuenta]++;
+              cambio = true;
+            }
+          });
+          if (cambio && !tocados.has(p)) {
+            tocados.add(p);
+            st.productos++;
+          }
+        });
+      });
+      return st;
+    }
+    const padronFeedback = document.getElementById("padron-feedback");
+    document.getElementById("padron-file-input").addEventListener("change", (e) => {
+      const input = e.target;
+      const file = input.files?.[0];
+      if (!file) return;
+      if (typeof window.XLSX === "undefined") {
+        padronFeedback.textContent = "No se pudo cargar SheetJS (XLSX) para leer el archivo.";
+        return;
+      }
+      padronFeedback.textContent = "Leyendo el padrón...";
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const wb = window.XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
+          const filas = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: true });
+          const copia = tomarRespaldo();
+          const st = aplicarPadron(filas);
+          if (!st) {
+            padronFeedback.innerHTML = '<strong class="text-rose-700">No se encontraron los encabezados.</strong> La primera hoja tiene que tener una columna "codigo scanner" o "Codigo Interno", y al menos una de "Descrip Sector", "Razon Social" o "Codigo Interno Proveedor".';
+            return;
+          }
+          const guardado = st.productos ? saveProducts(products) : true;
+          if (st.productos) {
+            confirmarRespaldo(copia, "cargar el padrón de artículos");
+            renderCatalogTable();
+            renderQuickSamples();
+            refreshPublishUI();
+          }
+          const nf = st.sinCatalogo;
+          padronFeedback.innerHTML = `
+            <strong>Padrón cargado (${escapeHtml(file.name)}):</strong> ${st.filas} filas leídas.<br/>
+            • <strong>${st.productos}</strong> productos completados o corregidos${st.productos ? `: ${st.sector} con sector, ${st.razon} con razón social, ${st.proveedor} con código de proveedor` : " (ya estaban al día)"}.
+            ${nf ? `<br/>• <strong>${nf}</strong> filas del padrón no están en el catálogo (se ignoraron): ${escapeHtml(st.noEncontrados.slice(0, 5).join(", "))}${nf > 5 ? "…" : ""}` : ""}
+            ${st.productos && st.sector ? "<br/>Para que todos vean el sector, el catálogo se tiene que publicar (si no se publica solo, tocá <strong>Publicar catálogo</strong>)." : ""}
+            ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
+          `;
+          if (st.sector) autoPublish(padronFeedback);
+        } catch (err) {
+          console.error("Error leyendo el padrón:", err);
+          padronFeedback.textContent = "Error al leer el archivo del padrón. Verificá que sea un Excel.";
+        } finally {
+          input.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    // =========================================================================
     // CARGAR SOLO LAS OFERTAS (4 hojas)
     // =========================================================================
     const offersFileInput = document.getElementById("offers-file-input");
@@ -5025,8 +5177,9 @@
         porCodigo.set(k, porCodigo.has(k) ? mergeProducts(porCodigo.get(k), it) : it);
       });
 
-      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, quitadas: 0, total: porCodigo.size };
+      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, quitadas: 0, otrosCodigos: 0, total: porCodigo.size };
       const tocados = new Set();
+      const hits = [];
 
       porCodigo.forEach((item) => {
         const candidatos = [...codeCandidates(item.codigo_barras), item.codigo_interno].filter(Boolean);
@@ -5044,7 +5197,10 @@
           return;
         }
 
-        const p = hit.product;
+        hits.push({ item, p: hit.product });
+      });
+
+      const aplicar = (p, item) => {
         tocados.add(p);
         const antes = compactProduct(p);
         OFFER_FIELDS.forEach((f) => {
@@ -5056,6 +5212,22 @@
         if (!(Number(p.precio_regular) > 0) && item.precio_regular > 0) p.precio_regular = item.precio_regular;
         if (sameProduct(antes, p)) stats.sinCambios++;
         else stats.actualizados++;
+      };
+      // La oferta va por código interno: los otros códigos de barras del artículo que no vienen en el archivo
+      // reciben la misma oferta (si varias filas son del mismo artículo, gana la vigente y la más barata).
+      const porArticulo = new Map();
+      hits.forEach(({ item, p }) => {
+        if (p.es_combo || item.es_combo) return;
+        const i = internoDe(p.codigo_interno || item.codigo_interno);
+        if (i) porArticulo.set(i, porArticulo.has(i) ? mergeProducts(porArticulo.get(i), item) : item);
+      });
+      hits.forEach(({ item, p }) => aplicar(p, item));
+      products.forEach((p) => {
+        if (tocados.has(p) || p.es_combo) return;
+        const item = porArticulo.get(internoDe(p.codigo_interno));
+        if (!item) return;
+        aplicar(p, item);
+        stats.otrosCodigos++;
       });
 
       if (clearOthers) {
@@ -5130,6 +5302,7 @@
             <strong>${stats.sinCambios}</strong> sin cambios${stats.nuevos ? ` · <strong>${stats.nuevos}</strong> productos nuevos` : ""}${
               stats.quitadas ? ` · <strong>${stats.quitadas}</strong> ofertas anteriores quitadas` : ""
             }
+            ${stats.otrosCodigos ? `<br/>• <strong>${stats.otrosCodigos}</strong> códigos de barras más recibieron la oferta de su artículo (mismo código interno)` : ""}
             ${vencidas ? `<br/><span class="font-bold text-amber-700">⚠ ${vencidas} filas del archivo ya tienen la oferta vencida (según su fecha "Hasta").</span>` : ""}
             ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
             ${avisosHtml(avisos, "<p class='mt-1'>No se publicó automáticamente. Si el archivo está bien, publicá con el botón <strong>Publicar catálogo</strong>.</p>")}
@@ -5279,6 +5452,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 53, t: "Cargar el padrón de artículos", items: [], admin: ["Nuevo en Administrar: \"Cargar padrón de artículos\". Subís el Excel del padrón (por ejemplo, la planilla de próximos a vencer) y los productos del catálogo quedan con su sector, razón social y código de proveedor. No cambia precios ni ofertas.", "El Excel de vencimientos sale con el sector, la razón social y el código de proveedor completos.", "Vencimientos y faltantes van por código interno: si el artículo tiene varios códigos de barras, cualquiera de ellos muestra lo ya cargado.", "Las ofertas van por código interno: al cargar el Excel de ofertas, todos los códigos de barras del artículo reciben la oferta, aunque el archivo traiga uno solo. Volvé a cargar el Excel de ofertas para corregir los que quedaron sin oferta."] },
       { v: 52, t: "Vencimientos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📅 Vencimiento\" y cargá la fecha y cuántas unidades son.", "En \"📅 Vencimientos\" (debajo de Faltantes) ves la lista ordenada por fecha, con aviso de los que vencen en 7 días o menos, y la bajás en Excel con el formato de la planilla de próximos a vencer (Semana 1 a 4).", "Si contás el mismo producto otra semana, cargalo con la misma fecha: se anota en la columna de esa semana."] },
       { v: 51, t: "Arreglar ofertas con precio raro", items: [], admin: ["En \"precio raro\", el botón \"= Poner precio regular\" deja la oferta al mismo precio que el regular (queda como precio destacado). También hay uno para hacerlo en todas, y se puede deshacer."] },
       { v: 50, t: "Editar desde las listas", items: [], admin: ["Las listas de precio raro, por vencer, futuras, empiezan pronto, combos y sin precio regular tienen el botón ✎ Editar en cada producto."] },

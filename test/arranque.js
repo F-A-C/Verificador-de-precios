@@ -1067,6 +1067,110 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba de vencimientos: " + e.message);
   }
 
+  // v53: padrón de artículos (solo administrador): completa sector, razón social y código de proveedor
+  if (!esperaAdmin) {
+    if (!d.getElementById("padron-box").closest("#view-admin")) falla("La carga del padrón no está dentro de la parte del administrador");
+  } else try {
+    w.eval(`products.push(
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000701", codigo_interno: "999701", nombre: "PADRON A DE PRUEBA", precio_regular: 100 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000702", codigo_interno: "999702", nombre: "PADRON B DE PRUEBA", precio_regular: 200, sector: "VIEJO" },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000703", codigo_interno: "999702", nombre: "PADRON C DE PRUEBA", precio_regular: 200 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000704", codigo_interno: "999704", nombre: "PADRON D DE PRUEBA", precio_regular: 300, sector: "QUEDA" },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000705", codigo_interno: "999705", nombre: "PADRON E DE PRUEBA", precio_regular: 300 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000706", codigo_interno: "999706", nombre: "PADRON F DE PRUEBA", precio_regular: 300 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000707", codigo_interno: "999707", nombre: "PADRON G DE PRUEBA", precio_regular: 300 },
+      { ...PRODUCT_SHAPE, codigo_barras: "9990000000708", codigo_interno: "0999707", nombre: "PADRON H DE PRUEBA", precio_regular: 300 })`);
+    const subir = async (filas) => {
+      const fb = d.getElementById("padron-feedback");
+      fb.textContent = "";
+      const ws = w.XLSX.utils.aoa_to_sheet(filas);
+      const wb = w.XLSX.utils.book_new();
+      w.XLSX.utils.book_append_sheet(wb, ws, "Padron de Articulos");
+      const datos = w.XLSX.write(wb, { type: "array", bookType: "xlsx" });
+      const inp = d.getElementById("padron-file-input");
+      Object.defineProperty(inp, "files", { configurable: true, value: [new w.File([datos], "padron.xlsx")] });
+      inp.dispatchEvent(new w.Event("change"));
+      for (let k = 0; k < 100 && !/Padrón cargado|No se encontraron|Error/.test(fb.textContent); k++) await new Promise((r) => setTimeout(r, 20));
+      return fb.textContent;
+    };
+    const malo = await subir([["Producto", "Precio"], ["X", 1]]);
+    if (!/No se encontraron los encabezados/.test(malo)) falla("Un Excel sin las columnas del padrón no avisa: " + malo);
+    const txt = await subir([
+      ["Sucursal", "codigo scanner", "Codigo Interno", "Codigo Interno Proveedor", "Descripcion", "Descrip Sector", "Razon Social", "Fecha vto"],
+      ["SUC", "9990000000701     ", 999701, "P701     ", "PADRON A", "BEBIDAS     ", "PROVEEDOR  DE PRUEBA SA   ", ""],
+      ["SUC", "", 999702, "", "PADRON B", "LIMPIEZA", "", ""],
+      ["SUC", "9990000000704", 999704, "", "PADRON D", "", "", ""],
+      ["SUC", "9990000000705", 999706, "", "CODIGO DE BARRAS DE OTRO", "FIAMBRERIA", "", ""],
+      ["SUC", "9990000000799", 999799, "", "NO ESTA", "BEBIDAS", "", ""]
+    ]);
+    const p = (c) => w.eval(`JSON.stringify(products.find((x) => x.codigo_barras === "${c}"))`);
+    const A = JSON.parse(p("9990000000701")), B = JSON.parse(p("9990000000702")), C = JSON.parse(p("9990000000703")), D = JSON.parse(p("9990000000704"));
+    if (A.sector !== "BEBIDAS" || A.razon_social !== "PROVEEDOR DE PRUEBA SA" || A.codigo_proveedor !== "P701") falla("El padrón no completó el producto por código de barras: " + JSON.stringify(A));
+    if (B.sector !== "LIMPIEZA" || C.sector !== "LIMPIEZA") falla("El padrón no completó por código interno a todos los productos del artículo");
+    if (D.sector !== "QUEDA") falla("Una celda vacía del padrón borró el sector");
+    if (A.precio_regular !== 100) falla("El padrón cambió el precio");
+    if (JSON.parse(p("9990000000706")).sector !== "FIAMBRERIA" || JSON.parse(p("9990000000705")).sector) falla("El padrón no busca primero por código interno");
+    if (!/4 productos completados/.test(txt) || !/1 filas del padrón no están/.test(txt)) falla("El resumen del padrón está mal: " + txt);
+    if (!w.localStorage.getItem("verificador_precios_productos_v2").includes("PROVEEDOR DE PRUEBA SA")) falla("El padrón no quedó guardado en el celular");
+    if (w.eval("JSON.stringify(buildSharedPayload(products))").includes("PROVEEDOR DE PRUEBA SA")) falla("La razón social se publicaría");
+    const fila = w.eval(`vencFilasPlanilla([{ c: "9990000000701", i: "999701", n: "PADRON A", f: "2027-01-10", q: 3, w: { 1: 3 }, t: 1 }])[1]`);
+    if (fila[3] !== "P701" || fila[5] !== "BEBIDAS" || fila[6] !== "PROVEEDOR DE PRUEBA SA") falla("El Excel de vencimientos no usa los datos del padrón: " + JSON.stringify(fila));
+    const fila2 = w.eval(`vencFilasPlanilla([{ c: "1234", i: "999701", n: "PADRON A", f: "2027-01-10", q: 3, w: { 1: 3 }, t: 1 }])[1]`);
+    if (fila2[5] !== "BEBIDAS") falla("El Excel de vencimientos no busca el producto por código interno: " + JSON.stringify(fila2));
+    const otra = await subir([["codigo scanner", "Descrip Sector"], ["9990000000701", "BEBIDAS"]]);
+    if (!/0 productos completados/.test(otra)) falla("Volver a cargar el mismo padrón cuenta cambios: " + otra);
+    // Vencimientos y faltantes van por código interno: otro código de barras del mismo artículo los muestra
+    w.eval("lsRemove('verificador_vencimientos_v1'); lsRemove('verificador_faltantes_v1'); vencRender(); faltantesRender()");
+    const ver = (c) => {
+      d.getElementById("search-input").value = c;
+      d.getElementById("search-form").dispatchEvent(new w.Event("submit", { cancelable: true }));
+    };
+    ver("9990000000707");
+    d.getElementById("btn-faltante").click();
+    d.getElementById("venc-fecha").value = "2027-03-01";
+    d.getElementById("venc-cant").value = "4";
+    d.getElementById("venc-guardar").click();
+    ver("9990000000708");
+    if (!/✓ Falta en góndola/.test(d.getElementById("btn-faltante").textContent)) falla("Faltantes no reconoce otro código de barras del mismo código interno");
+    if (!/01\/03\/2027 \(4\)/.test(d.getElementById("venc-ya").textContent)) falla("Vencimientos no muestra lo cargado con otro código de barras del mismo código interno");
+    d.getElementById("venc-fecha").value = "2027-03-01";
+    d.getElementById("venc-cant").value = "2";
+    d.getElementById("venc-guardar").click();
+    if (w.eval("vencLeer().length") !== 1 || w.eval("vencLeer()[0].q") !== 2) falla("El mismo código interno y fecha con otro código de barras se duplicó en vencimientos");
+    d.getElementById("btn-faltante").click();
+    if (w.eval("faltantesLeer().length") !== 0) falla("No se puede sacar el faltante desde otro código de barras del mismo artículo");
+    w.eval("lsRemove('verificador_vencimientos_v1'); vencRender()");
+  } catch (e) {
+    falla("Falló la prueba del padrón: " + e.message);
+  }
+
+  // v53: ofertas y precios del día por código interno
+  if (esperaAdmin) try {
+    const r = w.eval(`(() => {
+      const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
+      products.push(
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000711", codigo_interno: "999711", nombre: "OFERTA J1 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000712", codigo_interno: "0999711", nombre: "OFERTA J2 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000713", codigo_interno: "999711", nombre: "OFERTA J3 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000714", codigo_interno: "999714", nombre: "OFERTA K DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000721", codigo_interno: "999721", nombre: "PRECIO L1 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000722", codigo_interno: "999721", nombre: "PRECIO L2 DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000723", codigo_interno: "00999721", nombre: "PRECIO L3 DE PRUEBA", precio_regular: 100 });
+      const fila = (interno, barras, oferta) => parse13ColRow([interno, "", barras, "OFERTA DE PRUEBA", 100, oferta, 100 - oferta, "", "", "", f(-1), f(10), ""], "mensual");
+      const st = applyOffersOnly([fila("999711", "9990000000711", 80), fila("999711", "9990000000713", 90)], false);
+      const of = (c) => products.find((p) => p.codigo_barras === c).precio_oferta;
+      const sp = applyPriceUpdates([{ codInterno: "0999721", codBarras: "", nombre: "", precio: 555, fecha: "", sector: "" }], false);
+      const pr = (c) => products.find((p) => p.codigo_barras === c).precio_regular;
+      return { j1: of("9990000000711"), j2: of("9990000000712"), j3: of("9990000000713"), k: of("9990000000714"), otros: st.otrosCodigos, l1: pr("9990000000721"), l2: pr("9990000000722"), l3: pr("9990000000723"), noEnc: sp.noEncontrados.length };
+    })()`);
+    if (r.j1 !== 80 || r.j3 !== 90) falla("Cada código de barras del Excel de ofertas tiene que quedar con su propia oferta: " + JSON.stringify(r));
+    if (r.j2 !== 80 || r.otros !== 1) falla("La oferta no pasó a los otros códigos de barras del mismo código interno: " + JSON.stringify(r));
+    if (r.k !== null) falla("La oferta pasó a un artículo con otro código interno");
+    if (r.l1 !== 555 || r.l2 !== 555 || r.l3 !== 555 || r.noEnc) falla("El precio del día no encuentra el código interno con ceros adelante: " + JSON.stringify(r));
+  } catch (e) {
+    falla("Falló la prueba de ofertas por código interno: " + e.message);
+  }
+
   // Todos los botones de la página tienen que responder al clic
   try {
     const sinClic = [...d.querySelectorAll("button")].filter((b) => {
