@@ -475,6 +475,15 @@ async function probar(nombre, hash, esperaAdmin, base) {
     // oferta más cara que el regular
     w.eval(`products.push({ codigo_interno: "9211", codigo_barras: "9990000000211", nombre: "CARA DE PRUEBA", precio_regular: 100, precio_oferta: 130, en_oferta: true, concepto: "OFERTA", desde: "01/01/2020", hasta: "01/01/2099", es_combo: false });`);
     if (w.eval('ofertasMasCaras(["9211", "9111"]).length') !== 1) falla("No detecta una oferta más cara que el precio regular");
+    // v49: una oferta igual al regular es precio destacado (no es error); menos de un centavo no es cambio de precio
+    w.eval(`products.push({ codigo_interno: "999212", codigo_barras: "9990000000212", nombre: "IGUAL DE PRUEBA", precio_regular: 12999, precio_oferta: 12999, en_oferta: true, concepto: "Destacado", desde: "01/01/2020", hasta: "01/01/2099", es_combo: false }, { codigo_interno: "999213", codigo_barras: "9990000000213", nombre: "CENTAVO DE PRUEBA", precio_regular: 3083.4649, sector: "S" });`);
+    if (w.eval('ofertasMasCaras(["999212"]).length') !== 0) falla("Una oferta igual al regular se toma como error");
+    if (w.eval('ofertasMasCaras(["999212"], true).length') !== 1) falla("No cuenta las ofertas iguales al regular");
+    const est = w.eval('(() => { const r = applyPriceUpdates([{ codInterno: "999213", codBarras: "9990000000213", nombre: "CENTAVO DE PRUEBA", precio: 3083.46, fecha: "", sector: "S" }, { codInterno: "999212", codBarras: "9990000000212", nombre: "IGUAL DE PRUEBA", precio: 13500, fecha: "", sector: "" }], false); return { cambios: r.cambios.map((c) => c.interno), precio: products.find((p) => p.codigo_interno === "999213").precio_regular }; })()');
+    if (est.cambios.includes("999213")) falla("Un cambio de menos de un centavo cuenta como cambio de precio");
+    if (est.precio !== 3083.46) falla("Con menos de un centavo de diferencia no se guarda el precio exacto");
+    if (!est.cambios.includes("999212")) falla("Un cambio de precio real no se registra");
+    w.eval('products = products.filter((p) => !["999212", "999213"].includes(p.codigo_interno))');
     w.eval('products = products.filter((p) => !String(p.nombre).includes("DE PRUEBA")); lsRemove("verificador_historial_precios_v1")');
   } catch (e) {
     falla("Fallaron faltantes, sin conexión o historial: " + e.message);
