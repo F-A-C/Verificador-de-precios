@@ -309,18 +309,18 @@
         <div id="summary-box" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
         <p id="summary-publish" class="text-xs sm:text-sm text-slate-600"></p>
         <div class="flex flex-wrap gap-2">
-          <button id="btn-show-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ver cuáles están vencidas</button>
-          <button id="btn-show-empiezan" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Empiezan pronto</button>
-          <button id="btn-show-sininterno" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">Sin código interno</button>
-          <button id="btn-show-duplicados" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">Posibles duplicados</button>
-          <button id="btn-show-compartir" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">Ofertas del día para WhatsApp</button>
-          <button id="btn-show-sector" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Resumen por sector</button>
-          <button id="btn-show-today" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Ofertas que vencen hoy</button>
-          <button id="btn-show-ending" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas que terminan esta semana</button>
-          <button id="btn-show-retirar" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Carteles a retirar (vencidas)</button>
-          <button id="btn-show-weird" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas con precio raro</button>
-          <button id="btn-show-live" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Ofertas vigentes: sector, descuento y carteles</button>
-          <button id="btn-revisar" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Revisar los datos del catálogo</button>
+          <button id="btn-show-expired" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ver cuáles están vencidas</button>
+          <button id="btn-show-empiezan" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Empiezan pronto</button>
+          <button id="btn-show-sininterno" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">Sin código interno</button>
+          <button id="btn-show-duplicados" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">Posibles duplicados</button>
+          <button id="btn-show-compartir" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">Ofertas del día para WhatsApp</button>
+          <button id="btn-show-sector" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Resumen por sector</button>
+          <button id="btn-show-today" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Ofertas que vencen hoy</button>
+          <button id="btn-show-ending" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas que terminan esta semana</button>
+          <button id="btn-show-retirar" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Carteles a retirar (vencidas)</button>
+          <button id="btn-show-weird" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas con precio raro</button>
+          <button id="btn-show-live" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Ofertas vigentes: sector, descuento y carteles</button>
+          <button id="btn-revisar" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Revisar los datos del catálogo</button>
           <button id="btn-clean-expired" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Quitar las ofertas vencidas</button>
           <button id="btn-backup" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer">⬇ Copia de seguridad</button>
           <label class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition cursor-pointer">Restaurar copia<input id="restore-input" type="file" accept=".json,application/json" class="hidden" /></label>
@@ -722,7 +722,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "47";
+    const APP_VERSION = "48";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -2160,6 +2160,36 @@
       mostrarLista(`Posibles duplicados: ${g.length} artículos con el mismo nombre y distinto código interno`, ["Producto", "Cód. int.", "Cód. barras", "Precio", "Origen"], l.map((p) => [p.nombre || "", String(p.codigo_interno || "(sin código)"), String(p.codigo_barras || ""), aMoneda(p.precio_regular), p.origen === "manual" ? "Cargado a mano" : p.origen || ""]), nombreArchivoHoy("posibles_duplicados"), "No hay productos con el mismo nombre y distinto código interno.");
       agregarBotonesEditar(l, mostrarDuplicados);
     }
+    function mostrarVencidasLista() {
+      const l = listaVencidas(products);
+      mostrarLista(`${l.length} artículos con la oferta vencida`, ["Cód. int.", "Producto", "Oferta", "Venció"], l.map((o) => [o.interno, o.nombre, (o.oferta ? formatMoney(o.oferta) : "") + (o.llevando ? " (" + o.llevando + ")" : ""), o.hasta]), nombreArchivoHoy("ofertas_vencidas"), "No hay ofertas vencidas.");
+    }
+    function mostrarPorVencer() {
+      mostrarLista("Ofertas que terminan en los próximos 7 días", ["Cód. int.", "Producto", "Oferta", "Hasta", "Termina"], ofertasPorVencer(products, 7), nombreArchivoHoy("ofertas_por_vencer"), "No hay ofertas que terminen en los próximos 7 días.");
+    }
+    function mostrarRaras() {
+      mostrarLista("Ofertas con precio mayor al regular", ["Cód. int.", "Producto", "Regular", "Oferta", "Problema", "Hasta"], ofertasRaras(products), nombreArchivoHoy("ofertas_raras"), "No hay ofertas con el precio mayor al regular. (Las que tienen el mismo precio son precios destacados y se muestran como vienen en el Excel.)");
+    }
+    // ----- Casillas para marcar en las listas (quedan guardadas en este dispositivo 30 días) -----
+    const TILDADOS_KEY = "verificador_tildados_v1";
+    function tildadosLeer(lista) {
+      const m = leerJson(TILDADOS_KEY, {});
+      const t = m && typeof m === "object" && m[lista];
+      return t && typeof t === "object" ? t : {};
+    }
+    function tildadoMarcar(lista, clave, si) {
+      let m = leerJson(TILDADOS_KEY, {});
+      if (!m || typeof m !== "object" || Array.isArray(m)) m = {};
+      const lim = Date.now() - 30 * 86400000;
+      Object.keys(m).forEach((l) => {
+        Object.keys(m[l] || {}).forEach((k) => m[l][k] < lim && delete m[l][k]);
+        if (!Object.keys(m[l] || {}).length) delete m[l];
+      });
+      if (!m[lista]) m[lista] = {};
+      if (si) m[lista][clave] = Date.now();
+      else delete m[lista][clave];
+      lsSet(TILDADOS_KEY, JSON.stringify(m));
+    }
     function irAlCatalogo() {
       const tb = document.getElementById("catalog-tbody");
       const s = seccionesAdmin.find((x) => x.cuerpo.contains(tb));
@@ -2174,6 +2204,11 @@
       const nSemana = ofertasPorVencer(products, 7).length;
       const nRetirar = ofertasVencidasRecientes(products, 7).length;
       const nEmpiezan = ofertasQueEmpiezan(products, 2).length;
+      const nSinInterno = productosSinInterno().length;
+      const nDuplicados = posiblesDuplicados().length;
+      const nRaras = ofertasRaras(products).length;
+      const nRevision = revisarCatalogo(products).length;
+      const nSectores = new Set(ofertasVigentes(products).map((o) => o.sector)).size;
       const ultima = lsGet(SHARED_KEY);
       const celda = (n, txt, cls = "text-slate-900", accion = "") => `<button type="button" data-accion="${accion}" class="bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl p-3 text-center transition cursor-pointer"><span class="block text-xl sm:text-2xl font-black ${cls}">${n}</span><span class="block text-[11px] font-semibold text-slate-500">${txt} <span class="text-blue-600">›</span></span></button>`;
       box.innerHTML =
@@ -2187,8 +2222,14 @@
         celda(r.vencidas, "ofertas vencidas", r.vencidas ? "text-rose-700" : "text-slate-900", "vencidas") +
         celda(nRetirar, "carteles a retirar", nRetirar ? "text-amber-700" : "text-slate-900", "retirar") +
         celda(r.combos, "combos", "text-slate-900", "combos") +
-        celda(r.sinPrecio, "sin precio regular", r.sinPrecio ? "text-amber-700" : "text-slate-900", "sinprecio");
-      const ACCIONES = { catalogo: irAlCatalogo, vigentes: () => verEnPanel(mostrarVigentes), hoy: () => verEnPanel(mostrarVencenHoy), semana: () => document.getElementById("btn-show-ending").click(), futuras: () => verEnPanel(mostrarFuturas), empiezan: () => verEnPanel(mostrarEmpiezan), vencidas: () => document.getElementById("btn-show-expired").click(), retirar: () => verEnPanel(mostrarARetirar), combos: () => verEnPanel(mostrarCombos), sinprecio: () => verEnPanel(mostrarSinPrecio) };
+        celda(r.sinPrecio, "sin precio regular", r.sinPrecio ? "text-amber-700" : "text-slate-900", "sinprecio") +
+        celda(nSinInterno, "sin código interno", nSinInterno ? "text-amber-700" : "text-slate-900", "sininterno") +
+        celda(nDuplicados, "posibles duplicados", nDuplicados ? "text-amber-700" : "text-slate-900", "duplicados") +
+        celda(nRaras, "precio raro", nRaras ? "text-rose-700" : "text-slate-900", "raras") +
+        celda(nRevision, "temas para revisar", nRevision ? "text-amber-700" : "text-slate-900", "revisar") +
+        celda(nSectores, "sectores con ofertas", "text-blue-700", "sectores") +
+        celda(r.vigentes, "para WhatsApp", "text-emerald-700", "whatsapp");
+      const ACCIONES = { catalogo: irAlCatalogo, vigentes: () => verEnPanel(mostrarVigentes), hoy: () => verEnPanel(mostrarVencenHoy), semana: () => verEnPanel(mostrarPorVencer), futuras: () => verEnPanel(mostrarFuturas), empiezan: () => verEnPanel(mostrarEmpiezan), vencidas: () => verEnPanel(mostrarVencidasLista), retirar: () => verEnPanel(mostrarARetirar), combos: () => verEnPanel(mostrarCombos), sinprecio: () => verEnPanel(mostrarSinPrecio), sininterno: () => verEnPanel(mostrarSinInterno), duplicados: () => verEnPanel(mostrarDuplicados), raras: () => verEnPanel(mostrarRaras), revisar: () => verEnPanel(mostrarRevision), sectores: () => verEnPanel(mostrarPorSector), whatsapp: () => verEnPanel(mostrarCompartirOfertas) };
       box.querySelectorAll("[data-accion]").forEach((b) => b.addEventListener("click", ACCIONES[b.dataset.accion]));
       document.getElementById("summary-publish").textContent = isDirty()
         ? "Hay cambios sin publicar."
@@ -2275,8 +2316,11 @@
         box.textContent = vacio;
         return;
       }
+      const listaId = archivo.replace(/_\d{4}-\d{2}-\d{2}\.xlsx$/, "");
+      const marcados = tildadosLeer(listaId);
+      const claveFila = (f) => f.join("|");
       const tr = filas
-        .map((f) => `<tr class="border-t border-slate-200">${f.map((c, i) => `<td class="py-1.5 pr-2 align-top" data-label="${escapeHtml(cabeceras[i] || "")}">${escapeHtml(c)}</td>`).join("")}</tr>`)
+        .map((f, k) => `<tr class="border-t border-slate-200"><td class="py-1.5 pr-2 align-top" data-label="Listo"><input type="checkbox" data-tilde="${k}" ${marcados[claveFila(f)] ? "checked" : ""} aria-label="Marcar" /></td>${f.map((c, i) => `<td class="py-1.5 pr-2 align-top" data-label="${escapeHtml(cabeceras[i] || "")}">${escapeHtml(c)}</td>`).join("")}</tr>`)
         .join("");
       box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
       box.innerHTML = `
@@ -2284,8 +2328,33 @@
           <p class="font-bold text-slate-900">${escapeHtml(titulo)}</p>
           <button id="btn-extra-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar esta lista</button>
         </div>
+        <div class="flex flex-wrap items-center gap-2"><span id="tilde-cuenta" class="font-semibold text-slate-700"></span><button id="tilde-todos" type="button" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">Marcar todos</button><button id="tilde-ninguno" type="button" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">Desmarcar</button></div>
         <input id="extra-filtro" type="search" placeholder="Buscar en esta lista…" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs" />
-        <div class="max-h-80 overflow-auto"><table class="tabla-tarjetas w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500">${cabeceras.map((c) => `<th class="pr-2">${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${tr}</tbody></table></div>`;
+        <div class="max-h-80 overflow-auto"><table class="tabla-tarjetas w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Listo</th>${cabeceras.map((c) => `<th class="pr-2">${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${tr}</tbody></table></div>`;
+      const casillas = [...box.querySelectorAll("[data-tilde]")];
+      const cuentaTildes = () => {
+        document.getElementById("tilde-cuenta").textContent = `${casillas.filter((c) => c.checked).length} marcados de ${filas.length}`;
+      };
+      const marcar = (c, si) => {
+        c.checked = si;
+        tildadoMarcar(listaId, claveFila(filas[Number(c.dataset.tilde)]), si);
+      };
+      casillas.forEach((c) =>
+        c.addEventListener("change", () => {
+          marcar(c, c.checked);
+          cuentaTildes();
+        })
+      );
+      // Marcar todos solo toca las filas que se ven (si se buscó algo, solo esas)
+      document.getElementById("tilde-todos").addEventListener("click", () => {
+        casillas.forEach((c) => !c.closest("tr").classList.contains("hidden") && marcar(c, true));
+        cuentaTildes();
+      });
+      document.getElementById("tilde-ninguno").addEventListener("click", () => {
+        casillas.forEach((c) => !c.closest("tr").classList.contains("hidden") && marcar(c, false));
+        cuentaTildes();
+      });
+      cuentaTildes();
       document.getElementById("extra-filtro").addEventListener("input", (e) => {
         const q = normalizeText(e.target.value);
         box.querySelectorAll("tbody tr").forEach((r) => r.classList.toggle("hidden", Boolean(q) && !normalizeText(r.textContent).includes(q)));
@@ -4178,7 +4247,7 @@
     const PUB_FALLO_KEY = "verificador_publicacion_fallida_v1";
     const PUB_ESPERA_MS = 6 * 60 * 1000; // GitHub tarda 1 o 2 minutos; pasados 6, algo falló
     let revisionTimer = null;
-    function mostrarRevision(estado) {
+    function mostrarRevisionPublicacion(estado) {
       const el = document.getElementById("publish-check");
       if (!el) return;
       const textos = {
@@ -4195,25 +4264,25 @@
       clearTimeout(revisionTimer);
       const pend = leerJson(PUB_PEND_KEY, null);
       if (!pend || !pend.a) {
-        if (lsGet(PUB_FALLO_KEY)) mostrarRevision("fallo");
+        if (lsGet(PUB_FALLO_KEY)) mostrarRevisionPublicacion("fallo");
         return "nada";
       }
       const data = await fetchSharedCatalog();
       if (data && String(data.actualizado) >= String(pend.a)) {
         lsRemove(PUB_PEND_KEY);
         lsRemove(PUB_FALLO_KEY);
-        mostrarRevision("ok");
+        mostrarRevisionPublicacion("ok");
         renderSummary();
         return "ok";
       }
       if (ahora - Number(pend.t || 0) > PUB_ESPERA_MS) {
         lsRemove(PUB_PEND_KEY);
         lsSet(PUB_FALLO_KEY, "1");
-        mostrarRevision("fallo");
+        mostrarRevisionPublicacion("fallo");
         renderSummary();
         return "fallo";
       }
-      mostrarRevision("espera");
+      mostrarRevisionPublicacion("espera");
       revisionTimer = setTimeout(revisarPublicacion, 45000);
       return "espera";
     }
@@ -4257,7 +4326,7 @@
             lsSet(PUB_PEND_KEY, JSON.stringify({ a: payload.actualizado, t: Date.now() }));
             clearTimeout(revisionTimer);
             revisionTimer = setTimeout(revisarPublicacion, 60000);
-            mostrarRevision("espera");
+            mostrarRevisionPublicacion("espera");
             return { ok: true, msg: `Catálogo publicado: ${payload.total} productos. Los demás lo verán en uno o dos minutos.` };
           }
           if (put.status !== 409 && put.status !== 422) return { ok: false, msg: ghErrorMessage(put.status) };
@@ -4965,6 +5034,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 48, t: "Resumen con cuadros y casillas", items: [], admin: ["Todas las listas del resumen son cuadros con su cantidad: sin código interno, duplicados, precio raro, temas para revisar, sectores y ofertas para WhatsApp.", "Las listas tienen casillas para ir marcando lo que ya revisaste, con \"Marcar todos\" y \"Desmarcar\". Quedan guardadas en el celular."] },
       { v: 47, t: "Micrófono: avisa qué pasa", items: ["Al buscar hablando, la app dice \"Escuchando…\" y, si el micrófono no funciona, explica por qué y qué hacer."], admin: [] },
       { v: 46, t: "Cuenta guardada, búsqueda por voz y letra grande", items: ["La cuenta rápida queda guardada aunque se cierre la app, hasta tocar Vaciar.", "Botón 🎤 al lado del buscador para buscar hablando.", "Botón \"Letra grande\" para agrandar los textos."], admin: ["Después de publicar, la app revisa que la página muestre el catálogo nuevo y avisa si GitHub falló.", "En \"Posibles duplicados\" y \"Sin código interno\" se puede borrar el producto.", "Buscador y vista de tarjetas en las ofertas vigentes y en la tabla del catálogo."] },
       { v: 45, t: "Ahorro en la cuenta y compartir", items: ["La cuenta rápida muestra cuánto se ahorra con las ofertas.", "Botón \"Compartir\" en el producto: manda nombre, precio y oferta por WhatsApp."], admin: ["Lista de productos sin código interno, con botón para completarlos.", "Lista de posibles duplicados: mismo nombre con distinto código interno.", "Ofertas del día para compartir por WhatsApp, por sector."] },
@@ -5078,15 +5148,7 @@
       lsRemove(CONSULTAS_KEY);
       renderConsultas();
     });
-    document.getElementById("btn-show-weird").addEventListener("click", () => {
-      mostrarLista(
-        "Ofertas con precio mayor al regular",
-        ["Cód. int.", "Producto", "Regular", "Oferta", "Problema", "Hasta"],
-        ofertasRaras(products),
-        nombreArchivoHoy("ofertas_raras"),
-        "No hay ofertas con el precio mayor al regular. (Las que tienen el mismo precio son precios destacados y se muestran como vienen en el Excel.)"
-      );
-    });
+    document.getElementById("btn-show-weird").addEventListener("click", mostrarRaras);
     document.getElementById("btn-show-retirar").addEventListener("click", mostrarARetirar);
     document.getElementById("admin-aviso").addEventListener("click", () => {
       const d = document.getElementById("admin-aviso").dataset;
@@ -5107,15 +5169,7 @@
     document.getElementById("btn-show-sininterno").addEventListener("click", mostrarSinInterno);
     document.getElementById("btn-show-duplicados").addEventListener("click", mostrarDuplicados);
     document.getElementById("btn-show-compartir").addEventListener("click", mostrarCompartirOfertas);
-    document.getElementById("btn-show-ending").addEventListener("click", () => {
-      mostrarLista(
-        "Ofertas que terminan en los próximos 7 días",
-        ["Cód. int.", "Producto", "Oferta", "Hasta", "Termina"],
-        ofertasPorVencer(products, 7),
-        nombreArchivoHoy("ofertas_por_vencer"),
-        "No hay ofertas que terminen en los próximos 7 días."
-      );
-    });
+    document.getElementById("btn-show-ending").addEventListener("click", mostrarPorVencer);
     document.getElementById("btn-notfound-xlsx").addEventListener("click", () => {
       if (typeof window.XLSX === "undefined") return;
       const mapa = leerJson(NOHALLADOS_KEY, {});
