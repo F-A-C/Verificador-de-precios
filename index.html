@@ -722,7 +722,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "50";
+    const APP_VERSION = "51";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -2171,9 +2171,66 @@
       const l = ofertasPorVencer(products, 7, true);
       mostrarLista("Ofertas que terminan en los próximos 7 días", ["Cód. int.", "Producto", "Oferta", "Hasta", "Termina"], l.map((x) => x.fila), nombreArchivoHoy("ofertas_por_vencer"), "No hay ofertas que terminen en los próximos 7 días.", l.map((x) => x.p));
     }
+    /** Pone la oferta al mismo precio que el regular (queda como precio destacado), en todos los códigos de barras del artículo. Devuelve cuántos cambió. */
+    function igualarOfertaAlRegular(p) {
+      const i = String(p.codigo_interno || "").trim();
+      const objetivos = i ? products.filter((x) => String(x.codigo_interno || "").trim() === i) : [p];
+      let n = 0;
+      objetivos.forEach((x) => {
+        const reg = parseNumOrNull(x.precio_regular);
+        const of = parseNumOrNull(x.precio_oferta);
+        if (!tieneOferta(x) || !(reg > 0) || !(of > reg)) return;
+        x.precio_oferta = reg;
+        x.ahorro_cu = null;
+        x.dtos_cu = "";
+        n++;
+      });
+      return n;
+    }
+    function guardarIgualadas(copia, n, etiqueta) {
+      if (!n) return;
+      saveProducts(products);
+      confirmarRespaldo(copia, etiqueta);
+      renderCatalogTable();
+      renderQuickSamples();
+      refreshPublishUI();
+      renderSummary();
+    }
     function mostrarRaras() {
       const l = ofertasRaras(products, true);
       mostrarLista("Ofertas con precio mayor al regular", ["Cód. int.", "Producto", "Regular", "Oferta", "Problema", "Hasta"], l.map((x) => x.fila), nombreArchivoHoy("ofertas_raras"), "No hay ofertas con el precio mayor al regular. (Las que tienen el mismo precio son precios destacados y se muestran como vienen en el Excel.)", l.map((x) => x.p));
+      if (!l.length) return;
+      const box = document.getElementById("extra-list");
+      // Un botón por producto: la oferta pasa a costar lo mismo que el regular
+      box.querySelectorAll("tbody tr").forEach((tr, k) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("data-igualar", "");
+        b.className = "ml-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 cursor-pointer";
+        b.textContent = "= Poner precio regular";
+        b.addEventListener("click", () => {
+          const p = l[k].p;
+          const copia = tomarRespaldo();
+          guardarIgualadas(copia, igualarOfertaAlRegular(p), "igualar la oferta de " + p.nombre + " al regular");
+          mostrarRaras();
+          avisarIgualadas(1);
+        });
+        tr.lastElementChild.appendChild(b);
+      });
+      box.firstElementChild.insertAdjacentHTML("afterend", '<div class="flex flex-wrap items-center gap-2"><button id="raras-igualar-todas" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">= Poner el precio regular en todas</button><span id="raras-nota" class="font-semibold text-slate-700"></span></div>');
+      document.getElementById("raras-igualar-todas").addEventListener("click", () => {
+        if (!window.confirm(`Las ${l.length} ofertas van a quedar al mismo precio que el regular (como precio destacado). ¿Seguir? (Después se puede deshacer.)`)) return;
+        const copia = tomarRespaldo();
+        let n = 0;
+        l.forEach((x) => (n += igualarOfertaAlRegular(x.p)));
+        guardarIgualadas(copia, n, "igualar las ofertas raras al regular");
+        mostrarRaras();
+        avisarIgualadas(l.length);
+      });
+    }
+    function avisarIgualadas(n) {
+      const box = document.getElementById("extra-list");
+      box.insertAdjacentHTML("afterbegin", `<p id="raras-hecho" class="font-bold text-emerald-700">✓ ${n === 1 ? "La oferta quedó" : n + " ofertas quedaron"} al mismo precio que el regular. Publicá el catálogo para que llegue a los demás celulares.</p>`);
     }
     // ----- Casillas para marcar en las listas (quedan guardadas en este dispositivo 30 días) -----
     const TILDADOS_KEY = "verificador_tildados_v1";
@@ -5051,6 +5108,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 51, t: "Arreglar ofertas con precio raro", items: [], admin: ["En \"precio raro\", el botón \"= Poner precio regular\" deja la oferta al mismo precio que el regular (queda como precio destacado). También hay uno para hacerlo en todas, y se puede deshacer."] },
       { v: 50, t: "Editar desde las listas", items: [], admin: ["Las listas de precio raro, por vencer, futuras, empiezan pronto, combos y sin precio regular tienen el botón ✎ Editar en cada producto."] },
       { v: 49, t: "Avisos más claros al cargar los precios", items: [], admin: ["Al subir los precios del día, las ofertas que quedan iguales al regular ya no frenan la publicación: son precios destacados. Solo avisa y frena por las que quedan más caras.", "Un precio que cambia menos de un centavo ya no cuenta como cambio ni se agrega a carteles."] },
       { v: 48, t: "Resumen con cuadros y casillas", items: [], admin: ["Todas las listas del resumen son cuadros con su cantidad: sin código interno, duplicados, precio raro, temas para revisar, sectores y ofertas para WhatsApp.", "Las listas tienen casillas para ir marcando lo que ya revisaste, con \"Marcar todos\" y \"Desmarcar\". Quedan guardadas en el celular."] },
