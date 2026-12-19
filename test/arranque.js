@@ -1021,13 +1021,34 @@ async function probar(nombre, hash, esperaAdmin, base) {
       if (d.getElementById("venc-cuenta").textContent !== "(2)") falla("El contador de vencimientos no se actualiza");
       if (!/^1 vence pronto/.test(d.getElementById("venc-alerta").textContent)) falla("No avisa de los que vencen en 7 días o menos");
       if (!/vence en 3 días/.test(d.getElementById("venc-lista").textContent)) falla("La lista no dice cuánto falta para vencer");
+      // Mismo producto y misma fecha otra vez: actualiza la cantidad de esta semana, no agrega otro
+      d.getElementById("venc-fecha").value = fecha(3);
+      d.getElementById("venc-cant").value = "5";
+      d.getElementById("venc-guardar").click();
+      const l2 = w.eval("vencOrdenados()");
+      const sem = w.eval("vencSemana()");
+      if (l2.length !== 2 || l2[0].q !== 5 || l2[0].w[sem] !== 5) falla("Cargar de nuevo el mismo producto y fecha no actualiza la cantidad de la semana: " + JSON.stringify(l2));
+      if (!/Actualizado/.test(d.getElementById("venc-msg").textContent)) falla("No avisa que se actualizó el vencimiento");
+      if (w.eval("[1, 7, 8, 14, 15, 28, 29, 31].map((d) => vencSemana(new Date(2026, 0, d).getTime())).join()") !== "1,1,2,2,3,4,4,4") falla("La semana del mes está mal calculada");
+      // Un producto contado dos semanas
+      w.eval("(() => { const l = vencLeer(); const x = l.find((y) => y.q === 6); x.w = { 1: 15, 2: 12 }; x.q = 12; vencGuardarLista(l); vencRender(); })()");
+      if (!/sem\. 1: 15, sem\. 2: 12/.test(d.getElementById("venc-lista").textContent)) falla("La lista no muestra lo contado en cada semana");
+      d.getElementById("venc-sucursal").value = "99 - SUCURSAL DE PRUEBA";
+      d.getElementById("venc-sucursal").dispatchEvent(new w.Event("input"));
       // Excel
       let hoja = null;
       const xr = w.XLSX.writeFile;
       w.XLSX.writeFile = (wb) => (hoja = w.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }));
       d.getElementById("venc-xlsx").click();
       w.XLSX.writeFile = xr;
-      if (!hoja || hoja.length !== 3 || hoja[0][3] !== "Vence" || hoja[1][4] !== 2) falla("El Excel de vencimientos está mal: " + JSON.stringify(hoja && hoja.slice(0, 2)));
+      const cab = "Sucursal|codigo scanner|Codigo Interno|Codigo Interno Proveedor|Descripcion|Descrip Sector|Razon Social|Fecha vto|Semana 1|Semana 2|Semana 3|Semana 4|obs";
+      const [y3, m3, d3] = fecha(3).split("-").map(Number);
+      const serie = (Date.UTC(y3, m3 - 1, d3) - Date.UTC(1899, 11, 30)) / 86400000;
+      if (!hoja || hoja.length !== 3 || hoja[0].join("|") !== cab) falla("El Excel de vencimientos no tiene las columnas de la planilla: " + JSON.stringify(hoja && hoja[0]));
+      else {
+        if (hoja[1][0] !== "99 - SUCURSAL DE PRUEBA" || hoja[1][1] !== cod || hoja[1][7] !== serie || hoja[1][7 + sem] !== 5) falla("La fila del Excel está mal: " + JSON.stringify(hoja[1]));
+        if (hoja[2][8] !== 15 || hoja[2][9] !== 12) falla("El Excel no pone lo contado en cada semana: " + JSON.stringify(hoja[2]));
+      }
       // Quitar vencidos solo saca los vencidos
       w.eval('(() => { const l = vencLeer(); l.push({ c: "1", i: "", n: "VENCIDO DE PRUEBA", f: "' + fecha(-2) + '", q: 1, t: 1 }); vencGuardarLista(l); vencRender(); })()');
       if (!/venció hace 2 días/.test(d.getElementById("venc-lista").textContent)) falla("No muestra los vencidos");
