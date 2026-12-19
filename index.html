@@ -722,7 +722,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "49";
+    const APP_VERSION = "50";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -1995,13 +1995,16 @@
     }
     const aMoneda = (v) => (parseNumOrNull(v) > 0 ? formatMoney(parseNumOrNull(v)) : "");
     function mostrarFuturas() {
-      mostrarLista("Ofertas futuras (todavía no empezaron)", ["Cód. int.", "Producto", "Oferta", "Desde", "Hasta"], filasUnicas((p) => tieneOferta(p) && offerStatus(p) === "futura", (p) => [String(p.codigo_interno || ""), p.nombre || "", aMoneda(p.precio_oferta), p.desde || "", p.hasta || ""]), nombreArchivoHoy("ofertas_futuras"), "No hay ofertas futuras.");
+      const l = filasUnicas((p) => tieneOferta(p) && offerStatus(p) === "futura", (p) => p);
+      mostrarLista("Ofertas futuras (todavía no empezaron)", ["Cód. int.", "Producto", "Oferta", "Desde", "Hasta"], l.map((p) => [String(p.codigo_interno || ""), p.nombre || "", aMoneda(p.precio_oferta), p.desde || "", p.hasta || ""]), nombreArchivoHoy("ofertas_futuras"), "No hay ofertas futuras.", l);
     }
     function mostrarCombos() {
-      mostrarLista("Combos", ["Cód. barras", "Combo", "Precio", "Hasta"], products.filter((p) => p.es_combo).map((p) => [String(p.codigo_barras || ""), p.nombre || "", aMoneda(p.precio_oferta || p.precio_regular), p.hasta || ""]), nombreArchivoHoy("combos"), "No hay combos.");
+      const l = products.filter((p) => p.es_combo);
+      mostrarLista("Combos", ["Cód. barras", "Combo", "Precio", "Hasta"], l.map((p) => [String(p.codigo_barras || ""), p.nombre || "", aMoneda(p.precio_oferta || p.precio_regular), p.hasta || ""]), nombreArchivoHoy("combos"), "No hay combos.", l);
     }
     function mostrarSinPrecio() {
-      mostrarLista("Productos sin precio regular", ["Cód. int.", "Cód. barras", "Producto"], products.filter((p) => !(parseNumOrNull(p.precio_regular) > 0)).map((p) => [String(p.codigo_interno || ""), String(p.codigo_barras || ""), p.nombre || ""]), nombreArchivoHoy("sin_precio_regular"), "Todos los productos tienen precio regular.");
+      const l = products.filter((p) => !(parseNumOrNull(p.precio_regular) > 0));
+      mostrarLista("Productos sin precio regular", ["Cód. int.", "Cód. barras", "Producto"], l.map((p) => [String(p.codigo_interno || ""), String(p.codigo_barras || ""), p.nombre || ""]), nombreArchivoHoy("sin_precio_regular"), "Todos los productos tienen precio regular.", l);
     }
     /** Comparte un texto: con el menú de compartir del celular (WhatsApp, etc.) o, si no hay, abriendo WhatsApp. */
     function compartirTexto(texto) {
@@ -2165,10 +2168,12 @@
       mostrarLista(`${l.length} artículos con la oferta vencida`, ["Cód. int.", "Producto", "Oferta", "Venció"], l.map((o) => [o.interno, o.nombre, (o.oferta ? formatMoney(o.oferta) : "") + (o.llevando ? " (" + o.llevando + ")" : ""), o.hasta]), nombreArchivoHoy("ofertas_vencidas"), "No hay ofertas vencidas.");
     }
     function mostrarPorVencer() {
-      mostrarLista("Ofertas que terminan en los próximos 7 días", ["Cód. int.", "Producto", "Oferta", "Hasta", "Termina"], ofertasPorVencer(products, 7), nombreArchivoHoy("ofertas_por_vencer"), "No hay ofertas que terminen en los próximos 7 días.");
+      const l = ofertasPorVencer(products, 7, true);
+      mostrarLista("Ofertas que terminan en los próximos 7 días", ["Cód. int.", "Producto", "Oferta", "Hasta", "Termina"], l.map((x) => x.fila), nombreArchivoHoy("ofertas_por_vencer"), "No hay ofertas que terminen en los próximos 7 días.", l.map((x) => x.p));
     }
     function mostrarRaras() {
-      mostrarLista("Ofertas con precio mayor al regular", ["Cód. int.", "Producto", "Regular", "Oferta", "Problema", "Hasta"], ofertasRaras(products), nombreArchivoHoy("ofertas_raras"), "No hay ofertas con el precio mayor al regular. (Las que tienen el mismo precio son precios destacados y se muestran como vienen en el Excel.)");
+      const l = ofertasRaras(products, true);
+      mostrarLista("Ofertas con precio mayor al regular", ["Cód. int.", "Producto", "Regular", "Oferta", "Problema", "Hasta"], l.map((x) => x.fila), nombreArchivoHoy("ofertas_raras"), "No hay ofertas con el precio mayor al regular. (Las que tienen el mismo precio son precios destacados y se muestran como vienen en el Excel.)", l.map((x) => x.p));
     }
     // ----- Casillas para marcar en las listas (quedan guardadas en este dispositivo 30 días) -----
     const TILDADOS_KEY = "verificador_tildados_v1";
@@ -2308,7 +2313,7 @@
       return `${base}_${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}.xlsx`;
     }
     /** Muestra una tabla en el panel de listas, con botón para descargarla en Excel. */
-    function mostrarLista(titulo, cabeceras, filas, archivo, vacio) {
+    function mostrarLista(titulo, cabeceras, filas, archivo, vacio, productos) {
       const box = document.getElementById("extra-list");
       box.classList.remove("hidden");
       if (!filas.length) {
@@ -2367,9 +2372,10 @@
         window.XLSX.utils.book_append_sheet(wb, ws, "lista");
         window.XLSX.writeFile(wb, archivo);
       });
+      if (productos && productos.length === filas.length) agregarBotonesEditar(productos);
     }
     /** Ofertas con precio de oferta MAYOR al regular (casi seguro un error de carga). Las iguales son precios destacados y se toman como vienen en el Excel. */
-    function ofertasRaras(lista) {
+    function ofertasRaras(lista, conProducto = false) {
       const vistos = new Set();
       const filas = [];
       lista.forEach((p) => {
@@ -2380,12 +2386,13 @@
         const clave = String(p.codigo_interno || p.codigo_barras) + "|" + of;
         if (vistos.has(clave)) return;
         vistos.add(clave);
-        filas.push([String(p.codigo_interno || ""), p.nombre || "", formatMoney(reg), formatMoney(of), "Oferta MAYOR al regular", p.hasta || ""]);
+        filas.push({ p, fila: [String(p.codigo_interno || ""), p.nombre || "", formatMoney(reg), formatMoney(of), "Oferta MAYOR al regular", p.hasta || ""] });
       });
-      return filas.sort((a, b) => (a[4] < b[4] ? 1 : a[4] > b[4] ? -1 : a[1].localeCompare(b[1])));
+      filas.sort((x, y) => { const a = x.fila, b = y.fila; return a[4] < b[4] ? 1 : a[4] > b[4] ? -1 : a[1].localeCompare(b[1]); });
+      return conProducto ? filas : filas.map((x) => x.fila);
     }
     /** Ofertas vigentes que terminan en los próximos `dias` días, las que vencen antes primero. */
-    function ofertasPorVencer(lista, dias = 7) {
+    function ofertasPorVencer(lista, dias = 7, conProducto = false) {
       const hoy = new Date();
       const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
       const vistos = new Set();
@@ -2400,9 +2407,10 @@
         if (vistos.has(clave)) return;
         vistos.add(clave);
         const of = parseNumOrNull(p.precio_oferta);
-        res.push({ d, fila: [String(p.codigo_interno || ""), p.nombre || "", of > 0 ? formatMoney(of) : "", p.hasta, d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`] });
+        res.push({ p, d, fila: [String(p.codigo_interno || ""), p.nombre || "", of > 0 ? formatMoney(of) : "", p.hasta, d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`] });
       });
-      return res.sort((a, b) => a.d - b.d).map((x) => x.fila);
+      res.sort((a, b) => a.d - b.d);
+      return conProducto ? res : res.map((x) => x.fila);
     }
     const MARCA_CARTEL = "depot.";
     /** Texto de la etiqueta de arriba del cartel, tomado del concepto del Excel y normalizado (20% OFF, 2DO AL 50%, 2X$2500, LLEVA 2 PAGA 1, OF $1999...). */
@@ -2569,7 +2577,7 @@
     }
     function mostrarEmpiezan() {
       const l = ofertasQueEmpiezan(products, 2);
-      mostrarLista("Ofertas que empiezan en los próximos 2 días", ["Cód. int.", "Producto", "Oferta", "Desde", "Empieza"], l.map((x) => [String(x.p.codigo_interno || ""), x.p.nombre || "", aMoneda(x.p.precio_oferta), x.p.desde || "", x.d === 1 ? "mañana" : "en " + x.d + " días"]), nombreArchivoHoy("ofertas_empiezan"), "No hay ofertas que empiecen en los próximos 2 días.");
+      mostrarLista("Ofertas que empiezan en los próximos 2 días", ["Cód. int.", "Producto", "Oferta", "Desde", "Empieza"], l.map((x) => [String(x.p.codigo_interno || ""), x.p.nombre || "", aMoneda(x.p.precio_oferta), x.p.desde || "", x.d === 1 ? "mañana" : "en " + x.d + " días"]), nombreArchivoHoy("ofertas_empiezan"), "No hay ofertas que empiecen en los próximos 2 días.", l.map((x) => x.p));
       if (!l.length) return;
       const box = document.getElementById("extra-list");
       box.insertAdjacentHTML("afterbegin", '<div class="flex flex-wrap items-center gap-2"><button id="empiezan-agregar" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">＋ Agregar sus carteles a la lista</button><span id="empiezan-cuenta" class="font-semibold text-slate-700"></span></div>');
@@ -5043,6 +5051,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 50, t: "Editar desde las listas", items: [], admin: ["Las listas de precio raro, por vencer, futuras, empiezan pronto, combos y sin precio regular tienen el botón ✎ Editar en cada producto."] },
       { v: 49, t: "Avisos más claros al cargar los precios", items: [], admin: ["Al subir los precios del día, las ofertas que quedan iguales al regular ya no frenan la publicación: son precios destacados. Solo avisa y frena por las que quedan más caras.", "Un precio que cambia menos de un centavo ya no cuenta como cambio ni se agrega a carteles."] },
       { v: 48, t: "Resumen con cuadros y casillas", items: [], admin: ["Todas las listas del resumen son cuadros con su cantidad: sin código interno, duplicados, precio raro, temas para revisar, sectores y ofertas para WhatsApp.", "Las listas tienen casillas para ir marcando lo que ya revisaste, con \"Marcar todos\" y \"Desmarcar\". Quedan guardadas en el celular."] },
       { v: 47, t: "Micrófono: avisa qué pasa", items: ["Al buscar hablando, la app dice \"Escuchando…\" y, si el micrófono no funciona, explica por qué y qué hacer."], admin: [] },
