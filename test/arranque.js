@@ -93,6 +93,9 @@ async function probar(nombre, hash, esperaAdmin, base) {
   const js = fs.readFileSync(path.join(raiz, "index.html"), "utf8").replace(/\r\n/g, "\n").split("<script>")[2].split("</script>")[0];
   const ids = [...new Set([...js.matchAll(/getElementById\("([^"]+)"\)\.(?:addEventListener|classList|textContent|disabled|className)/g)].map((m) => m[1]))];
   ids.filter((id) => !d.getElementById(id) && !js.includes(`id="${id}"`)).forEach((id) => falla(`Falta el elemento #${id}`));
+  // Dos funciones con el mismo nombre: la segunda pisa a la primera sin avisar
+  const nombres = [...js.matchAll(/^ {4}(?:async )?function (\w+)\s*\(/gm)].map((m) => m[1]);
+  [...new Set(nombres.filter((n, i) => nombres.indexOf(n) !== i))].forEach((n) => falla(`La función ${n} está escrita dos veces`));
 
   if (esperaAdmin === false) {
     const productos = w.eval("typeof products !== 'undefined' ? products.length : -1");
@@ -833,6 +836,72 @@ async function probar(nombre, hash, esperaAdmin, base) {
     } finally {
       w.fetch = fetchReal;
       w.confirm = confirmReal;
+    }
+  }
+
+  // v48: cuadros con cantidad para cada lista y casillas para marcar (administrador)
+  if (esperaAdmin) {
+    try {
+      w.eval(`(() => {
+        const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
+        products.push({ codigo_barras: "9990000000501", nombre: "SIN INTERNO CUADRO DE PRUEBA", precio_regular: 10, origen: "manual" });
+        products.push({ codigo_interno: "9502", codigo_barras: "9990000000502", nombre: "RARA CUADRO DE PRUEBA", precio_regular: 100, precio_oferta: 150, en_oferta: true, concepto: "OFERTA", desde: f(-2), hasta: f(20), sector: "SECTOR CUADRO" });
+        products.push({ codigo_interno: "9503", codigo_barras: "9990000000503", nombre: "VENCIDA CUADRO DE PRUEBA", precio_regular: 100, precio_oferta: 80, en_oferta: true, concepto: "20% OFF", desde: f(-20), hasta: f(-10) });
+        renderSummary();
+      })()`);
+      d.getElementById("tab-admin").click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      const cuadro = (acc) => d.querySelector('#summary-box [data-accion="' + acc + '"]');
+      const esperados = { sininterno: "SIN INTERNO CUADRO", duplicados: "", raras: "RARA CUADRO", revisar: "", sectores: "SECTOR CUADRO", whatsapp: "", vencidas: "VENCIDA CUADRO", semana: "" };
+      for (const [acc, txt] of Object.entries(esperados)) {
+        const c = cuadro(acc);
+        if (!c) {
+          falla("Falta el cuadro '" + acc + "' en el resumen");
+          continue;
+        }
+        if (!/^\d+/.test(c.textContent.trim())) falla("El cuadro '" + acc + "' no muestra la cantidad");
+        d.getElementById("extra-list").innerHTML = "";
+        c.click();
+        const el = d.getElementById("extra-list");
+        if (!el.textContent.trim()) falla("El cuadro '" + acc + "' no abre nada");
+        else if (txt && !el.textContent.includes(txt)) falla("El cuadro '" + acc + "' no abre su lista");
+      }
+      if (!/^[1-9]/.test(cuadro("raras").textContent.trim())) falla("El cuadro de precio raro no cuenta la oferta rara");
+      if (Number(cuadro("sininterno").textContent.trim().match(/^\d+/)[0]) !== w.eval("productosSinInterno().length")) falla("El cuadro sin código interno no muestra la cantidad correcta");
+      // Los botones viejos de listas ya no se ven: están los cuadros
+      ["btn-show-sininterno", "btn-show-duplicados", "btn-show-weird", "btn-show-sector", "btn-show-compartir"].forEach((id) => {
+        if (!d.getElementById(id).classList.contains("hidden")) falla("El botón " + id + " sigue visible además del cuadro");
+      });
+      // Casillas en la lista: marcar, contar, guardar, y siguen marcadas al volver a abrir
+      cuadro("sininterno").click();
+      const fila = () => [...d.querySelectorAll("#extra-list tbody tr")].find((r) => r.textContent.includes("SIN INTERNO CUADRO"));
+      const caja = fila() && fila().querySelector("input[type=checkbox][data-tilde]");
+      if (!caja) falla("La lista no tiene casillas para marcar");
+      else {
+        caja.checked = true;
+        caja.dispatchEvent(new w.Event("change"));
+        if (!/^1 marcados/.test(d.getElementById("tilde-cuenta").textContent)) falla("El contador de marcados no sube: " + d.getElementById("tilde-cuenta").textContent);
+        if (!(w.localStorage.getItem("verificador_tildados_v1") || "").includes("SIN INTERNO CUADRO")) falla("Lo marcado no se guarda");
+        cuadro("sininterno").click();
+        if (!fila().querySelector("[data-tilde]").checked) falla("Al volver a abrir la lista, lo marcado se perdió");
+        if (!fila().querySelector("[data-editar]")) falla("Con las casillas se perdió el botón Editar");
+        // Marcar todos solo marca lo que se ve con la búsqueda
+        const fl = d.getElementById("extra-filtro");
+        fl.value = "rara cuadro zzz";
+        fl.dispatchEvent(new w.Event("input"));
+        d.getElementById("tilde-ninguno").click();
+        if (!fila().querySelector("[data-tilde]").checked) falla("Desmarcar tocó filas que no se veían");
+        fl.value = "";
+        fl.dispatchEvent(new w.Event("input"));
+        d.getElementById("tilde-ninguno").click();
+        if (d.querySelectorAll("#extra-list [data-tilde]:checked").length) falla("Desmarcar no desmarca todo");
+        d.getElementById("tilde-todos").click();
+        if (d.querySelectorAll("#extra-list [data-tilde]:not(:checked)").length) falla("Marcar todos no marca todo");
+        d.getElementById("tilde-ninguno").click();
+      }
+      w.eval('products = products.filter((x) => !String(x.nombre).includes("DE PRUEBA")); renderSummary()');
+    } catch (e) {
+      falla("Falló la prueba de los cuadros del resumen: " + e.message);
     }
   }
 
