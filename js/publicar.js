@@ -70,7 +70,7 @@
         if (lsGet(PUB_FALLO_KEY)) mostrarRevisionPublicacion("fallo");
         return "nada";
       }
-      const data = await fetchSharedCatalog();
+      const data = await fetchSharedCatalog(true);
       if (data && String(data.actualizado) >= String(pend.a)) {
         lsRemove(PUB_PEND_KEY);
         lsRemove(PUB_FALLO_KEY);
@@ -130,7 +130,7 @@
             clearTimeout(revisionTimer);
             revisionTimer = setTimeout(revisarPublicacion, 60000);
             mostrarRevisionPublicacion("espera");
-            return { ok: true, msg: `Catálogo publicado: ${payload.total} productos. Los demás lo verán en uno o dos minutos.` };
+            return { ok: true, msg: `Catálogo publicado: ${payload.total} productos. Los demás lo verán en unos minutos (hasta 10).` };
           }
           if (put.status !== 409 && put.status !== 422) return { ok: false, msg: ghErrorMessage(put.status) };
         }
@@ -141,10 +141,15 @@
       }
     }
 
-    /** Lee el catálogo publicado. Devuelve el objeto o null si no existe / no hay conexión. */
-    async function fetchSharedCatalog() {
+    /**
+     * Lee el catálogo publicado. Devuelve el objeto o null si no existe / no hay conexión.
+     * Normal: el navegador pregunta si cambió y, si no, usa su copia sin volver a bajarlo
+     * (GitHub puede tardar hasta 10 minutos en entregar uno nuevo).
+     * fresco = true: siempre lo último publicado (para revisar una publicación o traerla a mano).
+     */
+    async function fetchSharedCatalog(fresco = false) {
       try {
-        const r = await fetch(`${GH_PATH}?t=${Date.now()}`, { cache: "no-store" });
+        const r = fresco ? await fetch(`${GH_PATH}?t=${Date.now()}`, { cache: "no-store" }) : await fetch(GH_PATH, { cache: "no-cache" });
         if (!r.ok) return null;
         const data = await r.json();
         return data && Array.isArray(data.productos) && data.actualizado ? data : null;
@@ -262,7 +267,7 @@
     btnPull.addEventListener("click", async () => {
       if (!window.confirm("Se reemplazará el catálogo de este dispositivo por el que está publicado. ¿Continuar?")) return;
       publishFeedback.textContent = "Buscando el catálogo publicado...";
-      const data = await fetchSharedCatalog();
+      const data = await fetchSharedCatalog(true);
       if (!data) {
         publishFeedback.textContent = "No hay un catálogo publicado o no se pudo leer.";
         return;
