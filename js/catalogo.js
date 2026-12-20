@@ -161,7 +161,7 @@
         const hora = new Date(h.t).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
         btn.innerHTML = `<span class="min-w-0 text-sm font-semibold text-slate-800 truncate">${escapeHtml(h.n)}</span><span class="shrink-0 text-[11px] text-slate-400">${hora}</span>`;
         btn.addEventListener("click", () => {
-          const p = products.find((x) => x.codigo_barras === h.c);
+          const p = productoGuardado(h.c);
           if (p) showProductCard(p, false);
           else renderResultCard(h.c, { raw: h.c, lookup: h.c, stripped: false, candidates: [h.c] });
           window.scrollTo({ top: 0, behavior: "smooth" });
@@ -399,6 +399,117 @@
       return /\bx\s*kg\b/i.test(String(nombre || ""));
     }
 
+    /**
+     * Por qué un producto no tiene precio regular, cuando es normal que no lo tenga:
+     * "peso" (se vende por peso: el precio sale en la etiqueta de la balanza),
+     * "interno" (insumos y comodatos: no se venden). "" si debería tener precio.
+     */
+    function sinPrecioMotivo(p) {
+      const nombre = String(p.nombre || "");
+      const sector = String(p.sector || "").toUpperCase();
+      if (sector === "INSUMOS" || sector === "COMODATOS" || /^IN[A-Z]{2}\s/.test(nombre)) return "interno";
+      if (esPorKg(nombre) || /^2\d{6}0{5}$/.test(String(p.codigo_barras || ""))) return "peso";
+      return "";
+    }
+    /** Producto al que le falta el precio regular y debería tenerlo. */
+    function faltaPrecio(p) {
+      return !p.es_combo && !(parseNumOrNull(p.precio_regular) > 0) && !sinPrecioMotivo(p);
+    }
+    /** Lo que se muestra en lugar de $ 0,00 cuando no hay precio. */
+    function textoSinPrecio(p) {
+      const m = sinPrecioMotivo(p);
+      return m === "peso" ? "Precio en la etiqueta de la balanza" : m === "interno" ? "Artículo de uso interno: no se vende" : "Sin precio cargado: consultá en caja";
+    }
+
+    /** Pone el precio regular y recalcula lo que depende de él en la oferta (ahorro y % de descuento). */
+    function ponerPrecioRegular(p, precio) {
+      p.precio_regular = precio;
+      const oferta = parseNumOrNull(p.precio_oferta);
+      if (oferta !== null && oferta > 0) {
+        if (precio > oferta) {
+          p.ahorro_cu = Math.round((precio - oferta) * 100) / 100;
+          p.dtos_cu = `${Math.round(((precio - oferta) / precio) * 100)}%`;
+        } else {
+          p.ahorro_cu = null;
+          p.dtos_cu = "";
+        }
+      }
+    }
+
+    /** Dígito verificador EAN-13 de los primeros 12 dígitos. */
+    function digitoVerificadorEan(d12) {
+      let suma = 0;
+      for (let i = 0; i < 12; i++) suma += Number(d12[i]) * (i % 2 ? 3 : 1);
+      return (10 - (suma % 10)) % 10;
+    }
+
+    /**
+     * El catálogo de productos guarda los códigos de barras sin el último dígito (12 dígitos) y las hojas de
+     * ofertas los traen completos (13). Si quedó el mismo producto dos veces, se junta en la fila de 12 dígitos
+     * (al escanear se encuentra igual). El precio regular es el del catálogo de productos; si esa fila no
+     * tenía precio u oferta, se toman de la otra. Cambia `lista`. Devuelve cuántos productos se juntaron.
+     */
+    function juntarCodigosRepetidos(lista) {
+      const porBarras = new Map();
+      lista.forEach((p) => {
+        if (!p.es_combo) porBarras.set(String(p.codigo_barras || "").trim(), p);
+      });
+      const sobran = new Set();
+      lista.forEach((largo) => {
+        const b = String(largo.codigo_barras || "").trim();
+        if (largo.es_combo || !/^\d{13}$/.test(b)) return;
+        const corto = porBarras.get(b.slice(0, 12));
+        if (!corto || corto === largo || sobran.has(corto)) return;
+        const iL = internoDe(largo.codigo_interno);
+        const iC = internoDe(corto.codigo_interno);
+        if (iL && iC && iL !== iC) return; // otro artículo con un código parecido
+        // Seguro que es el mismo: el último dígito es el verificador de los otros 12, o se llaman igual
+        const mismoNombre = normalizeText(largo.nombre) === normalizeText(corto.nombre);
+        if (digitoVerificadorEan(b.slice(0, 12)) !== Number(b[12]) && !mismoNombre) return;
+        if (!tieneOferta(corto) && tieneOferta(largo)) OFFER_FIELDS.forEach((f) => (corto[f] = largo[f]));
+        ["sector", "codigo_interno", "codigo_proveedor", "razon_social"].forEach((f) => {
+          if (!corto[f] && largo[f]) corto[f] = largo[f];
+        });
+        const reg = parseNumOrNull(corto.precio_regular) > 0 ? parseNumOrNull(corto.precio_regular) : parseNumOrNull(largo.precio_regular);
+        ponerPrecioRegular(corto, reg > 0 ? reg : corto.precio_regular);
+        sobran.add(largo);
+      });
+      if (!sobran.size) return 0;
+      const quedan = lista.filter((p) => !sobran.has(p));
+      lista.length = 0;
+      quedan.forEach((p) => lista.push(p));
+      return sobran.size;
+    }
+
+    /**
+     * Artículos (mismo código interno) cuyos códigos de barras tienen distinto precio regular.
+     * Devuelve [{ interno, nombre, productos, opciones: [{ precio, n }] }]; las opciones van de la más
+     * repetida a la menos (si empatan, primero la del producto cargado más recientemente).
+     */
+    function preciosDistintos(lista) {
+      const porInterno = new Map();
+      lista.forEach((p) => {
+        const k = internoDe(p.codigo_interno);
+        if (p.es_combo || !k) return;
+        if (!porInterno.has(k)) porInterno.set(k, []);
+        porInterno.get(k).push(p);
+      });
+      const res = [];
+      porInterno.forEach((arr, interno) => {
+        const cuenta = new Map();
+        arr.forEach((p) => {
+          const v = Math.round((parseNumOrNull(p.precio_regular) || 0) * 100) / 100;
+          if (v > 0) cuenta.set(v, (cuenta.get(v) || 0) + 1); // los sin precio no compiten: reciben el elegido
+        });
+        const conCero = arr.some((p) => !(parseNumOrNull(p.precio_regular) > 0));
+        if (cuenta.size > 1 || (cuenta.size === 1 && conCero)) {
+          const opciones = [...cuenta].map(([precio, n]) => ({ precio, n })).sort((a, b) => b.n - a.n); // sort estable: empate = orden del catálogo
+          res.push({ interno, nombre: arr[0].nombre || "", productos: arr, opciones });
+        }
+      });
+      return res;
+    }
+
     // =========================================================================
     // RESUMEN DEL CATÁLOGO, QUITAR VENCIDAS Y EXPORTAR A EXCEL (administrador)
     // =========================================================================
@@ -409,7 +520,7 @@
       const r = { total: lista.length, vigentes: 0, futuras: 0, vencidas: 0, combos: 0, sinPrecio: 0, internos: new Set() };
       lista.forEach((p) => {
         if (p.es_combo) r.combos++;
-        if (!(parseNumOrNull(p.precio_regular) > 0)) r.sinPrecio++;
+        if (faltaPrecio(p)) r.sinPrecio++;
         if (p.codigo_interno) r.internos.add(String(p.codigo_interno).trim());
         if (!tieneOferta(p)) return;
         const e = offerStatus(p);
@@ -501,8 +612,8 @@
       mostrarLista("Combos", ["Cód. barras", "Combo", "Precio", "Hasta"], l.map((p) => [String(p.codigo_barras || ""), p.nombre || "", aMoneda(p.precio_oferta || p.precio_regular), p.hasta || ""]), nombreArchivoHoy("combos"), "No hay combos.", l);
     }
     function mostrarSinPrecio() {
-      const l = products.filter((p) => !(parseNumOrNull(p.precio_regular) > 0));
-      mostrarLista("Productos sin precio regular", ["Cód. int.", "Cód. barras", "Producto"], l.map((p) => [String(p.codigo_interno || ""), String(p.codigo_barras || ""), p.nombre || ""]), nombreArchivoHoy("sin_precio_regular"), "Todos los productos tienen precio regular.", l);
+      const l = products.filter(faltaPrecio);
+      mostrarLista("Productos sin precio regular", ["Cód. int.", "Cód. barras", "Producto"], l.map((p) => [String(p.codigo_interno || ""), String(p.codigo_barras || ""), p.nombre || ""]), nombreArchivoHoy("sin_precio_regular"), "Todos los productos tienen precio regular (los que se venden por peso y los de uso interno no lo necesitan).", l);
     }
     /** Comparte un texto: con el menú de compartir del celular (WhatsApp, etc.) o, si no hay, abriendo WhatsApp. */
     function compartirTexto(texto) {

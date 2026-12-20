@@ -105,19 +105,9 @@
               stats.cambios.push({ nombre: p.nombre, interno: p.codigo_interno, antes: p.precio_regular, despues: r.precio });
               registrado = true;
             }
-            p.precio_regular = r.precio;
-            cambio = true;
             // El ahorro y el descuento de una oferta dependen del precio regular
-            const oferta = parseNumOrNull(p.precio_oferta);
-            if (oferta !== null && oferta > 0) {
-              if (r.precio > oferta) {
-                p.ahorro_cu = Math.round((r.precio - oferta) * 100) / 100;
-                p.dtos_cu = `${Math.round(((r.precio - oferta) / r.precio) * 100)}%`;
-              } else {
-                p.ahorro_cu = null;
-                p.dtos_cu = "";
-              }
-            }
+            ponerPrecioRegular(p, r.precio);
+            cambio = true;
           }
           if (r.sector && r.sector !== p.sector) {
             p.sector = r.sector;
@@ -163,6 +153,7 @@
           registrarHistorialPrecios(stats.cambios);
           const huboCambios = stats.actualizados + stats.nuevos > 0;
           if (huboCambios) confirmarRespaldo(copiaPrecios, "actualizar los precios del día");
+          if (huboCambios) juntarCodigosRepetidos(products); // el mismo producto con el código de 12 y de 13 dígitos
           const guardado = huboCambios ? saveProducts(products) : true;
           renderCatalogTable();
           renderQuickSamples();

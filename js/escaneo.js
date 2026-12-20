@@ -228,7 +228,11 @@
           cuerpo = `
             ${esOferta && r.regular > r.price ? `<p class="mt-4 text-xl sm:text-3xl font-semibold text-slate-500">Precio regular${r.pill ? " (1 unidad)" : ""}: <span class="line-through">${formatMoney(r.regular)}</span></p>` : ""}
             ${pct}
-            <p class="mt-3 text-7xl sm:text-9xl font-black leading-none ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.price)}${r.pill ? '<span class="text-3xl sm:text-5xl font-extrabold"> c/u</span>' : ""}</p>
+            ${
+              r.price > 0
+                ? `<p class="mt-3 text-7xl sm:text-9xl font-black leading-none ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.price)}${r.pill ? '<span class="text-3xl sm:text-5xl font-extrabold"> c/u</span>' : ""}</p>`
+                : `<p class="mt-5 text-3xl sm:text-6xl font-extrabold leading-tight text-slate-700">${escapeHtml(textoSinPrecio(product))}</p>`
+            }
             ${r.totalText ? `<p class="mt-5 inline-block text-xl sm:text-4xl font-extrabold text-slate-800 bg-white border-2 border-emerald-400 rounded-2xl px-6 py-2">${escapeHtml(r.totalText)}</p>` : ""}`;
         }
 
@@ -406,7 +410,7 @@
             Código en base: ${escapeHtml(found.codigo_barras)}${found.codigo_interno ? ` · Int: ${escapeHtml(found.codigo_interno)}` : ""}
           </p>
           <div class="mt-4">
-            <span class="text-4xl sm:text-5xl font-black text-slate-900">${formatMoney(regularVal)}</span>
+            ${regularVal > 0 ? `<span class="text-4xl sm:text-5xl font-black text-slate-900">${formatMoney(regularVal)}</span>` : `<span class="text-xl sm:text-2xl font-extrabold text-slate-700">${escapeHtml(textoSinPrecio(found))}</span>`}
           </div>
           ${avisoEstadoHtml}
           ${extraHtml}

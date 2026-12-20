@@ -16,7 +16,7 @@
       const d = leerJson(CUENTA_KEY, null);
       if (!d || !Array.isArray(d.l)) return;
       cuenta = d.l
-        .map((x) => ({ p: products.find((p) => p.codigo_barras === x.c), q: Math.max(1, Number(x.q) || 1) }))
+        .map((x) => ({ p: productoGuardado(x.c), q: Math.max(1, Number(x.q) || 1) }))
         .filter((x) => x.p);
       cuentaActiva = Boolean(d.a);
     }
@@ -42,7 +42,7 @@
     /** Productos de la lista con la cantidad de copias de cada uno. */
     function cartelesItems() {
       return cartelesLeer()
-        .map((x) => ({ p: products.find((p) => p.codigo_barras === x.c), q: x.q, i: x.i, r: x.r }))
+        .map((x) => ({ p: productoGuardado(x.c), q: x.q, i: x.i, r: x.r }))
         .filter((x) => x.p);
     }
     function cartelesProductos() {

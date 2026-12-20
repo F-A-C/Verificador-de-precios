@@ -171,6 +171,7 @@
           const stats = applyOffersOnly(todas, offersClearOld.checked);
           const huboCambios = stats.nuevos + stats.actualizados + stats.quitadas > 0;
           if (huboCambios) confirmarRespaldo(copiaOfertas, "cargar las ofertas");
+          if (huboCambios) juntarCodigosRepetidos(products); // el mismo producto con el código de 12 y de 13 dígitos
           const guardado = huboCambios ? saveProducts(products) : true;
           renderCatalogTable();
           renderQuickSamples();

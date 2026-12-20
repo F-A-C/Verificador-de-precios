@@ -424,6 +424,7 @@
           }
           const huboCambios = reemplazarTodo || stats.nuevos > 0 || stats.actualizados > 0;
           if (huboCambios) confirmarRespaldo(copiaImport, "importar el Excel de 5 hojas");
+          if (huboCambios) juntarCodigosRepetidos(products); // el mismo producto con el código de 12 y de 13 dígitos
           const guardado = huboCambios ? saveProducts(products) : true;
           renderCatalogTable();
           renderQuickSamples();

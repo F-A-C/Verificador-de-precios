@@ -246,6 +246,8 @@
       tabAdmin.textContent = msg ? "Excel y Gestión ●" : "Excel y Gestión";
     }
     // ----- Revisión de datos del catálogo -----
+    const TITULO_PRECIOS_DISTINTOS = "Mismo código interno con distinto precio regular";
+
     /** Busca problemas probables en los datos. Devuelve grupos { titulo, items }. No cambia nada. */
     function revisarCatalogo(lista) {
       const grupos = [];
@@ -259,12 +261,8 @@
         if (!porInterno.has(k)) porInterno.set(k, []);
         porInterno.get(k).push(p);
       });
-      const distintos = [];
-      porInterno.forEach((arr, k) => {
-        const precios = [...new Set(arr.map((p) => Math.round((parseNumOrNull(p.precio_regular) || 0) * 100) / 100))];
-        if (precios.length > 1) distintos.push(`${arr[0].nombre} (int. ${k}): ${precios.map((x) => formatMoney(x)).join(" / ")}`);
-      });
-      add("Mismo código interno con distinto precio regular (subí de nuevo el archivo de precios del día)", distintos);
+      const distintos = preciosDistintos(lista).map((g) => `${g.nombre} (int. ${g.interno}): ${g.opciones.map((o) => formatMoney(o.precio)).join(" / ")}`);
+      add(TITULO_PRECIOS_DISTINTOS, distintos);
 
       const combosRotos = [];
       lista.forEach((c) => {
@@ -287,7 +285,7 @@
         const reg = parseNumOrNull(p.precio_regular);
         const of = parseNumOrNull(p.precio_oferta);
         if (tieneOferta(p) && reg > 0 && of > reg) masCara.push(`${p.nombre}: regular ${formatMoney(reg)}, oferta ${formatMoney(of)}`);
-        if (!p.es_combo && !(reg > 0)) sinPrecio.push(p.nombre || p.codigo_barras);
+        if (faltaPrecio(p)) sinPrecio.push(p.nombre || p.codigo_barras);
       });
       add("Ofertas con la fecha Hasta anterior a la fecha Desde", alReves);
       add("Ofertas con una fecha que no se entiende", fechaMala);
@@ -309,10 +307,72 @@
         `<p class="font-bold text-slate-900">Revisión de datos: ${grupos.length} ${grupos.length === 1 ? "tema" : "temas"} para mirar</p>` +
         grupos
           .map(
-            (g) => `<div><p class="font-bold text-amber-800">⚠ ${escapeHtml(g.titulo)}: ${g.items.length}</p>
+            (g) => `<div><p class="font-bold text-amber-800">⚠ ${escapeHtml(g.titulo)}: ${g.items.length}</p>${g.titulo === TITULO_PRECIOS_DISTINTOS ? '<button type="button" data-elegir-precios class="mt-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">Elegir el precio de cada uno</button>' : ""}
             <ul class="list-disc pl-5 mt-1 text-slate-700 max-h-48 overflow-auto">${g.items.slice(0, 40).map((i) => `<li>${escapeHtml(i)}</li>`).join("")}${g.items.length > 40 ? `<li>y ${g.items.length - 40} más…</li>` : ""}</ul></div>`
           )
           .join("");
+      box.querySelector("[data-elegir-precios]")?.addEventListener("click", mostrarPreciosDistintos);
+    }
+
+    /**
+     * Artículos con varios precios regulares según el código de barras: se elige el correcto de cada uno
+     * (viene marcado el más repetido) y se pone en todos sus códigos.
+     */
+    function mostrarPreciosDistintos() {
+      const box = document.getElementById("extra-list");
+      box.classList.remove("hidden");
+      const grupos = preciosDistintos(products);
+      if (!grupos.length) {
+        box.className = "text-xs sm:text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5";
+        box.textContent = "✓ Cada artículo tiene un solo precio regular en todos sus códigos de barras.";
+        return;
+      }
+      const filas = grupos
+        .map(
+          (g, k) => `<tr class="border-t border-slate-200 align-top">
+            <td class="py-2 pr-2" data-label="Producto"><span class="font-bold">${escapeHtml(g.nombre)}</span><br /><span class="text-slate-500">Int. ${escapeHtml(g.interno)} · ${g.productos.length} códigos</span></td>
+            <td class="py-2" data-label="Precio correcto"><div class="flex flex-col">${g.opciones
+              .map(
+                (o, j) => `<label class="flex items-center gap-2 py-0.5 cursor-pointer"><input type="radio" name="precio-${k}" value="${o.precio}" ${j === 0 ? "checked" : ""} /> <strong>${formatMoney(o.precio)}</strong> <span class="text-slate-500">(${o.n} ${o.n === 1 ? "código" : "códigos"})</span></label>`
+              )
+              .join("")}<label class="flex items-center gap-2 py-0.5 cursor-pointer text-slate-500"><input type="radio" name="precio-${k}" value="" /> Dejar como está</label></div></td>
+          </tr>`
+        )
+        .join("");
+      box.className = "text-xs sm:text-sm bg-white border border-slate-200 rounded-xl p-3.5 space-y-2";
+      box.innerHTML = `
+        <p class="font-bold text-slate-900">Artículos con distinto precio según el código de barras: ${grupos.length}</p>
+        <p class="text-slate-600">Elegí el precio correcto de cada uno (viene marcado el que más se repite) y se pone en todos sus códigos. Si no estás seguro, elegí "Dejar como está": el archivo de precios del día también los corrige cuando trae ese artículo.</p>
+        <div class="max-h-96 overflow-auto"><table class="tabla-tarjetas w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Producto</th><th>Precio correcto</th></tr></thead><tbody>${filas}</tbody></table></div>
+        <button id="btn-unificar-precios" type="button" class="w-full px-4 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">Poner los precios elegidos</button>
+        <p id="unificar-msg" class="font-bold"></p>`;
+      document.getElementById("btn-unificar-precios").addEventListener("click", () => {
+        const elegidos = grupos.map((g, k) => ({ g, precio: Number(box.querySelector(`input[name="precio-${k}"]:checked`)?.value || 0) })).filter((x) => x.precio > 0);
+        const msg = document.getElementById("unificar-msg");
+        if (!elegidos.length) {
+          msg.className = "font-bold text-slate-600";
+          msg.textContent = "No elegiste ningún precio para cambiar.";
+          return;
+        }
+        const copia = tomarRespaldo();
+        const cambios = [];
+        elegidos.forEach(({ g, precio }) => {
+          g.productos.forEach((p) => {
+            const antes = parseNumOrNull(p.precio_regular);
+            ponerPrecioRegular(p, precio); // también en los que ya lo tenían: así el ahorro de la oferta queda igual en todos
+            if (antes !== precio) cambios.push({ nombre: p.nombre, interno: p.codigo_interno, antes, despues: precio });
+          });
+        });
+        confirmarRespaldo(copia, "unificar precios por código interno");
+        registrarHistorialPrecios(cambios);
+        const guardado = saveProducts(products);
+        renderCatalogTable();
+        refreshPublishUI();
+        msg.className = `font-bold ${guardado ? "text-emerald-700" : "text-rose-700"}`;
+        msg.textContent = guardado
+          ? `✓ Listo: ${elegidos.length} ${elegidos.length === 1 ? "artículo quedó" : "artículos quedaron"} con un solo precio (${cambios.length} códigos cambiados). Publicá el catálogo para que llegue a los demás.`
+          : "⚠ No se pudo guardar: el celular no tiene espacio.";
+      });
     }
 
     // ----- Historial de precios (se guarda en este dispositivo cada vez que se suben los precios del día) -----

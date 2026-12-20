@@ -435,6 +435,14 @@
     }
 
     /**
+     * Producto de un código guardado en una lista (cuenta, carteles, historial). Si el código ya no está
+     * tal cual (por ejemplo, se juntó el de 13 dígitos con el de 12), se busca como al escanearlo.
+     */
+    function productoGuardado(codigo) {
+      return products.find((x) => x.codigo_barras === codigo) || findProduct(codeCandidates(codigo), false)?.product;
+    }
+
+    /**
      * Busca un producto probando cada código candidato:
      * 1) coincidencia exacta de código de barras o interno, 2) igual pero ignorando ceros a la izquierda,
      * 3) por nombre (solo en búsquedas manuales, nunca con la cámara).
