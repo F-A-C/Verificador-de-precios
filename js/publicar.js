@@ -176,13 +176,6 @@
       renderQuickSamples();
     }
 
-    function formatPublishedDate(iso) {
-      const d = new Date(iso);
-      return Number.isNaN(d.getTime())
-        ? ""
-        : d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-    }
-
     let lastSharedSync = 0;
     /** Dispositivos que no son administrador: se quedan con el catálogo publicado más reciente. */
     const DIAS_AVISO_CATALOGO = 3;

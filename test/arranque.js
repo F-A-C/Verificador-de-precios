@@ -38,7 +38,12 @@ function leerPrograma() {
 
 /** Un botón que está en el HTML DESPUÉS del programa que le pone el clic corta todo el arranque en el navegador real. */
 function revisarOrdenDeBotones() {
-  const { html, js } = leerPrograma();
+  const { html, js, archivos } = leerPrograma();
+  // Los celulares buscan la versión en index.html para avisar que hay una nueva
+  if (!/const APP_VERSION = "\d+"/.test(html)) falla('index.html no tiene const APP_VERSION = "...": los celulares no se enterarían de las versiones nuevas');
+  // La copia sin conexión tiene que incluir todos los archivos del programa
+  const sw = fs.readFileSync(path.join(raiz, "sw.js"), "utf8");
+  ["css/estilos.css", ...archivos].filter((a) => !sw.includes('"' + a + '"')).forEach((a) => falla("sw.js no guarda " + a + " para usar sin conexión"));
   const usoPos = html.indexOf('<script src="js/');
   const re = /^ {4}document\.getElementById\("([\w-]+)"\)\.addEventListener/gm;
   let m;

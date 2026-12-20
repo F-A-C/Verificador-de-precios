@@ -1,1 +1,46 @@
-# Verificador-de-precios
+# Verificador de precios
+
+Página para consultar precios y ofertas escaneando el código de barras con la cámara del celular, o buscando por código o por nombre. Funciona sin conexión una vez abierta y se publica con GitHub Pages: <https://f-a-c.github.io/Verificador-de-precios/>
+
+## Cómo se usa
+
+- **Consulta (todos):** se abre el link y se escanea o se busca. El catálogo se baja solo y se actualiza cada 10 minutos (o al volver a la app). Si no cambió, no se vuelve a descargar.
+- **Administrador:** se abre el link con `#admin` al final. Si hay un PIN de administrador publicado, se pide la primera vez en cada dispositivo. Desde **Excel y gestión** se cargan los precios del día, las ofertas y el padrón, y se publica el catálogo.
+
+## Publicar el catálogo
+
+1. En **Catálogo compartido**, guardá una clave de GitHub *Fine-grained* que solo tenga acceso a este repositorio, con **Contents: Read and write** y un vencimiento de 3 a 6 meses. No uses una clave clásica (`ghp_...`): da acceso a todos tus repositorios.
+2. Anotá la fecha de vencimiento: la app avisa dos semanas antes.
+3. **Publicar catálogo ahora** guarda `catalogo.json` en este repositorio. Los demás lo reciben en unos minutos (hasta 10).
+4. **PIN de administrador:** se guarda en ese mismo apartado y llega a los demás al publicar. Se publica solo una huella cifrada (PBKDF2), nunca el número. Sirve para que nadie entre por casualidad. No reemplaza a la clave de GitHub, que es la que permite publicar.
+
+## Cómo está armado
+
+| Archivo | Qué tiene |
+| --- | --- |
+| `index.html` | La página, el número de versión (`APP_VERSION`) y la lista de archivos de `js/`, en orden. |
+| `js/*.js` | El programa, por sección (ver abajo). Se cargan en el orden de `index.html` y comparten las mismas variables. |
+| `css/estilos.css` | Estilos generados con Tailwind a partir de las clases usadas. **No se edita a mano.** |
+| `sw.js` | Copia para usar sin conexión. |
+| `catalogo.json` | El catálogo publicado (lo escribe la app). |
+| `librerias/` | Cámara (html5-qrcode), Excel (SheetJS, se carga recién al usarlo) y la fuente Inter. |
+
+Partes del programa, en orden de carga: `datos` (constantes, guardado y utilidades), `escaneo`, `catalogo`, `listas`, `vencimientos-admin`, `revision`, `cuenta`, `camara`, `importar`, `publicar`, `precios-del-dia`, `padron`, `ofertas` e `inicio` (arranque).
+
+## Para hacer un cambio
+
+```sh
+npm install      # una vez
+npm run css      # después de agregar o cambiar clases de Tailwind en index.html o js/
+npm test         # antes de subir: orden de js/, arranque de la página y datos del catálogo
+```
+
+Al publicar una versión nueva:
+
+1. Subí `APP_VERSION` en `index.html`: los celulares abiertos ven el aviso "Hay una versión nueva".
+2. Agregá lo nuevo al principio de `NOVEDADES` en `js/inicio.js`.
+3. Subí `VERSION` en `sw.js`. Si agregaste un archivo a `js/`, sumalo a `index.html` y a `ARCHIVOS` en `sw.js` (`npm test` avisa si falta).
+
+Lo que corre al arrancar no puede usar una función de un archivo que se carga después: `npm test` lo revisa (`test/orden.js`).
+
+GitHub corre las mismas pruebas en cada cambio y también avisa si `css/estilos.css` quedó desactualizado.

@@ -1,6 +1,7 @@
 // Service worker: deja la app y sus librerías guardadas para usarla sin conexión.
 // Al cambiar archivos, subí el número de VERSION para que los celulares actualicen la copia.
-const VERSION = "v4";
+// Si agregás un archivo a js/, sumalo a ARCHIVOS (npm test avisa si falta).
+const VERSION = "v5";
 const CACHE = `verificador-precios-${VERSION}`;
 
 const ARCHIVOS = [
@@ -9,7 +10,21 @@ const ARCHIVOS = [
   "manifest.webmanifest",
   "icono-192.png",
   "icono-512.png",
-  "librerias/tailwind.js",
+  "css/estilos.css",
+  "js/datos.js",
+  "js/escaneo.js",
+  "js/catalogo.js",
+  "js/listas.js",
+  "js/vencimientos-admin.js",
+  "js/revision.js",
+  "js/cuenta.js",
+  "js/camara.js",
+  "js/importar.js",
+  "js/publicar.js",
+  "js/precios-del-dia.js",
+  "js/padron.js",
+  "js/ofertas.js",
+  "js/inicio.js",
   "librerias/html5-qrcode.min.js",
   "librerias/xlsx.full.min.js",
   "librerias/inter.css",
@@ -40,28 +55,41 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/** Primero la red (así llegan las actualizaciones); sin conexión, la copia guardada. */
+function primeroLaRed(req, clave) {
+  return fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
+    .then((resp) => {
+      if (resp.ok) {
+        const copia = resp.clone();
+        caches.open(CACHE).then((c) => c.put(clave, copia));
+      }
+      return resp;
+    })
+    .catch(() => caches.match(clave).then((hit) => hit || Response.error()));
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  const ruta = new URL(req.url).pathname;
 
   // El catálogo publicado siempre se pide a internet (la app guarda su propia copia)
-  if (new URL(req.url).pathname.endsWith("/catalogo.json")) return;
+  if (ruta.endsWith("/catalogo.json")) return;
 
-  // La página: primero la red (así llegan las actualizaciones); sin conexión, la copia guardada.
+  // La página
   if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
-        .then((resp) => {
-          const copia = resp.clone();
-          caches.open(CACHE).then((c) => c.put("index.html", copia));
-          return resp;
-        })
-        .catch(() => caches.match("index.html"))
-    );
+    event.respondWith(primeroLaRed(req, "index.html"));
     return;
   }
 
-  // Librerías y fuentes: primero la copia guardada.
+  // El programa y los estilos cambian con cada versión: también primero la red,
+  // para que nunca se mezcle una página nueva con un programa viejo.
+  if (/\/(js|css)\/[^/]+$/.test(ruta)) {
+    event.respondWith(primeroLaRed(req, new URL(req.url).pathname.replace(/^.*\/(js|css)\//, "$1/")));
+    return;
+  }
+
+  // Librerías y fuentes (no cambian): primero la copia guardada.
   event.respondWith(
     caches.match(req).then(
       (hit) =>

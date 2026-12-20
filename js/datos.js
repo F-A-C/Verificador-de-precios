@@ -13,8 +13,7 @@
     const ADMIN_KEY = "verificador_admin_v1";
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
-    // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "55";
+    // La versión de la app (APP_VERSION) está en index.html: así los celulares detectan que hay una nueva
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -295,6 +294,14 @@
     // =========================================================================
     // UTILIDADES DE FORMATO Y REGLA DE ESCANEO
     // =========================================================================
+    /** Fecha y hora de una publicación (ISO) en formato argentino. */
+    function formatPublishedDate(iso) {
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime())
+        ? ""
+        : d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+
     function escapeHtml(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")

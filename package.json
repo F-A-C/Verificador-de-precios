@@ -3,9 +3,10 @@
   "private": true,
   "scripts": {
     "css": "tailwindcss -i css/tailwind-entrada.css -o css/estilos.css --minify",
-    "test": "node test/arranque.js && node test/datos.js"
+    "test": "node test/orden.js && node test/arranque.js && node test/datos.js"
   },
   "devDependencies": {
+    "acorn": "8.19.2",
     "jsdom": "^26.0.0",
     "tailwindcss": "3.4.17"
   }
