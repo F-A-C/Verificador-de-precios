@@ -958,7 +958,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
         if (d.getElementById("extra-list").textContent.includes("RARA UNO")) falla("La oferta arreglada sigue en la lista de precio raro");
         if (!d.getElementById("raras-hecho")) falla("No avisa que la oferta quedó al precio regular");
         if (!w.eval("isDirty()")) falla("Después de poner el precio regular no queda para publicar");
-        const guardado = JSON.parse(w.localStorage.getItem("verificador_precios_productos_v2") || "[]");
+        const guardado = w.eval("decodificarProductos(localStorage.getItem(STORAGE_KEY))") || [];
         const g = (Array.isArray(guardado) ? guardado : guardado.productos || []).find((p) => p.codigo_barras === "9990000000601");
         if (!g || g.precio_oferta !== 100) falla("Poner precio regular no se guarda en el celular");
       }
@@ -1016,6 +1016,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       d.getElementById("venc-cant").value = "2";
       d.getElementById("venc-guardar").click();
       const l = w.eval("vencOrdenados()");
+      if (new Set(l.map((x) => x.t)).size !== l.length) falla("Dos vencimientos quedaron con la misma marca (el ✕ sacaría los dos)");
       if (l.length !== 2 || l[0].q !== 2 || l[1].q !== 6 || l[0].c !== cod) falla("Los vencimientos no se guardan bien u ordenados por fecha: " + JSON.stringify(l));
       if (!/Cargado:.*\(2\)/.test(d.getElementById("venc-ya").textContent)) falla("El producto no muestra los vencimientos ya cargados");
       if (d.getElementById("venc-cuenta").textContent !== "(2)") falla("El contador de vencimientos no se actualiza");
@@ -1169,6 +1170,37 @@ async function probar(nombre, hash, esperaAdmin, base) {
     if (r.l1 !== 555 || r.l2 !== 555 || r.l3 !== 555 || r.noEnc) falla("El precio del día no encuentra el código interno con ceros adelante: " + JSON.stringify(r));
   } catch (e) {
     falla("Falló la prueba de ofertas por código interno: " + e.message);
+  }
+
+  // v54: el catálogo se guarda en formato compacto (con el padrón no entraba en el celular)
+  try {
+    const r = w.eval(`(() => {
+      const prueba = products.concat([
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000801", nombre: "COMPACTO DE PRUEBA", llevando: 2, sector: "X", razon_social: "RS", en_oferta: true, precio_oferta: 10.5, es_combo: true },
+        { ...PRODUCT_SHAPE, codigo_barras: "9990000000802", nombre: "COMPACTO 2 DE PRUEBA", sector: "X", desde: "01/01/2027" }
+      ]);
+      const comp = JSON.stringify(prueba.map(compactProduct));
+      const cod = codificarProductos(prueba);
+      const vuelta = JSON.stringify(decodificarProductos(cod).map(compactProduct));
+      const viejo = JSON.stringify(decodificarProductos(JSON.stringify(prueba.map(compactProduct))).map(compactProduct));
+      const ultimo = decodificarProductos(cod).pop();
+      return { igual: vuelta === comp, viejo: viejo === comp, n: prueba.length, normal: comp.length, compacto: cod.length, forma: JSON.stringify(Object.keys(ultimo).sort()) === JSON.stringify(Object.keys(PRODUCT_SHAPE).sort()), raro: decodificarProductos("{}") };
+    })()`);
+    if (!r.igual) falla("El catálogo guardado en formato compacto no vuelve igual");
+    if (!r.viejo) falla("No se lee el catálogo guardado en el formato anterior");
+    if (!r.forma) falla("Los productos leídos del formato compacto no tienen todos los campos");
+    if (r.raro !== null) falla("Un guardado que no se entiende tendría que dar null");
+    if (!esperaAdmin && !(r.compacto < r.normal * 0.75)) falla(`El formato compacto no ahorra lugar: ${r.compacto} contra ${r.normal}`);
+    if (esperaAdmin) {
+      if (w.eval("saveProducts(products) && JSON.parse(localStorage.getItem(STORAGE_KEY)).formato") !== 3) falla("El catálogo no se guarda en el formato compacto");
+      const n = w.eval("renderCatalogTable(), products.length");
+      const boton = d.getElementById("product-count")?.closest("button");
+      if (!boton || d.getElementById("product-count").textContent !== String(n)) falla("El título \"Productos cargados\" no muestra la cantidad real de productos");
+      const repetidos = [...d.querySelectorAll("#view-admin > section h2")].filter((h) => !h.id);
+      if (repetidos.length) falla("Las secciones de Administrar repiten el título adentro: " + repetidos[0].textContent.trim());
+    }
+  } catch (e) {
+    falla("Falló la prueba del formato compacto: " + e.message);
   }
 
   // Todos los botones de la página tienen que responder al clic

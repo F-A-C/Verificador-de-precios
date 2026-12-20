@@ -755,7 +755,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "53";
+    const APP_VERSION = "54";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -895,6 +895,48 @@
       return out;
     }
 
+    // Formato compacto para guardar el catálogo en el celular (ocupa menos de la mitad que una lista de objetos):
+    // { formato: 3, campos: [...], dic: [...], t: [textos], f: [[valores de cada producto]] }.
+    // Los campos de "dic" (que se repiten mucho) guardan el número de su texto en "t"; un valor que no es texto va entre corchetes.
+    const CAMPOS_DICCIONARIO = ["sector", "razon_social", "origen", "codigo_proveedor", "concepto", "desde", "hasta", "llevando", "dtos_cu"];
+    function codificarProductos(list) {
+      const compactos = list.map(compactProduct);
+      const campos = [...new Set(compactos.flatMap(Object.keys))];
+      const t = [];
+      const pos = new Map();
+      const f = compactos.map((p) => {
+        const fila = campos.map((c) => {
+          const v = p[c];
+          if (v === undefined) return null;
+          if (!CAMPOS_DICCIONARIO.includes(c)) return v;
+          if (typeof v !== "string") return [v];
+          if (!pos.has(v)) {
+            pos.set(v, t.length);
+            t.push(v);
+          }
+          return pos.get(v);
+        });
+        while (fila.length && fila[fila.length - 1] === null) fila.pop();
+        return fila;
+      });
+      return JSON.stringify({ formato: 3, campos, dic: CAMPOS_DICCIONARIO.filter((c) => campos.includes(c)), t, f });
+    }
+    /** Lee lo guardado: el formato compacto o el anterior (lista de productos). Devuelve null si no se entiende. */
+    function decodificarProductos(raw) {
+      const datos = JSON.parse(raw);
+      if (Array.isArray(datos)) return datos.map((p) => ({ ...PRODUCT_SHAPE, ...p }));
+      if (!datos || datos.formato !== 3 || !Array.isArray(datos.campos) || !Array.isArray(datos.f)) return null;
+      const dic = new Set(datos.dic || []);
+      return datos.f.map((fila) => {
+        const p = { ...PRODUCT_SHAPE };
+        fila.forEach((v, k) => {
+          if (v === null || v === undefined) return;
+          const c = datos.campos[k];
+          p[c] = !dic.has(c) ? v : Array.isArray(v) ? v[0] : datos.t[v];
+        });
+        return p;
+      });
+    }
     function loadProducts() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -902,8 +944,7 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PRODUCTS));
           return DEFAULT_PRODUCTS.map((p) => ({ ...p }));
         }
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed.map((p) => ({ ...PRODUCT_SHAPE, ...p })) : DEFAULT_PRODUCTS.map((p) => ({ ...p }));
+        return decodificarProductos(raw) || DEFAULT_PRODUCTS.map((p) => ({ ...p }));
       } catch (err) {
         console.error("Error leyendo productos desde localStorage:", err);
         return DEFAULT_PRODUCTS.map((p) => ({ ...p }));
@@ -913,7 +954,7 @@
     // Devuelve true si se guardó; false si el navegador no tiene espacio.
     function saveProducts(list) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.map(compactProduct)));
+        localStorage.setItem(STORAGE_KEY, codificarProductos(list));
         if (isAdmin) lsSet(DIRTY_KEY, "1");
         return true;
       } catch (err) {
@@ -2812,7 +2853,7 @@
       if (ya) {
         ya.w = { ...vencSemanas(ya), [sem]: q };
         ya.q = q;
-      } else l.push({ c: String(p.codigo_barras || ""), i: String(p.codigo_interno || ""), n: String(p.nombre || "").slice(0, 60), f: fecha, q, w: { [sem]: q }, t: Date.now() });
+      } else l.push({ c: String(p.codigo_barras || ""), i: String(p.codigo_interno || ""), n: String(p.nombre || "").slice(0, 60), f: fecha, q, w: { [sem]: q }, t: Math.max(Date.now(), ...l.map((x) => x.t + 1)) });
       vencGuardarLista(l);
       vencRender();
       return "";
@@ -5452,6 +5493,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 54, t: "Más lugar para el catálogo", items: [], admin: ["Arreglado: con el padrón cargado, el catálogo no se podía guardar en el celular (\"sin espacio\"). Ahora se guarda en un formato que ocupa menos de la mitad. Si te salió ese aviso, volvé a cargar el padrón."] },
       { v: 53, t: "Cargar el padrón de artículos", items: [], admin: ["Nuevo en Administrar: \"Cargar padrón de artículos\". Subís el Excel del padrón (por ejemplo, la planilla de próximos a vencer) y los productos del catálogo quedan con su sector, razón social y código de proveedor. No cambia precios ni ofertas.", "El Excel de vencimientos sale con el sector, la razón social y el código de proveedor completos.", "Vencimientos y faltantes van por código interno: si el artículo tiene varios códigos de barras, cualquiera de ellos muestra lo ya cargado.", "Las ofertas van por código interno: al cargar el Excel de ofertas, todos los códigos de barras del artículo reciben la oferta, aunque el archivo traiga uno solo. Volvé a cargar el Excel de ofertas para corregir los que quedaron sin oferta."] },
       { v: 52, t: "Vencimientos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📅 Vencimiento\" y cargá la fecha y cuántas unidades son.", "En \"📅 Vencimientos\" (debajo de Faltantes) ves la lista ordenada por fecha, con aviso de los que vencen en 7 días o menos, y la bajás en Excel con el formato de la planilla de próximos a vencer (Semana 1 a 4).", "Si contás el mismo producto otra semana, cargalo con la misma fecha: se anota en la columna de esa semana."] },
       { v: 51, t: "Arreglar ofertas con precio raro", items: [], admin: ["En \"precio raro\", el botón \"= Poner precio regular\" deja la oferta al mismo precio que el regular (queda como precio destacado). También hay uno para hacerlo en todas, y se puede deshacer."] },
@@ -5805,7 +5847,13 @@
         flecha.textContent = "▾";
         const txt = document.createElement("span");
         txt.className = "text-base sm:text-lg font-bold text-slate-900";
-        txt.textContent = titulo;
+        // El título pasa al botón (con sus partes que cambian, como la cantidad de productos) y adentro no se repite.
+        // El del formulario queda adentro también, porque cambia al editar un producto.
+        if (h2.id) txt.textContent = titulo;
+        else {
+          txt.append(...h2.childNodes);
+          h2.remove();
+        }
         boton.append(txt, flecha);
         seccion.append(boton, cuerpo);
         seccion.classList.remove("space-y-2", "space-y-3", "space-y-4");
