@@ -12,4 +12,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Los estilos están al día con las clases del código
+        run: |
+          npm run css
+          git diff --exit-code css/estilos.css || { echo "::error::css/estilos.css no está al día: corré npm run css y subí el archivo"; exit 1; }
       - run: npm test

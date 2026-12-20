@@ -18,12 +18,7 @@ const servidor = http.createServer((req, res) => {
   res.writeHead(200, { "Content-Type": tipos[path.extname(archivo)] || "application/octet-stream" });
   res.end(fs.readFileSync(archivo));
 });
-class Cargador extends ResourceLoader {
-  fetch(url, o) {
-    if (url.includes("tailwind.js")) return Promise.resolve(Buffer.from("window.tailwind={config:{}};"));
-    return super.fetch(url, o);
-  }
-}
+class Cargador extends ResourceLoader {}
 
 (async () => {
   let datos;

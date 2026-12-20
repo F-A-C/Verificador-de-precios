@@ -1,0 +1,4 @@
+/* Entrada para npm run css (no se carga en la página: la página usa css/estilos.css) */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

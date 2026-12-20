@@ -21,13 +21,7 @@ const servidor = http.createServer((req, res) => {
   res.writeHead(200, { "Content-Type": tipos[path.extname(archivo)] || "application/octet-stream" });
   res.end(fs.readFileSync(archivo));
 });
-// Tailwind solo da estilos y no funciona en el simulador: se omite
-class Cargador extends ResourceLoader {
-  fetch(url, o) {
-    if (url.includes("tailwind.js")) return Promise.resolve(Buffer.from("window.tailwind={config:{}};"));
-    return super.fetch(url, o);
-  }
-}
+class Cargador extends ResourceLoader {}
 
 function falla(msg) {
   fallas++;

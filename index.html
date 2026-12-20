@@ -10,24 +10,13 @@
   <link rel="icon" type="image/png" href="icono-192.png" />
   <link rel="apple-touch-icon" href="icono-192.png" />
 
-  <!-- Fuente Inter y librerías externas (Tailwind CSS, html5-qrcode y SheetJS) -->
+  <!-- Fuente Inter y librerías (html5-qrcode para la cámara; SheetJS para Excel se carga recién al usarlo) -->
   <link href="librerias/inter.css" rel="stylesheet" />
-  <script src="librerias/tailwind.js"></script>
+  <!-- Estilos de Tailwind generados con npm run css (ver README) -->
+  <link href="css/estilos.css" rel="stylesheet" />
   <script src="librerias/html5-qrcode.min.js"></script>
   <script src="librerias/xlsx.full.min.js"></script>
 
-  <script>
-    // Configuración de tipografía Inter en Tailwind CSS
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ["Inter", "system-ui", "-apple-system", "sans-serif"]
-          }
-        }
-      }
-    };
-  </script>
   <style>
     /* Modo cliente: solo la cámara y el precio, sin menús ni buscador */
     body.modo-cliente .oculto-cliente { display: none !important; }
