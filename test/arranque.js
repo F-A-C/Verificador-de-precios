@@ -654,6 +654,63 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba de la cuenta rápida: " + e.message);
   }
 
+  // Datos: el mismo producto con el código de 12 y 13 dígitos, precios distintos por artículo y productos sin precio
+  try {
+    const copia = w.eval("JSON.stringify(products)");
+    w.eval(`products = [
+      { ...PRODUCT_SHAPE, codigo_interno: "9701", codigo_barras: "779089564049", nombre: "GEMELO DE PRUEBA", precio_regular: 2700, sector: "S", en_oferta: true, precio_oferta: 1999, desde: "01/12/2026", hasta: "31/12/2026", origen: "productos" },
+      { ...PRODUCT_SHAPE, codigo_interno: "9701", codigo_barras: "7790895640490", nombre: "GEMELO DE PRUEBA", precio_regular: 3500, en_oferta: true, precio_oferta: 1999, desde: "01/12/2026", hasta: "31/12/2026", origen: "mensual" },
+      { ...PRODUCT_SHAPE, codigo_interno: "9702", codigo_barras: "779814285007", nombre: "SIN OFERTA DE PRUEBA", precio_regular: 2600, origen: "productos" },
+      { ...PRODUCT_SHAPE, codigo_interno: "9702", codigo_barras: "7798142850074", nombre: "SIN OFERTA DE PRUEBA", precio_regular: 0, en_oferta: true, precio_oferta: 2500, concepto: "DESTACADO", origen: "destacado" },
+      { ...PRODUCT_SHAPE, codigo_interno: "9703", codigo_barras: "779000000001", nombre: "OTRO ARTICULO", precio_regular: 100 },
+      { ...PRODUCT_SHAPE, codigo_interno: "9704", codigo_barras: "7790000000012", nombre: "DISTINTO INTERNO", precio_regular: 200 },
+      { ...PRODUCT_SHAPE, codigo_interno: "9705", codigo_barras: "779000000002", nombre: "DIGITO MALO A", precio_regular: 300 },
+      { ...PRODUCT_SHAPE, codigo_interno: "9705", codigo_barras: "7790000000025", nombre: "DIGITO MALO B", precio_regular: 300 },
+      { ...PRODUCT_SHAPE, codigo_interno: "9706", codigo_barras: "200069900000", nombre: "CAVA OSOBUCO XKG", sector: "CARNICERIA", precio_regular: 0 },
+      { ...PRODUCT_SHAPE, codigo_interno: "9707", codigo_barras: "664098111111", nombre: "INSU SERRUCHO CARNICERO 1X", sector: "INSUMOS", precio_regular: 0 },
+      { ...PRODUCT_SHAPE, codigo_interno: "9708", codigo_barras: "779801310291", nombre: "CHORIZO 4X DE PRUEBA", sector: "CARNICERIA", precio_regular: 0 },
+      { ...PRODUCT_SHAPE, codigo_interno: "9709", codigo_barras: "111", nombre: "VARIOS PRECIOS A", precio_regular: 1000, en_oferta: true, precio_oferta: 900 },
+      { ...PRODUCT_SHAPE, codigo_interno: "9709", codigo_barras: "112", nombre: "VARIOS PRECIOS B", precio_regular: 1200, en_oferta: true, precio_oferta: 900 },
+      { ...PRODUCT_SHAPE, codigo_interno: "9709", codigo_barras: "113", nombre: "VARIOS PRECIOS C", precio_regular: 1200, en_oferta: true, precio_oferta: 900 }
+    ]`);
+    const n = w.eval("juntarCodigosRepetidos(products)");
+    if (n !== 2) falla("Se juntaron " + n + " productos de 12 y 13 dígitos (tenían que ser 2)");
+    const b = (c) => w.eval(`products.find((x) => x.codigo_barras === "${c}")`);
+    if (b("7790895640490") || b("7798142850074")) falla("Queda la fila de 13 dígitos después de juntar");
+    if (b("779089564049")?.precio_regular !== 2700) falla("Al juntar no queda el precio regular del catálogo de productos");
+    const bz = b("779814285007");
+    if (bz?.precio_regular !== 2600 || bz?.precio_oferta !== 2500 || bz?.concepto !== "DESTACADO") falla("Al juntar no se pasa la oferta a la fila que no la tenía: " + JSON.stringify(bz));
+    if (!b("7790000000012")) falla("Se juntó un producto con otro código interno");
+    if (!b("7790000000025")) falla("Se juntó un producto con el dígito verificador mal y otro nombre");
+    if (w.eval('findProduct(codeCandidates("7790895640490"), false)?.product.codigo_barras') !== "779089564049") falla("Escanear el código de 13 dígitos no encuentra el producto juntado");
+    if (w.eval('productoGuardado("7798142850074")?.codigo_barras') !== "779814285007") falla("Un código guardado de 13 dígitos no encuentra el producto juntado");
+    // Sin precio: por peso e insumos no son un problema; el resto sí
+    const sinP = w.eval("products.filter(faltaPrecio).map((x) => x.nombre)");
+    if (sinP.join() !== "CHORIZO 4X DE PRUEBA") falla("Productos sin precio mal clasificados: " + JSON.stringify(sinP));
+    w.eval('showProductCard(products.find((x) => x.codigo_barras === "200069900000"), false)');
+    if (!/etiqueta de la balanza/.test(d.getElementById("result-card")?.textContent || "") || /\$\s*0,00/.test(d.getElementById("result-card")?.textContent || "")) falla("Un producto por peso muestra $0 en vez de 'precio en la etiqueta'");
+    w.eval('showProductCard(products.find((x) => x.codigo_barras === "664098111111"), false)');
+    if (!/uso interno/.test(d.getElementById("result-card")?.textContent || "")) falla("Un insumo no avisa que es de uso interno");
+    // Precios distintos: se elige y se pone en todos los códigos del artículo
+    const g = w.eval("preciosDistintos(products).map((x) => x.interno + ':' + x.opciones.map((o) => o.precio + 'x' + o.n).join('/'))");
+    if (g.join() !== "9709:1200x2/1000x1") falla("Artículos con precios distintos mal detectados: " + JSON.stringify(g));
+    if (esperaAdmin) {
+      w.eval("mostrarPreciosDistintos()");
+      const box = d.getElementById("extra-list");
+      if (!box.querySelector('input[name="precio-0"][value="1200"]')?.checked) falla("No viene marcado el precio más repetido");
+      box.querySelector('input[name="precio-0"][value="1000"]').checked = true;
+      d.getElementById("btn-unificar-precios").click();
+      const precios = w.eval('products.filter((x) => x.codigo_interno === "9709").map((x) => x.precio_regular + "/" + x.ahorro_cu)');
+      if (precios.join() !== "1000/100,1000/100,1000/100") falla("No se puso el precio elegido en todos los códigos (o no se recalculó el ahorro): " + precios);
+      if (!/Listo: 1 artículo/.test(d.getElementById("unificar-msg").textContent)) falla("No avisa que se unificaron los precios");
+      w.eval("mostrarRevision()");
+      if (/distinto precio regular/.test(d.getElementById("extra-list").textContent)) falla("Después de elegir el precio sigue el aviso de precios distintos");
+    }
+    w.eval(`products = JSON.parse(${JSON.stringify(copia)}); saveProducts(products)`);
+  } catch (e) {
+    falla("Falló la prueba de los datos del catálogo: " + e.message);
+  }
+
   // PIN de administrador y vencimiento de la clave de GitHub
   try {
     const huella = await w.eval('crearHuellaPin("4321")');

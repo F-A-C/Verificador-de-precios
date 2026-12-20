@@ -428,7 +428,7 @@
       };
       const vistos = new Set();
       products.forEach((p) => {
-        if (!(parseNumOrNull(p.precio_regular) > 0) && !p.es_combo) get(p.sector).sinPrecio++;
+        if (faltaPrecio(p)) get(p.sector).sinPrecio++;
         if (!tieneOferta(p) || offerStatus(p) !== "vigente") return;
         const clave = String(p.codigo_interno || p.codigo_barras);
         if (vistos.has(clave)) return;

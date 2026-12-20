@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 57, t: "Precios más prolijos", items: ["Los productos que se venden por peso dicen \"Precio en la etiqueta de la balanza\" en vez de $ 0,00, y los insumos dicen que son de uso interno."], admin: ["Si quedaba el mismo producto dos veces (con el código de 12 y de 13 dígitos), ahora se junta solo, con el precio regular del catálogo de productos. Publicá el catálogo para que llegue a todos.", "En \"Temas para revisar\", los artículos con distinto precio según el código de barras tienen el botón \"Elegir el precio de cada uno\": elegís el correcto y se pone en todos sus códigos.", "\"Sin precio regular\" ya no cuenta los productos por peso ni los insumos."] },
       { v: 56, t: "La app abre más rápido", items: ["La página baja muchos menos datos al abrir y, si el catálogo no cambió, no lo vuelve a descargar. Un catálogo recién publicado puede tardar hasta 10 minutos en llegar."], admin: ["Nuevo en Catálogo compartido: \"PIN de administrador\". Si lo ponés y publicás, quien abra el link con #admin en un celular nuevo tiene que escribirlo. Los celulares que ya son administradores no lo piden.", "Anotá cuándo vence la clave de GitHub: la app te avisa dos semanas antes. Al guardar una clave nueva se comprueba que GitHub la acepte."] },
       { v: 55, t: "Vencen hoy y vencen mañana, por separado", items: [], admin: ["En el Resumen del catálogo hay un cuadro nuevo, \"vencen mañana\", con su lista para ir marcando y su Excel, aparte de \"vencen hoy\".", "El aviso de arriba dice por separado cuántas ofertas vencen hoy y cuántas mañana. Tocá cada parte para ver su lista."] },
       { v: 54, t: "Más lugar para el catálogo", items: [], admin: ["Arreglado: con el padrón cargado, el catálogo no se podía guardar en el celular (\"sin espacio\"). Ahora se guarda en un formato que ocupa menos de la mitad. Si te salió ese aviso, volvé a cargar el padrón."] },
@@ -498,6 +499,8 @@
     refreshUndoUI();
     renderNotFound();
 
+    // Administrador: si quedó el mismo producto con el código de 12 y de 13 dígitos, se junta (se publica con el catálogo)
+    if (isAdmin && juntarCodigosRepetidos(products)) saveProducts(products);
     renderQuickSamples();
     renderCatalogTable();
     let catalogFiltroTimer = null;
