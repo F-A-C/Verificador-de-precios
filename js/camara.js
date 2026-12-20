@@ -320,9 +320,9 @@
       }
     });
 
-    document.getElementById("faltantes-xlsx").addEventListener("click", () => {
+    document.getElementById("faltantes-xlsx").addEventListener("click", async () => {
       const l = faltantesLeer();
-      if (typeof window.XLSX === "undefined" || !l.length) return;
+      if (!l.length || !(await cargarXLSX())) return;
       const ws = window.XLSX.utils.aoa_to_sheet([["Cód. barras", "Cód. int.", "Producto", "Fecha"], ...l.map((x) => [x.c, x.i, x.n, fechaCorta(x.t)])]);
       ws["!cols"] = [{ wch: 16 }, { wch: 10 }, { wch: 44 }, { wch: 12 }];
       const wb = window.XLSX.utils.book_new();
@@ -338,9 +338,9 @@
     const vencSuc = document.getElementById("venc-sucursal");
     vencSuc.value = lsGet(VENC_SUCURSAL_KEY) || "";
     vencSuc.addEventListener("input", () => lsSet(VENC_SUCURSAL_KEY, vencSuc.value.trim()));
-    document.getElementById("venc-xlsx").addEventListener("click", () => {
+    document.getElementById("venc-xlsx").addEventListener("click", async () => {
       const l = vencOrdenados();
-      if (typeof window.XLSX === "undefined" || !l.length) return;
+      if (!l.length || !(await cargarXLSX())) return;
       const ws = window.XLSX.utils.aoa_to_sheet(vencFilasPlanilla(l));
       // La fecha como fecha de Excel (se puede ordenar y filtrar)
       l.forEach((x, k) => {
@@ -387,8 +387,8 @@
         )
         .join("")}</tbody></table>`;
     });
-    document.getElementById("multi-xlsx").addEventListener("click", () => {
-      if (typeof window.XLSX === "undefined" || !multiUltimo.length) return;
+    document.getElementById("multi-xlsx").addEventListener("click", async () => {
+      if (!multiUltimo.length || !(await cargarXLSX())) return;
       const cab = ["Consulta", "Producto", "Cód. int.", "Precio", "Regular", "Oferta"];
       const ws = window.XLSX.utils.aoa_to_sheet([cab, ...multiUltimo.map((f) => (f.ok ? [f.consulta, f.nombre, f.interno, f.precio, f.regular, f.oferta] : [f.consulta, "No encontrado", "", "", "", ""]))]);
       ws["!cols"] = [{ wch: 18 }, { wch: 44 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 24 }];

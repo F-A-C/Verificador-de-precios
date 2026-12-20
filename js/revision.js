@@ -148,8 +148,8 @@
       }
       ["vig-sector", "vig-orden", "vig-nuevas"].forEach((id) => document.getElementById(id).addEventListener("change", pintar));
       document.getElementById("vig-filtro").addEventListener("input", pintar);
-      document.getElementById("vig-xlsx").addEventListener("click", () => {
-        if (typeof window.XLSX === "undefined") return;
+      document.getElementById("vig-xlsx").addEventListener("click", async () => {
+        if (!(await cargarXLSX())) return;
         const ws = window.XLSX.utils.aoa_to_sheet([cab, ...sel().map(filaDe)]);
         ws["!cols"] = [{ wch: 12 }, { wch: 40 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 18 }];
         const wb = window.XLSX.utils.book_new();

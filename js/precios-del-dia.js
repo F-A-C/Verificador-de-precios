@@ -135,12 +135,12 @@
       return stats;
     }
 
-    priceFileInput.addEventListener("change", (e) => {
+    priceFileInput.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
 
-      if (typeof window.XLSX === "undefined") {
-        priceFeedback.textContent = "No se pudo cargar SheetJS (XLSX) para leer el archivo.";
+      if (!(await cargarXLSX())) {
+        priceFeedback.textContent = "No se pudo cargar el lector de Excel. Revisá la conexión y probá de nuevo.";
         return;
       }
 

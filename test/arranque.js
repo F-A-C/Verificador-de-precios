@@ -81,6 +81,9 @@ async function probar(nombre, hash, esperaAdmin, base) {
   await new Promise((ok) => dom.window.addEventListener("load", ok));
   await new Promise((ok) => setTimeout(ok, 1500));
   const w = dom.window;
+  // El lector de Excel (casi 900 KB) no se baja al abrir la página: solo al usarlo
+  if (w.XLSX) falla("El lector de Excel se carga al abrir la página (debería cargarse recién al usarlo)");
+  if (!(await w.eval("cargarXLSX()"))) falla("No se pudo cargar el lector de Excel");
   const d = w.document;
 
   if (errores.length) errores.forEach((e) => falla("Error al arrancar: " + e));
@@ -1062,6 +1065,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       const xr = w.XLSX.writeFile;
       w.XLSX.writeFile = (wb) => (hoja = w.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }));
       d.getElementById("venc-xlsx").click();
+      await new Promise((ok) => setTimeout(ok, 0));
       w.XLSX.writeFile = xr;
       const cab = "Sucursal|codigo scanner|Codigo Interno|Codigo Interno Proveedor|Descripcion|Descrip Sector|Razon Social|Fecha vto|Semana 1|Semana 2|Semana 3|Semana 4|obs";
       const [y3, m3, d3] = fecha(3).split("-").map(Number);

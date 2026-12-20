@@ -135,12 +135,12 @@
       return stats;
     }
 
-    offersFileInput.addEventListener("change", (e) => {
+    offersFileInput.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
 
-      if (typeof window.XLSX === "undefined") {
-        offersFeedback.textContent = "No se pudo cargar SheetJS (XLSX) para leer el archivo.";
+      if (!(await cargarXLSX())) {
+        offersFeedback.textContent = "No se pudo cargar el lector de Excel. Revisá la conexión y probá de nuevo.";
         return;
       }
 
@@ -219,8 +219,8 @@
       importFeedback.textContent = "Se limpiaron las ofertas vigentes de todos los productos.";
     });
 
-    btnDownloadTemplate.addEventListener("click", () => {
-      if (typeof window.XLSX === "undefined") {
+    btnDownloadTemplate.addEventListener("click", async () => {
+      if (!(await cargarXLSX())) {
         importFeedback.textContent = "No se pudo generar la plantilla sin SheetJS.";
         return;
       }

@@ -153,8 +153,8 @@
     document.getElementById("btn-show-duplicados").addEventListener("click", mostrarDuplicados);
     document.getElementById("btn-show-compartir").addEventListener("click", mostrarCompartirOfertas);
     document.getElementById("btn-show-ending").addEventListener("click", mostrarPorVencer);
-    document.getElementById("btn-notfound-xlsx").addEventListener("click", () => {
-      if (typeof window.XLSX === "undefined") return;
+    document.getElementById("btn-notfound-xlsx").addEventListener("click", async () => {
+      if (!(await cargarXLSX())) return;
       const mapa = leerJson(NOHALLADOS_KEY, {});
       const filas = renderNotFound().map((c) => [c, mapa[c].veces, new Date(mapa[c].t).toLocaleString("es-AR")]);
       const ws = window.XLSX.utils.aoa_to_sheet([["Código", "Veces escaneado", "Última vez"], ...filas]);
@@ -189,10 +189,10 @@
       fb.innerHTML = `<strong>${n}</strong> ofertas vencidas quitadas.${guardado ? "" : ' <strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo.</strong>'}`;
       autoPublish(fb);
     });
-    document.getElementById("btn-export").addEventListener("click", () => {
+    document.getElementById("btn-export").addEventListener("click", async () => {
       const fb = document.getElementById("summary-feedback");
-      if (typeof window.XLSX === "undefined") {
-        fb.textContent = "No se pudo cargar SheetJS (XLSX) para armar el archivo.";
+      if (!(await cargarXLSX())) {
+        fb.textContent = "No se pudo cargar el lector de Excel. Revisá la conexión y probá de nuevo.";
         return;
       }
       try {

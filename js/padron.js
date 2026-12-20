@@ -77,12 +77,12 @@
       return st;
     }
     const padronFeedback = document.getElementById("padron-feedback");
-    document.getElementById("padron-file-input").addEventListener("change", (e) => {
+    document.getElementById("padron-file-input").addEventListener("change", async (e) => {
       const input = e.target;
       const file = input.files?.[0];
       if (!file) return;
-      if (typeof window.XLSX === "undefined") {
-        padronFeedback.textContent = "No se pudo cargar SheetJS (XLSX) para leer el archivo.";
+      if (!(await cargarXLSX())) {
+        padronFeedback.textContent = "No se pudo cargar el lector de Excel. Revisá la conexión y probá de nuevo.";
         return;
       }
       padronFeedback.textContent = "Leyendo el padrón...";

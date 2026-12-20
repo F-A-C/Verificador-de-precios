@@ -123,8 +123,8 @@
         <div class="max-h-80 overflow-auto">
           <table class="w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Cód. int.</th><th class="pr-2">Producto</th><th class="pr-2">Oferta</th><th>Venció</th></tr></thead><tbody>${filas}</tbody></table>
         </div>`;
-      document.getElementById("btn-expired-xlsx").addEventListener("click", () => {
-        if (typeof window.XLSX === "undefined") return;
+      document.getElementById("btn-expired-xlsx").addEventListener("click", async () => {
+        if (!(await cargarXLSX())) return;
         const aoa = [["Código interno", "Descripción", "Precio oferta", "Llevando", "Venció (Hasta)"]].concat(
           lista.map((o) => [o.interno, o.nombre, o.oferta ?? "", o.llevando, o.hasta])
         );
@@ -193,8 +193,8 @@
         const q = normalizeText(e.target.value);
         box.querySelectorAll("tbody tr").forEach((r) => r.classList.toggle("hidden", Boolean(q) && !normalizeText(r.textContent).includes(q)));
       });
-      document.getElementById("btn-extra-xlsx").addEventListener("click", () => {
-        if (typeof window.XLSX === "undefined") return;
+      document.getElementById("btn-extra-xlsx").addEventListener("click", async () => {
+        if (!(await cargarXLSX())) return;
         const ws = window.XLSX.utils.aoa_to_sheet([cabeceras, ...filas]);
         ws["!cols"] = cabeceras.map((_, i) => ({ wch: i === 1 ? 40 : 16 }));
         const wb = window.XLSX.utils.book_new();

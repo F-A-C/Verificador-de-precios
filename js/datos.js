@@ -37,6 +37,26 @@
       } catch {}
     }
 
+    // SheetJS (Excel) pesa casi 900 KB: se carga recién la primera vez que se lee o arma un Excel
+    let xlsxCargando = null;
+    /** Carga SheetJS si hace falta. Devuelve true si quedó disponible. */
+    function cargarXLSX() {
+      if (window.XLSX) return Promise.resolve(true);
+      if (!xlsxCargando) {
+        xlsxCargando = new Promise((ok) => {
+          const s = document.createElement("script");
+          s.src = "librerias/xlsx.full.min.js";
+          s.onload = () => ok(Boolean(window.XLSX));
+          s.onerror = () => {
+            xlsxCargando = null; // se puede reintentar (por ejemplo, al volver la conexión)
+            ok(false);
+          };
+          document.head.appendChild(s);
+        });
+      }
+      return xlsxCargando;
+    }
+
     // Modo administrador: se activa una vez abriendo el link con #admin (o si ya hay una clave guardada)
     if (/admin/i.test(window.location.hash)) {
       lsSet(ADMIN_KEY, "1");
