@@ -314,7 +314,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       if (!/vence/.test(d.getElementById("admin-aviso").textContent)) falla("El aviso del administrador no menciona las ofertas que vencen mañana");
       d.getElementById("tab-admin").click();
       await new Promise((ok) => setTimeout(ok, 200));
-      d.getElementById("admin-aviso").click();
+      (d.querySelector('#admin-aviso [data-ir="manana"]') || d.getElementById("admin-aviso")).click();
       let el = d.getElementById("extra-list");
       let visible = !el.textContent.includes("No hay ofertas") && el.textContent.includes("VENCE MANANA");
       for (; el && el !== d.body; el = el.parentElement) if (el.classList.contains("hidden")) visible = false;
@@ -495,6 +495,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       w.eval(`(() => {
         const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
         products.push({ codigo_interno: "9311", codigo_barras: "9990000000311", nombre: "HOY DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(-3), hasta: f(0), es_combo: false });
+        products.push({ codigo_interno: "9313", codigo_barras: "9990000000313", nombre: "MANANA DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(-3), hasta: f(1), es_combo: false });
         products.push({ codigo_interno: "9312", codigo_barras: "9990000000312", nombre: "FUTURA DE PRUEBA", precio_regular: 1000, precio_oferta: 800, en_oferta: true, concepto: "20% OFF", desde: f(5), hasta: f(9), es_combo: false });
         renderSummary();
       })()`);
@@ -502,11 +503,32 @@ async function probar(nombre, hash, esperaAdmin, base) {
       await new Promise((ok) => setTimeout(ok, 200));
       const celdas = [...d.querySelectorAll("#summary-box button[data-accion]")];
       if (celdas.length < 9) falla("Los cuadros del resumen no son botones");
-      const prueba = { hoy: "HOY DE PRUEBA", futuras: "FUTURA DE PRUEBA" };
+      const prueba = { hoy: "HOY DE PRUEBA", manana: "MANANA DE PRUEBA", futuras: "FUTURA DE PRUEBA" };
       for (const [acc, txt] of Object.entries(prueba)) {
         d.getElementById("extra-list").innerHTML = "";
         d.querySelector('#summary-box [data-accion="' + acc + '"]').click();
         if (!d.getElementById("extra-list").textContent.includes(txt)) falla("El cuadro '" + acc + "' del resumen no abre su lista");
+      }
+      // Hoy y mañana por separado
+      d.querySelector('#summary-box [data-accion="hoy"]').click();
+      if (d.getElementById("extra-list").textContent.includes("MANANA DE PRUEBA")) falla("La lista de las que vencen hoy incluye una que vence mañana");
+      d.querySelector('#summary-box [data-accion="manana"]').click();
+      const lm = d.getElementById("extra-list");
+      if (lm.textContent.includes("HOY DE PRUEBA")) falla("La lista de las que vencen mañana incluye una que vence hoy");
+      if (!lm.querySelector("[data-tilde]") || !lm.querySelector("[data-editar]")) falla("La lista de las que vencen mañana no tiene casillas o Editar");
+      if (!/^[1-9]/.test(d.querySelector('#summary-box [data-accion="manana"]').textContent)) falla("El contador de ofertas que vencen mañana está en cero");
+      w.eval("renderAvisoAdmin()");
+      const av = d.getElementById("admin-aviso");
+      if (!/vencen? HOY/.test(av.textContent) || !/vencen? MAÑANA/.test(av.textContent) || /hoy o mañana/.test(av.textContent)) falla("El aviso no separa las que vencen hoy y mañana: " + av.textContent);
+      const parteM = av.querySelector('[data-ir="manana"]'), parteH = av.querySelector('[data-ir="hoy"]');
+      if (!parteM || !parteH) falla("Las partes del aviso de hoy y mañana no se pueden tocar por separado");
+      else {
+        d.getElementById("extra-list").innerHTML = "";
+        parteM.click();
+        if (!d.getElementById("extra-list").textContent.includes("MANANA DE PRUEBA") || d.getElementById("extra-list").textContent.includes("HOY DE PRUEBA")) falla("Tocar 'vencen mañana' en el aviso no abre su lista");
+        d.getElementById("extra-list").innerHTML = "";
+        parteH.click();
+        if (!d.getElementById("extra-list").textContent.includes("HOY DE PRUEBA") || d.getElementById("extra-list").textContent.includes("MANANA DE PRUEBA")) falla("Tocar 'vencen hoy' en el aviso no abre su lista");
       }
       d.getElementById("extra-list").innerHTML = "";
       d.getElementById("btn-show-today").click();

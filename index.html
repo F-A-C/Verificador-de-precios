@@ -327,6 +327,7 @@
           <button id="btn-show-duplicados" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">Posibles duplicados</button>
           <button id="btn-show-compartir" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">Ofertas del día para WhatsApp</button>
           <button id="btn-show-sector" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Resumen por sector</button>
+          <button id="btn-show-tomorrow" type="button" class="hidden">Ofertas que vencen mañana</button>
           <button id="btn-show-today" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Ofertas que vencen hoy</button>
           <button id="btn-show-ending" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ofertas que terminan esta semana</button>
           <button id="btn-show-retirar" type="button" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Carteles a retirar (vencidas)</button>
@@ -755,7 +756,7 @@
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";
     // Versión de la app: se sube cada vez que se publica un cambio
-    const APP_VERSION = "54";
+    const APP_VERSION = "55";
     document.getElementById("app-version").textContent = "v" + APP_VERSION;
     const SHARED_KEY = "verificador_catalogo_publicado_v1";
     const DIRTY_KEY = "verificador_cambios_sin_publicar_v1";
@@ -2056,6 +2057,12 @@
         })
       );
     }
+    /** Ofertas vigentes que terminan mañana (una por artículo). */
+    const ofertasVencenManana = (lista, conProducto = false) => ofertasPorVencer(lista, 1, true).filter((x) => x.d === 1).map((x) => (conProducto ? x : x.fila));
+    function mostrarVencenManana() {
+      const l = ofertasVencenManana(products, true);
+      mostrarLista("Ofertas que vencen mañana", ["Cód. int.", "Producto", "Oferta", "Hasta", "Termina"], l.map((x) => x.fila), nombreArchivoHoy("ofertas_vencen_manana"), "Mañana no vence ninguna oferta.", l.map((x) => x.p));
+    }
     function filasUnicas(pred, fila) {
       const vistos = new Set();
       const res = [];
@@ -2338,6 +2345,7 @@
       if (!box) return;
       const r = resumenCatalogo(products);
       const nHoy = ofertasVencenHoy(products).length;
+      const nManana = ofertasVencenManana(products).length;
       const nSemana = ofertasPorVencer(products, 7).length;
       const nRetirar = ofertasVencidasRecientes(products, 7).length;
       const nEmpiezan = ofertasQueEmpiezan(products, 2).length;
@@ -2353,6 +2361,7 @@
         celda(r.articulos, "artículos (cód. interno)", "text-slate-900", "catalogo") +
         celda(r.vigentes, "ofertas vigentes", "text-emerald-700", "vigentes") +
         celda(nHoy, "vencen hoy", nHoy ? "text-rose-700" : "text-slate-900", "hoy") +
+        celda(nManana, "vencen mañana", nManana ? "text-orange-700" : "text-slate-900", "manana") +
         celda(nSemana, "vencen en 7 días", nSemana ? "text-amber-700" : "text-slate-900", "semana") +
         celda(nEmpiezan, "empiezan pronto", nEmpiezan ? "text-blue-700" : "text-slate-900", "empiezan") +
         celda(r.futuras, "ofertas futuras", "text-slate-700", "futuras") +
@@ -2366,7 +2375,7 @@
         celda(nRevision, "temas para revisar", nRevision ? "text-amber-700" : "text-slate-900", "revisar") +
         celda(nSectores, "sectores con ofertas", "text-blue-700", "sectores") +
         celda(r.vigentes, "para WhatsApp", "text-emerald-700", "whatsapp");
-      const ACCIONES = { catalogo: irAlCatalogo, vigentes: () => verEnPanel(mostrarVigentes), hoy: () => verEnPanel(mostrarVencenHoy), semana: () => verEnPanel(mostrarPorVencer), futuras: () => verEnPanel(mostrarFuturas), empiezan: () => verEnPanel(mostrarEmpiezan), vencidas: () => verEnPanel(mostrarVencidasLista), retirar: () => verEnPanel(mostrarARetirar), combos: () => verEnPanel(mostrarCombos), sinprecio: () => verEnPanel(mostrarSinPrecio), sininterno: () => verEnPanel(mostrarSinInterno), duplicados: () => verEnPanel(mostrarDuplicados), raras: () => verEnPanel(mostrarRaras), revisar: () => verEnPanel(mostrarRevision), sectores: () => verEnPanel(mostrarPorSector), whatsapp: () => verEnPanel(mostrarCompartirOfertas) };
+      const ACCIONES = { catalogo: irAlCatalogo, vigentes: () => verEnPanel(mostrarVigentes), hoy: () => verEnPanel(mostrarVencenHoy), manana: () => verEnPanel(mostrarVencenManana), semana: () => verEnPanel(mostrarPorVencer), futuras: () => verEnPanel(mostrarFuturas), empiezan: () => verEnPanel(mostrarEmpiezan), vencidas: () => verEnPanel(mostrarVencidasLista), retirar: () => verEnPanel(mostrarARetirar), combos: () => verEnPanel(mostrarCombos), sinprecio: () => verEnPanel(mostrarSinPrecio), sininterno: () => verEnPanel(mostrarSinInterno), duplicados: () => verEnPanel(mostrarDuplicados), raras: () => verEnPanel(mostrarRaras), revisar: () => verEnPanel(mostrarRevision), sectores: () => verEnPanel(mostrarPorSector), whatsapp: () => verEnPanel(mostrarCompartirOfertas) };
       box.querySelectorAll("[data-accion]").forEach((b) => b.addEventListener("click", ACCIONES[b.dataset.accion]));
       document.getElementById("summary-publish").textContent = isDirty()
         ? "Hay cambios sin publicar."
@@ -3150,13 +3159,23 @@
       const iso = lsGet(SHARED_KEY);
       const dias = iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
       let msg = "";
+      // Partes que llevan a una lista al tocarlas (data-ir)
+      const partes = [];
+      const conLista = (texto, ir) => {
+        partes.push({ texto, ir });
+        msg += (msg ? " " : "") + texto;
+      };
       if (isDirty()) msg = "Hay cambios sin publicar: los demás celulares siguen viendo el catálogo anterior.";
       else if (lsGet(PUB_FALLO_KEY)) msg = "La última publicación no llegó a la página (falló GitHub): publicá de nuevo el catálogo.";
       else if (dias === null) msg = "Todavía no se publicó el catálogo compartido.";
       else if (dias >= DIAS_AVISO_ADMIN) msg = `Hace ${dias} días que no se publica el catálogo. Revisá que los precios y las ofertas estén al día.`;
-      const vencen = ofertasPorVencer(products, 1).length;
-      if (vencen) msg += (msg ? " " : "") + `${vencen} ${vencen === 1 ? "oferta vence" : "ofertas vencen"} hoy o mañana: tocá acá para verlas y retirar los carteles a tiempo.`;
-      box.dataset.vencen = String(vencen);
+      const vHoy = ofertasVencenHoy(products).length;
+      const vManana = ofertasVencenManana(products).length;
+      if (vHoy) conLista(`${vHoy} ${vHoy === 1 ? "oferta vence" : "ofertas vencen"} HOY: tocá acá para ${vHoy === 1 ? "verla" : "verlas"} y retirar los carteles al cierre.`, "hoy");
+      if (vManana) conLista(`${vManana} ${vManana === 1 ? "oferta vence" : "ofertas vencen"} MAÑANA: tocá acá para ${vManana === 1 ? "verla" : "verlas"} y tener listo el cambio de carteles.`, "manana");
+      box.dataset.hoy = String(vHoy);
+      box.dataset.manana = String(vManana);
+      box.dataset.vencen = String(vHoy + vManana);
       const retirar = ofertasVencidasRecientes(products, 3).length;
       if (retirar) msg += (msg ? " " : "") + `${retirar} ${retirar === 1 ? "oferta venció" : "ofertas vencieron"} en los últimos 3 días: retirá sus carteles de la góndola.`;
       box.dataset.retirar = String(retirar);
@@ -3169,7 +3188,12 @@
       if (diasCopia >= DIAS_COPIA) msg += (msg ? " " : "") + `Hace ${diasCopia} días que no bajás una copia de seguridad (catálogo e historial de precios): tocá acá para ir al botón.`;
       box.dataset.copia = diasCopia >= DIAS_COPIA ? "1" : "0";
       box.classList.toggle("hidden", !msg);
-      box.textContent = msg ? "⚠ " + msg : "";
+      // Las partes con lista quedan subrayadas y se pueden tocar por separado
+      let html = msg ? escapeHtml("⚠ " + msg) : "";
+      partes.forEach((x) => {
+        html = html.replace(escapeHtml(x.texto), `<span data-ir="${x.ir}" class="block my-1 underline cursor-pointer">${escapeHtml(x.texto)}</span>`);
+      });
+      box.innerHTML = html;
       tabAdmin.textContent = msg ? "Excel y Gestión ●" : "Excel y Gestión";
     }
     // ----- Revisión de datos del catálogo -----
@@ -5493,6 +5517,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 55, t: "Vencen hoy y vencen mañana, por separado", items: [], admin: ["En el Resumen del catálogo hay un cuadro nuevo, \"vencen mañana\", con su lista para ir marcando y su Excel, aparte de \"vencen hoy\".", "El aviso de arriba dice por separado cuántas ofertas vencen hoy y cuántas mañana. Tocá cada parte para ver su lista."] },
       { v: 54, t: "Más lugar para el catálogo", items: [], admin: ["Arreglado: con el padrón cargado, el catálogo no se podía guardar en el celular (\"sin espacio\"). Ahora se guarda en un formato que ocupa menos de la mitad. Si te salió ese aviso, volvé a cargar el padrón."] },
       { v: 53, t: "Cargar el padrón de artículos", items: [], admin: ["Nuevo en Administrar: \"Cargar padrón de artículos\". Subís el Excel del padrón (por ejemplo, la planilla de próximos a vencer) y los productos del catálogo quedan con su sector, razón social y código de proveedor. No cambia precios ni ofertas.", "El Excel de vencimientos sale con el sector, la razón social y el código de proveedor completos.", "Vencimientos y faltantes van por código interno: si el artículo tiene varios códigos de barras, cualquiera de ellos muestra lo ya cargado.", "Las ofertas van por código interno: al cargar el Excel de ofertas, todos los códigos de barras del artículo reciben la oferta, aunque el archivo traiga uno solo. Volvé a cargar el Excel de ofertas para corregir los que quedaron sin oferta."] },
       { v: 52, t: "Vencimientos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📅 Vencimiento\" y cargá la fecha y cuántas unidades son.", "En \"📅 Vencimientos\" (debajo de Faltantes) ves la lista ordenada por fecha, con aviso de los que vencen en 7 días o menos, y la bajás en Excel con el formato de la planilla de próximos a vencer (Semana 1 a 4).", "Si contás el mismo producto otra semana, cargalo con la misma fecha: se anota en la columna de esa semana."] },
@@ -5615,9 +5640,10 @@
     });
     document.getElementById("btn-show-weird").addEventListener("click", mostrarRaras);
     document.getElementById("btn-show-retirar").addEventListener("click", mostrarARetirar);
-    document.getElementById("admin-aviso").addEventListener("click", () => {
+    document.getElementById("admin-aviso").addEventListener("click", (e) => {
       const d = document.getElementById("admin-aviso").dataset;
-      const id = Number(d.vencen) > 0 ? "btn-show-ending" : Number(d.retirar) > 0 ? "btn-show-retirar" : Number(d.empiezan) > 0 ? "btn-show-empiezan" : d.copia === "1" ? "btn-backup" : "";
+      const ir = e.target.closest && e.target.closest("[data-ir]") ? e.target.closest("[data-ir]").dataset.ir : Number(d.hoy) > 0 ? "hoy" : Number(d.manana) > 0 ? "manana" : "";
+      const id = ir === "hoy" ? "btn-show-today" : ir === "manana" ? "btn-show-tomorrow" : Number(d.retirar) > 0 ? "btn-show-retirar" : Number(d.empiezan) > 0 ? "btn-show-empiezan" : d.copia === "1" ? "btn-backup" : "";
       if (!id) return;
       const btn = document.getElementById(id);
       const s = seccionesAdmin.find((x) => x.cuerpo.contains(btn));
@@ -5629,6 +5655,7 @@
       }
     });
     document.getElementById("btn-show-today").addEventListener("click", mostrarVencenHoy);
+    document.getElementById("btn-show-tomorrow").addEventListener("click", mostrarVencenManana);
     document.getElementById("btn-show-empiezan").addEventListener("click", mostrarEmpiezan);
     document.getElementById("btn-show-sector").addEventListener("click", mostrarPorSector);
     document.getElementById("btn-show-sininterno").addEventListener("click", mostrarSinInterno);
