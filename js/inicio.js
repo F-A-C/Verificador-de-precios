@@ -510,6 +510,7 @@
     autoPublishBox.checked = lsGet(AUTO_KEY) !== "0";
     refreshPublishUI();
     if (isAdmin) revisarPublicacion();
+    if (pedirPinAlIniciar) pedirPinAdmin();
     if (!isAdmin) {
       // Los demás dispositivos solo consultan: no ven la pestaña de gestión
       document.getElementById("main-nav").classList.add("hidden");

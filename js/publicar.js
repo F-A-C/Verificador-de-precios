@@ -97,6 +97,15 @@
       if (!products.length) return { ok: false, msg: "No hay productos para publicar." };
 
       const payload = buildSharedPayload(products);
+      const pinPropio = lsGet(PIN_PROPIO_KEY);
+      if (pinPropio === null) {
+        // Este dispositivo no cambió el PIN: se mantiene el que ya está publicado
+        const publicado = await fetchSharedCatalog(true);
+        if (publicado && publicado.admin_pin) payload.admin_pin = publicado.admin_pin;
+      } else if (pinPropio !== "no") {
+        const pin = leerJson(PIN_PROPIO_KEY, null);
+        if (pin && pin.h) payload.admin_pin = pin;
+      }
       const content = toBase64Utf8(JSON.stringify(payload));
       const base = `https://api.github.com/repos/${GH_REPO}/contents`;
       const headers = {
@@ -220,11 +229,144 @@
       });
     }
 
+    /** Prueba la clave contra GitHub. estado: "ok", "mala" (no la acepta) o "sin-conexion". */
+    async function comprobarClaveGitHub(token) {
+      try {
+        const r = await fetch(`https://api.github.com/repos/${GH_REPO}`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+          cache: "no-store"
+        });
+        if (r.status === 401) return { estado: "mala" };
+        // GitHub informa el vencimiento en este encabezado (solo si el navegador lo deja leer)
+        const v = (r.headers && r.headers.get && r.headers.get("github-authentication-token-expiration")) || "";
+        const m = v.match(/^(\d{4}-\d{2}-\d{2})/);
+        return { estado: "ok", vence: m ? m[1] : null };
+      } catch {
+        return { estado: "sin-conexion" };
+      }
+    }
+
+    /** Aviso si la clave vence en 14 días o menos (o ya venció). null si no hay nada que avisar. */
+    function avisoVencimientoClave(vence, hoy = new Date()) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(vence || "");
+      if (!m) return null;
+      const dias = Math.round((new Date(+m[1], +m[2] - 1, +m[3]) - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
+      if (dias < 0) return { vencida: true, texto: `⚠ La clave de GitHub venció el ${fechaCortaIso(vence)}: creá una nueva y guardala para poder publicar.` };
+      if (dias <= 14) return { vencida: false, texto: `⚠ La clave de GitHub vence ${dias === 0 ? "hoy" : dias === 1 ? "mañana" : `en ${dias} días`} (${fechaCortaIso(vence)}): creá una nueva antes.` };
+      return null;
+    }
+    function fechaCortaIso(iso) {
+      const [y, mm, dd] = String(iso).split("-");
+      return `${dd}/${mm}/${y}`;
+    }
+
+    // ----- PIN: se guarda solo una huella (PBKDF2), así el número no queda escrito en el catálogo -----
+    const PIN_VUELTAS = 150000;
+    function aBase64(bytes) {
+      return btoa(String.fromCharCode(...new Uint8Array(bytes)));
+    }
+    async function huellaPin(pin, salB64, vueltas) {
+      const sal = Uint8Array.from(atob(salB64), (c) => c.charCodeAt(0));
+      const clave = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: sal, iterations: vueltas, hash: "SHA-256" }, clave, 256);
+      return aBase64(bits);
+    }
+    /** Devuelve { s, h, i } para publicar, o null si el navegador no tiene criptografía (sin https). */
+    async function crearHuellaPin(pin) {
+      if (!window.crypto || !crypto.subtle) return null;
+      const s = aBase64(crypto.getRandomValues(new Uint8Array(16)));
+      return { s, h: await huellaPin(pin, s, PIN_VUELTAS), i: PIN_VUELTAS };
+    }
+    async function pinCorrecto(pin, guardado) {
+      if (!guardado || !guardado.s || !guardado.h || !window.crypto || !crypto.subtle) return false;
+      return (await huellaPin(String(pin).trim(), guardado.s, Number(guardado.i) || PIN_VUELTAS)) === guardado.h;
+    }
+
+    /** Ventana para escribir el PIN. Devuelve lo escrito, o null si se cancela. */
+    function preguntarPin(mensaje) {
+      return new Promise((listo) => {
+        const fondo = document.createElement("div");
+        fondo.id = "pin-ventana";
+        fondo.className = "fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4";
+        fondo.innerHTML = `
+          <form class="bg-white rounded-2xl shadow-xl p-5 w-full max-w-xs space-y-3">
+            <p class="font-bold text-slate-900">PIN de administrador</p>
+            <p class="text-xs text-slate-600"></p>
+            <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-lg font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <div class="flex gap-2 justify-end">
+              <button type="button" class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">Cancelar</button>
+              <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">Entrar</button>
+            </div>
+          </form>`;
+        fondo.querySelector("p.text-xs").textContent = mensaje;
+        const inp = fondo.querySelector("input");
+        const cerrar = (v) => {
+          fondo.remove();
+          listo(v);
+        };
+        fondo.querySelector("button[type=button]").addEventListener("click", () => cerrar(null));
+        fondo.querySelector("form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          cerrar(inp.value);
+        });
+        document.body.appendChild(fondo);
+        inp.focus();
+      });
+    }
+
+    let recargarPagina = () => window.location.reload(); // (las pruebas la reemplazan)
+    /** Link con #admin en un dispositivo que todavía no es administrador: pide el PIN publicado (si hay). */
+    async function pedirPinAdmin() {
+      const data = await fetchSharedCatalog(true);
+      if (!data) {
+        window.alert("Sin conexión: no se pudo revisar el PIN de administrador. Probá de nuevo con conexión.");
+        return false;
+      }
+      const guardado = data.admin_pin;
+      if (guardado) {
+        let mensaje = "Escribí el PIN para usar este dispositivo como administrador.";
+        for (let intento = 0; intento < 3; intento++) {
+          const pin = await preguntarPin(mensaje);
+          if (pin === null) return false;
+          if (await pinCorrecto(pin, guardado)) break;
+          if (intento === 2) {
+            window.alert("PIN incorrecto. Sigue en modo consulta.");
+            return false;
+          }
+          mensaje = "PIN incorrecto. Probá de nuevo.";
+        }
+      }
+      lsSet(ADMIN_KEY, "1");
+      recargarPagina();
+      return true;
+    }
+
     function refreshPublishUI() {
       renderSummary();
       const hayClave = Boolean(getGhToken());
       tokenStatus.textContent = hayClave ? "✓ Clave guardada en este dispositivo." : "Todavía no hay una clave guardada.";
       tokenStatus.className = `text-xs font-semibold ${hayClave ? "text-emerald-700" : "text-slate-500"}`;
+      const vence = lsGet(TOKEN_VENCE_KEY) || "";
+      document.getElementById("token-vence").value = vence;
+      const aviso = hayClave ? avisoVencimientoClave(vence) : null;
+      if (aviso) {
+        tokenStatus.textContent = aviso.texto;
+        tokenStatus.className = `text-xs font-bold ${aviso.vencida ? "text-rose-700" : "text-amber-700"}`;
+      } else if (hayClave && vence) {
+        tokenStatus.textContent += ` Vence el ${fechaCortaIso(vence)}.`;
+      }
+      if (hayClave && getGhToken().startsWith("ghp_")) {
+        tokenStatus.textContent += " Es una clave clásica: da acceso a todos tus repositorios. Mejor creá una «Fine-grained» solo para este (ver abajo).";
+      }
+      const pinPropio = lsGet(PIN_PROPIO_KEY);
+      const pinEstado = document.getElementById("pin-admin-estado");
+      pinEstado.className = "text-xs font-semibold text-slate-500";
+      pinEstado.textContent =
+        pinPropio === null
+          ? "Se mantiene el PIN publicado, si hay uno."
+          : pinPropio === "no"
+          ? "Sin PIN: cualquiera con el link #admin entra como administrador."
+          : "✓ PIN guardado en este dispositivo. Se aplica a los demás al publicar el catálogo.";
       btnRemoveToken.classList.toggle("hidden", !hayClave);
       btnPublish.disabled = !hayClave;
       btnPublish.classList.toggle("opacity-50", !hayClave);
@@ -236,19 +378,64 @@
         : "Guardá la clave y publicá el catálogo para compartirlo.";
     }
 
-    btnSaveToken.addEventListener("click", () => {
+    btnSaveToken.addEventListener("click", async () => {
       const t = ghTokenInput.value.trim();
       if (!t) return;
+      tokenStatus.className = "text-xs font-semibold text-slate-500";
+      tokenStatus.textContent = "Comprobando la clave con GitHub...";
+      const r = await comprobarClaveGitHub(t);
+      if (r.estado === "mala") {
+        tokenStatus.className = "text-xs font-bold text-rose-700";
+        tokenStatus.textContent = "⚠ GitHub no aceptó la clave (no es válida o venció). No se guardó.";
+        return;
+      }
       lsSet(TOKEN_KEY, t);
       lsSet(ADMIN_KEY, "1");
+      if (r.vence) lsSet(TOKEN_VENCE_KEY, r.vence);
       isAdmin = true;
       document.getElementById("btn-carteles").classList.remove("hidden");
       ghTokenInput.value = "";
       refreshPublishUI();
+      if (r.estado === "sin-conexion") tokenStatus.textContent += " (No se pudo comprobar con GitHub: sin conexión.)";
     });
 
     btnRemoveToken.addEventListener("click", () => {
       lsRemove(TOKEN_KEY);
+      lsRemove(TOKEN_VENCE_KEY);
+      refreshPublishUI();
+    });
+
+    document.getElementById("token-vence").addEventListener("change", (e) => {
+      if (e.target.value) lsSet(TOKEN_VENCE_KEY, e.target.value);
+      else lsRemove(TOKEN_VENCE_KEY);
+      refreshPublishUI();
+    });
+
+    // ----- PIN de administrador -----
+    document.getElementById("btn-guardar-pin").addEventListener("click", async () => {
+      const inp = document.getElementById("pin-admin-input");
+      const pin = inp.value.trim();
+      const estado = document.getElementById("pin-admin-estado");
+      if (!/^\d{4,8}$/.test(pin)) {
+        estado.className = "text-xs font-bold text-rose-700";
+        estado.textContent = "⚠ El PIN tiene que tener de 4 a 8 números.";
+        return;
+      }
+      const huella = await crearHuellaPin(pin);
+      if (!huella) {
+        estado.className = "text-xs font-bold text-rose-700";
+        estado.textContent = "⚠ Este navegador no puede guardar el PIN de forma segura (hace falta abrir la página con https).";
+        return;
+      }
+      lsSet(PIN_PROPIO_KEY, JSON.stringify(huella));
+      lsSet(DIRTY_KEY, "1");
+      inp.value = "";
+      refreshPublishUI();
+    });
+    document.getElementById("btn-quitar-pin").addEventListener("click", () => {
+      if (!window.confirm("¿Quitar el PIN? Cualquiera con el link #admin va a poder entrar como administrador.")) return;
+      lsSet(PIN_PROPIO_KEY, "no");
+      lsSet(DIRTY_KEY, "1");
       refreshPublishUI();
     });
 

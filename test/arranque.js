@@ -63,6 +63,11 @@ async function probar(nombre, hash, esperaAdmin, base) {
     pretendToBeVisual: true,
     virtualConsole: vc,
     beforeParse(w) {
+      // Un dispositivo que ya es administrador (el link #admin en uno nuevo pide el PIN: se prueba aparte)
+      if (esperaAdmin) w.localStorage.setItem("verificador_admin_v1", "1");
+      // El simulador no trae criptografía ni TextEncoder: se usan los de Node
+      if (!w.crypto.subtle) Object.defineProperty(w.crypto, "subtle", { value: require("crypto").webcrypto.subtle });
+      if (!w.TextEncoder) w.TextEncoder = TextEncoder;
       w.fetch = (u, o) => fetch(new URL(String(u), base).href, o);
       w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
       w.scrollTo = () => {};
@@ -642,6 +647,66 @@ async function probar(nombre, hash, esperaAdmin, base) {
     w.eval('cuenta.length = 0; cuentaActiva = false; products = products.filter((x) => !String(x.nombre).includes("PRUEBA")); cuentaRender()');
   } catch (e) {
     falla("Falló la prueba de la cuenta rápida: " + e.message);
+  }
+
+  // PIN de administrador y vencimiento de la clave de GitHub
+  try {
+    const huella = await w.eval('crearHuellaPin("4321")');
+    if (!huella || !huella.s || !huella.h || JSON.stringify(huella).includes("4321")) falla("La huella del PIN no se arma bien o deja el número a la vista");
+    w.__h = huella;
+    if (!(await w.eval('pinCorrecto("4321", window.__h)'))) falla("El PIN correcto no se acepta");
+    if (await w.eval('pinCorrecto("1234", window.__h)')) falla("Un PIN incorrecto se acepta");
+    const hoy = new Date(2026, 0, 10);
+    w.__hoy = hoy;
+    const av = (f) => w.eval(`avisoVencimientoClave(${JSON.stringify(f)}, window.__hoy)`);
+    if (av("2026-03-01") !== null) falla("Avisa del vencimiento de la clave demasiado pronto");
+    if (!/en 10 días/.test(av("2026-01-20")?.texto || "")) falla("No avisa que la clave vence en 10 días");
+    if (!av("2026-01-09")?.vencida) falla("No avisa que la clave ya venció");
+    // Link #admin en un dispositivo nuevo (con GitHub y la ventana del PIN simulados)
+    if (!esperaAdmin) {
+      let recargo = 0;
+      const respuestas = [];
+      w.eval("recargarPagina = () => { window.__recargo = (window.__recargo || 0) + 1; }");
+      w.eval("preguntarPin = async () => window.__respuestas.shift() ?? null");
+      w.__respuestas = respuestas;
+      const fsc = w.eval("fetchSharedCatalog");
+      w.eval("fetchSharedCatalog = async () => ({ actualizado: 'x', productos: [], admin_pin: window.__h })");
+      respuestas.push("1111", "2222", "3333");
+      if (await w.eval("pedirPinAdmin()")) falla("Con tres PIN incorrectos entra como administrador");
+      if (w.localStorage.getItem("verificador_admin_v1") === "1" || w.__recargo) falla("Un PIN incorrecto deja el dispositivo como administrador");
+      respuestas.push("9999", "4321");
+      if (!(await w.eval("pedirPinAdmin()")) || w.localStorage.getItem("verificador_admin_v1") !== "1" || w.__recargo !== 1) falla("Con el PIN correcto no queda como administrador");
+      w.localStorage.removeItem("verificador_admin_v1");
+      w.eval("fetchSharedCatalog = async () => ({ actualizado: 'x', productos: [] })");
+      if (!(await w.eval("pedirPinAdmin()")) || w.__recargo !== 2) falla("Sin PIN publicado, el link #admin no deja entrar");
+      w.localStorage.removeItem("verificador_admin_v1");
+      w.__fsc = fsc;
+      w.eval("fetchSharedCatalog = window.__fsc");
+    }
+    // Al publicar: el PIN propio se publica; si no se cambió, se mantiene el publicado
+    if (esperaAdmin) {
+      const fetchReal = w.fetch;
+      let cuerpo = null;
+      w.eval('lsSet("verificador_gh_token_v1", "clave-de-prueba")');
+      w.fetch = async (u, o) => {
+        if (o && o.method === "PUT") { cuerpo = JSON.parse(Buffer.from(JSON.parse(o.body).content, "base64").toString("utf8")); return { ok: true, status: 201, json: async () => ({}) }; }
+        if (String(u).includes("catalogo.json")) return { ok: true, status: 200, json: async () => ({ actualizado: "x", productos: [], admin_pin: { s: "publicado", h: "h", i: 1 } }) };
+        return { ok: true, status: 200, json: async () => [{ name: "catalogo.json", sha: "abc" }] };
+      };
+      w.eval('lsRemove(PIN_PROPIO_KEY)');
+      await w.eval("publishCatalog()");
+      if (cuerpo?.admin_pin?.s !== "publicado") falla("Al publicar sin cambiar el PIN se pierde el que ya estaba publicado");
+      w.eval(`lsSet(PIN_PROPIO_KEY, ${JSON.stringify(JSON.stringify(huella))})`);
+      await w.eval("publishCatalog()");
+      if (cuerpo?.admin_pin?.h !== huella.h) falla("El PIN nuevo no se publica");
+      w.eval('lsSet(PIN_PROPIO_KEY, "no")');
+      await w.eval("publishCatalog()");
+      if (cuerpo && "admin_pin" in cuerpo) falla("Quitar el PIN no lo saca del catálogo publicado");
+      w.fetch = fetchReal;
+      w.eval('lsRemove(PIN_PROPIO_KEY); lsRemove("verificador_gh_token_v1")');
+    }
+  } catch (e) {
+    falla("Falló la prueba del PIN de administrador: " + e.message);
   }
 
   // Al publicar se guarda la fecha de la publicación (con GitHub simulado: no sale nada a internet)

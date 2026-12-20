@@ -57,9 +57,15 @@
       return xlsxCargando;
     }
 
-    // Modo administrador: se activa una vez abriendo el link con #admin (o si ya hay una clave guardada)
+    // PIN de administrador: se publica junto con el catálogo (solo su huella, nunca el número)
+    const PIN_PROPIO_KEY = "verificador_pin_admin_v1"; // en el administrador: el PIN a publicar ({s,h,i}), "no" o nada (mantener el publicado)
+    const TOKEN_VENCE_KEY = "verificador_gh_token_vence_v1"; // fecha en que vence la clave de GitHub (AAAA-MM-DD)
+
+    // Modo administrador: se activa abriendo el link con #admin (o si ya hay una clave guardada).
+    // Si este dispositivo todavía no es administrador, primero se revisa si hay un PIN publicado (ver pedirPinAdmin).
+    let pedirPinAlIniciar = false;
     if (/admin/i.test(window.location.hash)) {
-      lsSet(ADMIN_KEY, "1");
+      if (lsGet(ADMIN_KEY) !== "1" && !lsGet(TOKEN_KEY)) pedirPinAlIniciar = true;
       try {
         history.replaceState(null, "", window.location.pathname + window.location.search);
       } catch {}
