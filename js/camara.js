@@ -1,0 +1,477 @@
+// Pestañas, búsqueda y cámara.
+// Parte del programa de index.html: los archivos de js/ se cargan en el orden de index.html
+// y comparten las mismas variables. No cambies el orden sin correr npm test.
+
+    // =========================================================================
+    // PESTAÑAS Y CÁMARA
+    // =========================================================================
+    tabScanner.addEventListener("click", () => {
+      viewScanner.classList.remove("hidden");
+      viewAdmin.classList.add("hidden");
+      tabScanner.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
+      tabAdmin.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      renderQuickSamples();
+    });
+
+    tabAdmin.addEventListener("click", async () => {
+      await stopCamera();
+      renderNotFound();
+      viewAdmin.classList.remove("hidden");
+      viewScanner.classList.add("hidden");
+      tabAdmin.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
+      tabScanner.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      renderCatalogTable();
+    });
+
+    // Búsqueda por texto: sin tildes ni mayúsculas, y la descripción debe contener TODAS las palabras.
+    function normalizeText(t) {
+      return String(t ?? "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    /**
+     * Un mismo artículo puede tener varios códigos de barras y la oferta venir solo en uno.
+     * Si el producto no tiene oferta propia, toma la de otro producto con el mismo código interno
+     * (la vigente y, entre varias, la más barata). Devuelve una copia: no cambia lo guardado.
+     */
+    function withSiblingOffer(p) {
+      if (!p) return p;
+      const interno = String(p.codigo_interno || "").trim();
+      if (!interno || offerRank(p) >= 3) return p;
+      let mejor = p;
+      for (const x of products) {
+        if (x === p || String(x.codigo_interno || "").trim() !== interno) continue;
+        if (offerRank(x) > 0) mejor = pickOffer(mejor, x);
+      }
+      if (mejor === p) return p;
+      const copia = { ...p };
+      OFFER_FIELDS.forEach((f) => {
+        copia[f] = mejor[f];
+      });
+      return copia;
+    }
+
+    /**
+     * Las descripciones del Excel empiezan con una sigla de 3 o 4 letras (LUAT, GAS, FIAM...).
+     * Este diccionario permite buscar con la palabra normal: "leche" encuentra LUAT, LECH y LCHO.
+     * Clave: lo que escribe el cliente (sin tilde, singular). Valor: siglas con las que empiezan los nombres.
+     */
+    const SIGLAS = {
+      leche: ["luat", "lech", "lcho"],
+      "leche en polvo": ["lech"],
+      gaseosa: ["gas"],
+      isotonica: ["biso"],
+      jugo: ["jugp", "jugn"],
+      agua: ["agua", "agus"],
+      cerveza: ["cerv", "cer1"],
+      vino: ["vinf"],
+      champagne: ["chap"],
+      espumante: ["chap"],
+      whisky: ["whim"],
+      vodka: ["vodk"],
+      gin: ["ginn"],
+      yogur: ["yogu"],
+      yogurt: ["yogu"],
+      yoghurt: ["yogu"],
+      queso: ["fiqu", "quer", "laqu"],
+      fiambre: ["fiam", "frac"],
+      manteca: ["lama"],
+      crema: ["lacr"],
+      "dulce de leche": ["dlch"],
+      postre: ["post"],
+      helado: ["hela"],
+      galletita: ["gald", "gals"],
+      galleta: ["gald", "gals"],
+      chocolate: ["choc", "ccao"],
+      cacao: ["ccao"],
+      golosina: ["cara", "chic", "gom"],
+      caramelo: ["cara"],
+      chicle: ["chic"],
+      snack: ["cop"],
+      fideo: ["fido", "past"],
+      pasta: ["past", "fido"],
+      aceite: ["acei", "acol"],
+      arroz: ["arr"],
+      azucar: ["azuc"],
+      yerba: ["yerb"],
+      cafe: ["cafi"],
+      te: ["tehi"],
+      mayonesa: ["mayo"],
+      salsa: ["sals"],
+      caldo: ["cald"],
+      conserva: ["conp", "cove"],
+      cereal: ["cere"],
+      mermelada: ["merm"],
+      pan: ["pani"],
+      panettone: ["pand"],
+      budin: ["budn"],
+      bizcochuelo: ["bizc"],
+      huevo: ["huev"],
+      verdura: ["verd"],
+      carne: ["cava", "coha"],
+      hamburguesa: ["coha"],
+      pollo: ["copo"],
+      shampoo: ["sham"],
+      acondicionador: ["acon"],
+      jabon: ["jabe", "jabl"],
+      desodorante: ["desa", "deam"],
+      detergente: ["detc"],
+      desinfectante: ["desl"],
+      suavizante: ["suav"],
+      limpiador: ["liml"],
+      insecticida: ["insa", "inst"],
+      panal: ["pabb"],
+      toallita: ["toaf"],
+      pila: ["pila"],
+      vela: ["vela"],
+      foco: ["foco"],
+      lamparita: ["foco"],
+      envase: ["env"]
+    };
+    /** Siglas que corresponden a lo escrito (singular, sin tildes), o null si no hay. */
+    function siglasDe(token) {
+      const t = normalizeText(token).trim();
+      return SIGLAS[t] || SIGLAS[t.replace(/(es|s)$/, "")] || null;
+    }
+
+    /** Pasa un texto a una forma "como suena", para que Milcau = Milkaut, servesa = cerveza, etc. */
+    function phonetic(t) {
+      return normalizeText(t)
+        .replace(/ch/g, "x")
+        .replace(/qu/g, "c")
+        .replace(/k/g, "c")
+        .replace(/c(?=[ei])/g, "s")
+        .replace(/g(?=[ei])/g, "j")
+        .replace(/z/g, "s")
+        .replace(/v/g, "b")
+        .replace(/w/g, "u")
+        .replace(/ll/g, "y")
+        .replace(/h/g, "")
+        .replace(/([a-z])\1+/g, "$1");
+    }
+    const phoneticCache = new WeakMap();
+    function phoneticName(p) {
+      let v = phoneticCache.get(p);
+      if (v === undefined) {
+        v = phonetic(p.nombre);
+        phoneticCache.set(p, v);
+      }
+      return v;
+    }
+    /** Distancia de edición entre dos palabras cortas (letras de más, de menos o cambiadas). */
+    function editDistance(a, b) {
+      if (Math.abs(a.length - b.length) > 2) return 3;
+      let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+      for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) {
+          cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        prev = cur;
+      }
+      return prev[b.length];
+    }
+    /**
+     * Busca por descripción. Primero exacta, después "como suena" (k/c, v/b, z/s, h muda...),
+     * y si todavía no hay nada, tolera una o dos letras equivocadas. El arreglo devuelto trae
+     * la propiedad aproximada = true solo cuando hubo que tolerar letras equivocadas.
+     */
+    function searchByText(query) {
+      const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
+      if (!tokens.length) return [];
+      const q = tokens.join(" ");
+      const ptokens = phonetic(query).split(/\s+/).filter(Boolean);
+      const found = [];
+      const siglas = tokens.map((t) => siglasDe(t));
+      const siglasTodo = siglasDe(q);
+      for (const p of products) {
+        const n = normalizeText(p.nombre);
+        const sigla = n.split(/\s+/)[0];
+        const todoPorSigla = Boolean(siglasTodo && siglasTodo.includes(sigla));
+        // Cada palabra escrita debe estar en el nombre o ser la sigla del producto (ej. "leche" → LUAT)
+        const usaSigla = tokens.map((t, i) => !n.includes(t) && Boolean(siglas[i] && siglas[i].includes(sigla)));
+        const cumple = tokens.every((t, i) => n.includes(t) || usaSigla[i]);
+        if (todoPorSigla || cumple)
+          // Los que empiezan con la sigla del producto buscado (ej. LUAT para "leche") van primero
+          found.push({ p, n, rank: todoPorSigla || usaSigla.some(Boolean) ? 3 : Number(n.startsWith(q)) + 1 });
+        else {
+          const pn = phoneticName(p);
+          if (ptokens.every((t) => pn.includes(t))) {
+            found.push({ p, n, rank: 0 });
+          }
+        }
+      }
+      let aproximada = false;
+      if (!found.length && ptokens.some((t) => t.length >= 3)) {
+        // Sin coincidencias: se aceptan palabras parecidas (hasta 1 letra de diferencia, 2 si la palabra es larga)
+        for (const p of products) {
+          const palabras = phoneticName(p).split(/[^a-z0-9]+/).filter(Boolean);
+          let total = 0;
+          const ok = ptokens.every((t) => {
+            if (t.length < 3) return palabras.some((w) => w.startsWith(t));
+            const tol = t.length >= 7 ? 2 : 1;
+            const mejor = Math.min(...palabras.map((w) => Math.min(editDistance(t, w.slice(0, t.length)), editDistance(t, w))));
+            total += mejor;
+            return mejor <= tol;
+          });
+          // Cuanto menos diferencia total, más arriba en la lista
+          if (ok) found.push({ p, n: normalizeText(p.nombre), rank: -total });
+        }
+        aproximada = found.length > 0;
+      }
+      // Primero los que empiezan con lo escrito, después el resto por orden alfabético
+      found.sort((a, b) => b.rank - a.rank || a.n.localeCompare(b.n));
+      // Un solo resultado por artículo (código interno), aunque tenga varios códigos de barras
+      const vistos = new Set();
+      const res = [];
+      for (const r of found) {
+        const k = String(r.p.codigo_interno || "").trim();
+        if (k) {
+          if (vistos.has(k)) continue;
+          vistos.add(k);
+        }
+        res.push(r.p);
+      }
+      res.aproximada = aproximada;
+      return res;
+    }
+
+    let lastSearch = { query: "", results: [] };
+
+    function showProductCard(p, fromList) {
+      renderResultCard(p.codigo_barras, {
+        raw: p.codigo_barras,
+        lookup: p.codigo_barras,
+        stripped: false,
+        candidates: [p.codigo_barras]
+      });
+      if (!fromList) return;
+      resultCard.insertAdjacentHTML(
+        "afterbegin",
+        `<button type="button" id="btn-back-results" class="mb-3 text-xs font-bold text-blue-700 hover:underline cursor-pointer">← Volver a los resultados (${lastSearch.results.length})</button>`
+      );
+      document.getElementById("btn-back-results").addEventListener("click", () => {
+        renderSearchResults(lastSearch.query, lastSearch.results);
+      });
+    }
+
+    function renderSearchResults(query, results) {
+      lastSearch = { query, results };
+      const MAX = 30;
+      resultCard.className = "bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 text-left transition-all";
+      resultCard.innerHTML = `
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+          ${results.length} resultados para “${escapeHtml(query)}”
+        </p>
+        ${results.aproximada ? '<p class="text-xs font-semibold text-amber-700 mb-1">Resultados aproximados: no hay una coincidencia exacta, se muestran nombres parecidos.</p>' : ""}
+        <div id="search-results-list" class="divide-y divide-slate-100"></div>
+        ${
+          results.length > MAX
+            ? `<p class="mt-3 text-xs text-slate-500">Se muestran los primeros ${MAX}. Escribí más palabras para afinar la búsqueda.</p>`
+            : ""
+        }`;
+
+      const list = document.getElementById("search-results-list");
+      results.slice(0, MAX).forEach((p) => {
+        const r = getPriceSummary(withSiblingOffer(p));
+        const esOferta = r.kind !== "regular";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "w-full flex items-center justify-between gap-3 py-3 text-left hover:bg-slate-50 transition cursor-pointer";
+        btn.innerHTML = `
+          <span class="min-w-0">
+            <span class="block text-sm font-semibold text-slate-900">
+              ${p.es_combo ? '<span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-600 text-white align-middle">COMBO</span>' : ""}${combosDeProducto(p).length ? '<span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-100 text-violet-800 border border-violet-300 align-middle">🎁 TIENE COMBO</span>' : ""}${escapeHtml(p.nombre)}
+            </span>
+            <span class="block text-xs font-mono text-slate-400">${escapeHtml(p.codigo_barras)}</span>
+          </span>
+          <span class="shrink-0 text-right">
+            <span class="block text-base font-black ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.isPack ? r.total : r.price)}</span>
+            ${esOferta ? `<span class="block text-[11px] font-bold text-emerald-700">${escapeHtml(r.label)}${r.isPack ? ` (${formatMoney(r.price)} c/u)` : ""}</span>` : ""}
+            ${r.avisoTipo === "vencida" ? `<span class="block text-[11px] font-bold text-rose-700">Oferta vencida el ${escapeHtml(p.hasta)}</span>` : ""}
+            ${r.vence ? `<span class="block text-[11px] font-bold text-amber-700">⏰ ${escapeHtml(r.vence)}</span>` : ""}
+          </span>`;
+        btn.addEventListener("click", () => showProductCard(p, true));
+        list.appendChild(btn);
+      });
+    }
+
+    searchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = searchInput.value.trim();
+      const meta = applyScanRule(val, false);
+
+      // 1) Si es un código de barras o interno (completo o sin el último dígito), va directo al producto
+      if (!val || findProduct(meta.candidates, false)) {
+        renderResultCard(val, meta);
+        return;
+      }
+      // 2) Si no, se busca en las descripciones (también encuentra combos por alguno de sus productos)
+      const results = searchByText(val);
+      if (results.length === 1) {
+        lastSearch = { query: val, results };
+        showProductCard(results[0], false);
+      } else if (results.length > 1) {
+        renderSearchResults(val, results);
+      } else {
+        renderResultCard(val, meta);
+      }
+    });
+
+    document.getElementById("faltantes-xlsx").addEventListener("click", () => {
+      const l = faltantesLeer();
+      if (typeof window.XLSX === "undefined" || !l.length) return;
+      const ws = window.XLSX.utils.aoa_to_sheet([["Cód. barras", "Cód. int.", "Producto", "Fecha"], ...l.map((x) => [x.c, x.i, x.n, fechaCorta(x.t)])]);
+      ws["!cols"] = [{ wch: 16 }, { wch: 10 }, { wch: 44 }, { wch: 12 }];
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, "faltantes");
+      window.XLSX.writeFile(wb, nombreArchivoHoy("faltantes_gondola"));
+    });
+    document.getElementById("faltantes-vaciar").addEventListener("click", () => {
+      if (faltantesLeer().length && !window.confirm("¿Vaciar la lista de faltantes?")) return;
+      lsRemove(FALTANTES_KEY);
+      faltantesRender();
+    });
+    faltantesRender();
+    const vencSuc = document.getElementById("venc-sucursal");
+    vencSuc.value = lsGet(VENC_SUCURSAL_KEY) || "";
+    vencSuc.addEventListener("input", () => lsSet(VENC_SUCURSAL_KEY, vencSuc.value.trim()));
+    document.getElementById("venc-xlsx").addEventListener("click", () => {
+      const l = vencOrdenados();
+      if (typeof window.XLSX === "undefined" || !l.length) return;
+      const ws = window.XLSX.utils.aoa_to_sheet(vencFilasPlanilla(l));
+      // La fecha como fecha de Excel (se puede ordenar y filtrar)
+      l.forEach((x, k) => {
+        const [y, m, d] = x.f.split("-").map(Number);
+        ws[window.XLSX.utils.encode_cell({ r: k + 1, c: 7 })] = { t: "n", v: (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000, z: "dd/mm/yyyy" };
+      });
+      ws["!cols"] = [15, 17, 16, 26, 50, 30, 40, 12, 10, 10, 10, 10, 20].map((wch) => ({ wch }));
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, "Padron de Articulos");
+      window.XLSX.writeFile(wb, nombreArchivoHoy("vencimientos"));
+    });
+    document.getElementById("venc-quitar-vencidos").addEventListener("click", () => {
+      const l = vencLeer();
+      const n = l.filter((x) => vencDias(x.f) < 0).length;
+      if (!n || !window.confirm(`¿Sacar de la lista los ${n} productos que ya vencieron?`)) return;
+      vencGuardarLista(l.filter((x) => vencDias(x.f) >= 0));
+      vencRender();
+    });
+    document.getElementById("venc-vaciar").addEventListener("click", () => {
+      if (vencLeer().length && !window.confirm("¿Vaciar toda la lista de vencimientos?")) return;
+      lsRemove(VENC_KEY);
+      vencRender();
+    });
+    vencRender();
+    window.addEventListener("online", actualizarOffline);
+    window.addEventListener("offline", actualizarOffline);
+    actualizarOffline();
+    let multiUltimo = [];
+    document.getElementById("multi-xlsx").classList.toggle("hidden", !isAdmin);
+    document.getElementById("multi-buscar").addEventListener("click", () => {
+      const filas = consultarVarios(document.getElementById("multi-input").value);
+      multiUltimo = filas;
+      const box = document.getElementById("multi-result");
+      if (!filas.length) {
+        box.textContent = "Pegá al menos un código o nombre.";
+        return;
+      }
+      const admin = isAdmin;
+      box.innerHTML = `<table class="w-full text-left text-xs sm:text-sm"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Consulta</th><th class="pr-2">Producto</th>${admin ? '<th class="pr-2">Cód. int.</th>' : ""}<th class="pr-2 text-right">Precio</th>${admin ? '<th class="pr-2 text-right">Regular</th>' : ""}<th class="pr-2">Oferta</th></tr></thead><tbody>${filas
+        .map((f) =>
+          f.ok
+            ? `<tr class="border-t border-slate-200"><td class="py-1.5 pr-2 align-top text-slate-500">${escapeHtml(f.consulta)}</td><td class="py-1.5 pr-2 align-top font-semibold">${f.combo ? "🎁 " : ""}${escapeHtml(f.nombre)}${f.nota ? `<br><span class="text-[11px] font-normal text-amber-700">${escapeHtml(f.nota)}</span>` : ""}</td>${admin ? `<td class="py-1.5 pr-2 align-top">${escapeHtml(f.interno)}</td>` : ""}<td class="py-1.5 pr-2 align-top text-right font-black">${escapeHtml(formatMoney(f.precio))}</td>${admin ? `<td class="py-1.5 pr-2 align-top text-right">${escapeHtml(formatMoney(f.regular))}</td>` : ""}<td class="py-1.5 pr-2 align-top text-emerald-700 font-bold">${escapeHtml(f.oferta)}</td></tr>`
+            : `<tr class="border-t border-slate-200"><td class="py-1.5 pr-2 align-top text-slate-500">${escapeHtml(f.consulta)}</td><td class="py-1.5 pr-2 align-top text-rose-700 font-semibold" colspan="${admin ? 5 : 3}">No encontrado</td></tr>`
+        )
+        .join("")}</tbody></table>`;
+    });
+    document.getElementById("multi-xlsx").addEventListener("click", () => {
+      if (typeof window.XLSX === "undefined" || !multiUltimo.length) return;
+      const cab = ["Consulta", "Producto", "Cód. int.", "Precio", "Regular", "Oferta"];
+      const ws = window.XLSX.utils.aoa_to_sheet([cab, ...multiUltimo.map((f) => (f.ok ? [f.consulta, f.nombre, f.interno, f.precio, f.regular, f.oferta] : [f.consulta, "No encontrado", "", "", "", ""]))]);
+      ws["!cols"] = [{ wch: 18 }, { wch: 44 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 24 }];
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, "consulta");
+      window.XLSX.writeFile(wb, nombreArchivoHoy("consulta_precios"));
+    });
+
+    async function startCamera() {
+      if (isScanning) return;
+      if (typeof window.Html5Qrcode === "undefined") {
+        scannerStatus.textContent = "No se pudo cargar la librería de cámara.";
+        return;
+      }
+
+      ensureAudio();
+      try {
+        readerWrapper.classList.remove("hidden");
+        html5QrCode = html5QrCode || new window.Html5Qrcode("reader");
+        scannerStatus.textContent = "Solicitando acceso a la cámara...";
+
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 260, height: 140 } },
+          (decodedText) => {
+            const now = Date.now();
+            if (decodedText === lastScanCode && now - lastScanTime < 1500) return;
+            lastScanCode = decodedText;
+            lastScanTime = now;
+
+            const info = applyScanRule(decodedText, true);
+            const hit = findProduct(info.candidates, false);
+            searchInput.value = hit ? hit.matched : info.lookup;
+            renderResultCard(info.lookup, info);
+            beep(Boolean(hit));
+            if (hit && cuentaActiva) cuentaAgregar(hit.product);
+            showScanPopup(hit ? withSiblingOffer(hit.product) : null, info.raw, cuentaActiva ? 2500 : SCAN_POPUP_MS, hit ? hit.matched : null);
+            if (navigator.vibrate) {
+              try {
+                navigator.vibrate(80);
+              } catch {}
+            }
+          },
+          () => {}
+        );
+
+        isScanning = true;
+        try {
+          setupCamTools(); // la linterna y el zoom son un extra: si fallan, la cámara sigue funcionando
+        } catch (err) {
+          console.error("Linterna/zoom no disponibles:", err);
+        }
+        btnStartCam.classList.add("hidden");
+        btnStopCam.classList.remove("hidden");
+        scannerStatus.textContent = "Cámara activa. Apuntá al código de barras.";
+      } catch {
+        readerWrapper.classList.add("hidden");
+        btnStopCam.classList.add("hidden");
+        btnStartCam.classList.remove("hidden");
+        scannerStatus.textContent = "No se pudo activar la cámara. Verificá los permisos del navegador y que estés usando HTTPS.";
+      }
+    }
+
+    async function stopCamera() {
+      hideScanPopup();
+      camTools.classList.add("hidden");
+      if (!html5QrCode || !isScanning) {
+        readerWrapper.classList.add("hidden");
+        btnStopCam.classList.add("hidden");
+        btnStartCam.classList.remove("hidden");
+        return;
+      }
+      try {
+        await html5QrCode.stop();
+        await html5QrCode.clear();
+      } catch {}
+      isScanning = false;
+      readerWrapper.classList.add("hidden");
+      btnStopCam.classList.add("hidden");
+      btnStartCam.classList.remove("hidden");
+      scannerStatus.textContent = "Cámara detenida.";
+    }
+
+    btnStartCam.addEventListener("click", startCamera);
+    btnStopCam.addEventListener("click", stopCamera);
+    btnCancelEdit.addEventListener("click", resetProductForm);

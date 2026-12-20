@@ -34,19 +34,24 @@ function falla(msg) {
   console.error("  ✗ " + msg);
 }
 
+/** El programa: los archivos js/ en el orden en que index.html los carga, uno detrás de otro. */
+function leerPrograma() {
+  const html = fs.readFileSync(path.join(raiz, "index.html"), "utf8").replace(/\r\n/g, "\n");
+  const archivos = [...html.matchAll(/<script src="(js\/[\w.-]+\.js)"><\/script>/g)].map((m) => m[1]);
+  if (!archivos.length) falla("index.html no carga ningún archivo de js/");
+  return { html, archivos, js: archivos.map((a) => fs.readFileSync(path.join(raiz, a), "utf8").replace(/\r\n/g, "\n")).join("\n") };
+}
+
 /** Un botón que está en el HTML DESPUÉS del programa que le pone el clic corta todo el arranque en el navegador real. */
 function revisarOrdenDeBotones() {
-  const html = fs.readFileSync(path.join(raiz, "index.html"), "utf8").replace(/\r\n/g, "\n");
-  const ini = html.lastIndexOf("<script>");
-  const fin = html.indexOf("</script>", ini);
-  const principal = html.slice(html.indexOf("<script>", html.indexOf("<main")), fin);
+  const { html, js } = leerPrograma();
+  const usoPos = html.indexOf('<script src="js/');
   const re = /^ {4}document\.getElementById\("([\w-]+)"\)\.addEventListener/gm;
   let m;
-  while ((m = re.exec(principal))) {
+  while ((m = re.exec(js))) {
     const pos = html.indexOf('id="' + m[1] + '"');
-    const usoPos = html.indexOf(m[0]);
     if (pos < 0) falla("El botón " + m[1] + " no existe en la página");
-    else if (pos > usoPos) falla("El elemento " + m[1] + " está después del programa que le pone el clic: hay que moverlo antes del <script>");
+    else if (pos > usoPos) falla("El elemento " + m[1] + " está después del programa que le pone el clic: hay que moverlo antes de los <script src=\"js/...\">");
   }
 }
 
@@ -90,7 +95,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
   if (typeof w.eval("typeof setupCamTools") !== "string" || w.eval("typeof setupCamTools") !== "function") falla("Falta setupCamTools");
 
   // Todos los botones/elementos que el programa busca por id al arrancar tienen que existir
-  const js = fs.readFileSync(path.join(raiz, "index.html"), "utf8").replace(/\r\n/g, "\n").split("<script>")[2].split("</script>")[0];
+  const { js } = leerPrograma();
   const ids = [...new Set([...js.matchAll(/getElementById\("([^"]+)"\)\.(?:addEventListener|classList|textContent|disabled|className)/g)].map((m) => m[1]))];
   ids.filter((id) => !d.getElementById(id) && !js.includes(`id="${id}"`)).forEach((id) => falla(`Falta el elemento #${id}`));
   // Dos funciones con el mismo nombre: la segunda pisa a la primera sin avisar
