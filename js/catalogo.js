@@ -21,6 +21,7 @@
     }
 
     function renderCatalogTable() {
+      if (!isAdmin) return; // la tabla y el resumen solo se ven en la pestaña de administración
       renderSummary();
       productCount.textContent = String(products.length);
       catalogTbody.innerHTML = "";
@@ -434,13 +435,6 @@
           p.dtos_cu = "";
         }
       }
-    }
-
-    /** Dígito verificador EAN-13 de los primeros 12 dígitos. */
-    function digitoVerificadorEan(d12) {
-      let suma = 0;
-      for (let i = 0; i < 12; i++) suma += Number(d12[i]) * (i % 2 ? 3 : 1);
-      return (10 - (suma % 10)) % 10;
     }
 
     /**

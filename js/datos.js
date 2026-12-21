@@ -411,9 +411,34 @@
      * numérico largo (8 dígitos o más), también sin el último dígito. El mínimo de 8 evita que un
      * código interno corto ("1001") termine coincidiendo con otro producto ("100").
      */
+    /** Dígito verificador EAN-13 de los primeros 12 dígitos. */
+    function digitoVerificadorEan(d12) {
+      let suma = 0;
+      for (let i = 0; i < 12; i++) suma += Number(d12[i]) * (i % 2 ? 3 : 1);
+      return (10 - (suma % 10)) % 10;
+    }
+
+    /**
+     * Etiqueta de la balanza (Kretz): 2 + código de 6 dígitos (0 + PLU) + cantidad en milésimas (5) + verificador.
+     * Ej.: 2 008536 00470 5 = PLU 8536, 0,470 kg; 2 006724 01000 2 = PLU 6724, 1 unidad.
+     * En el catálogo el producto está como 2 + los mismos 6 dígitos + 00000 (ej. 200853600000).
+     * Devuelve { base, plu, cantidad } o null si no es una etiqueta de balanza.
+     */
+    function leerEtiquetaBalanza(code) {
+      const c = String(code || "").trim();
+      if (!/^2\d{12}$/.test(c) || digitoVerificadorEan(c.slice(0, 12)) !== Number(c[12])) return null;
+      const cantidad = Number(c.slice(7, 12)) / 1000;
+      if (!(cantidad > 0)) return null;
+      return { base: c.slice(0, 7) + "00000", plu: String(Number(c.slice(1, 7))), cantidad };
+    }
+
     function codeCandidates(code) {
       const cleaned = String(code || "").trim();
-      return /^\d{8,}$/.test(cleaned) ? [cleaned, cleaned.slice(0, -1)] : [cleaned];
+      const lista = /^\d{8,}$/.test(cleaned) ? [cleaned, cleaned.slice(0, -1)] : [cleaned];
+      // Etiqueta de balanza: también el código del producto en el catálogo y su código interno (PLU)
+      const etiqueta = leerEtiquetaBalanza(cleaned);
+      if (etiqueta) lista.push(etiqueta.base, etiqueta.plu);
+      return lista;
     }
 
     function applyScanRule(rawCode, fromCamera) {
@@ -421,7 +446,7 @@
       const candidates = codeCandidates(cleaned);
       return {
         raw: cleaned,
-        lookup: candidates[candidates.length - 1],
+        lookup: candidates[1] ?? candidates[0],
         stripped: candidates.length > 1,
         fromCamera: Boolean(fromCamera),
         candidates
