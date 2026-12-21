@@ -177,6 +177,28 @@
         <p class="${t.tit} font-extrabold text-violet-800">🎁 Este producto tiene combo${lista.length > 1 ? ` (${lista.length})` : ""}</p>${filas}${resto > 0 ? `<p class="mt-3 ${t.peq} font-bold text-violet-800">y ${resto} combos más (buscalos por nombre)</p>` : ""}</div>`;
     }
 
+    /**
+     * Si el código leído es la etiqueta de balanza de este producto: cantidad, precio por kg (o por unidad)
+     * de hoy, con la oferta si está vigente, e importe del paquete. null si no es una etiqueta.
+     */
+    function paqueteDeBalanza(p, raw) {
+      const e = leerEtiquetaBalanza(raw);
+      if (!e || !p) return null;
+      if (String(p.codigo_barras || "").trim() !== e.base && internoDe(p.codigo_interno) !== e.plu) return null;
+      const r = getPriceSummary(p);
+      const regular = r.regular;
+      const precio = r.price > 0 ? r.price : regular;
+      if (!(precio > 0)) return null;
+      const unidades = !esPorKg(p.nombre) && /\b\d+\s*X\b|X\s*UNID/i.test(String(p.nombre || "")) && Number.isInteger(e.cantidad);
+      const dos = (v) => Math.round(v * 100) / 100;
+      return { cantidad: e.cantidad, unidades, precio, regular, importe: dos(e.cantidad * precio), importeRegular: dos(e.cantidad * regular), oferta: precio < regular };
+    }
+    function cantidadPaquete(paq) {
+      return paq.unidades
+        ? `${paq.cantidad} ${paq.cantidad === 1 ? "unidad" : "unidades"} × ${formatMoney(paq.precio)} c/u`
+        : `${paq.cantidad.toLocaleString("es-AR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kg × ${formatMoney(paq.precio)} el kg`;
+    }
+
     function showScanPopup(product, rawCode, ms = SCAN_POPUP_MS, matched = null) {
       const el = document.getElementById("scan-popup");
       const box = document.getElementById("scan-popup-box");
@@ -210,13 +232,22 @@
         if (esOferta && (product.desde || product.hasta)) datos.push(`Vigencia: <strong>${escapeHtml(product.desde || "—")}</strong> a <strong>${escapeHtml(product.hasta || "—")}</strong>`);
         const datosHtml = datos.length ? `<div class="mt-5 flex flex-wrap justify-center gap-2 text-sm sm:text-2xl text-slate-700">${datos.map((d) => `<span class="bg-white/90 border border-slate-200 px-3 py-1 rounded-xl">${d}</span>`).join("")}</div>` : "";
         const lectura = rawCode
-          ? matched && matched !== rawCode
+          ? leerEtiquetaBalanza(rawCode) && matched
+            ? `<p class="mt-4 text-xs sm:text-lg text-slate-500">Etiqueta de balanza: <span class="font-mono">${escapeHtml(rawCode)}</span></p>`
+            : matched && matched !== rawCode
             ? `<p class="mt-4 text-xs sm:text-lg text-slate-500">Código leído: <span class="font-mono">${escapeHtml(rawCode)}</span> → Buscado sin último dígito: <span class="font-mono font-bold text-slate-800">${escapeHtml(matched)}</span></p>`
             : `<p class="mt-4 text-xs sm:text-lg text-slate-500">Código leído: <span class="font-mono">${escapeHtml(rawCode)}</span></p>`
           : "";
 
         let cuerpo;
-        if (r.isPack) {
+        const paq = paqueteDeBalanza(product, rawCode);
+        if (paq) {
+          // Etiqueta de balanza: el precio grande es el del paquete, con el precio de hoy
+          cuerpo = `
+            ${paq.oferta ? `<p class="mt-4 text-xl sm:text-3xl font-semibold text-slate-500">Sin oferta: <span class="line-through">${formatMoney(paq.importeRegular)}</span></p>` : ""}
+            <p class="mt-3 text-7xl sm:text-9xl font-black leading-none ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(paq.importe)}</p>
+            <p class="mt-4 text-xl sm:text-4xl font-extrabold text-slate-700">Este paquete: ${escapeHtml(cantidadPaquete(paq))}</p>`;
+        } else if (r.isPack) {
           // Pack (ej. cervezas por 6): precio grande = pack completo; el precio por unidad queda chico
           cuerpo = `
             ${r.regularTotal > 0 ? `<p class="mt-4 text-xl sm:text-3xl font-semibold text-slate-500">Precio regular del pack: <span class="line-through">${formatMoney(r.regularTotal)}</span></p>` : ""}
@@ -286,7 +317,9 @@
       if (meta.fromCamera || candidates.length > 1) {
         const sinUltimo = meta.stripped && (!hit || hit.matched !== meta.raw);
         codeInfoHtml =
-          hit && sinUltimo
+          hit && leerEtiquetaBalanza(meta.raw)
+            ? `<p class="text-xs text-slate-500 mt-4">Etiqueta de balanza: <span class="font-mono">${escapeHtml(meta.raw)}</span> → producto <span class="font-mono font-bold text-slate-800">${escapeHtml(found.codigo_barras)}</span></p>`
+            : hit && sinUltimo
             ? `<p class="text-xs text-slate-500 mt-4">Código leído: <span class="font-mono">${escapeHtml(meta.raw)}</span> → Buscado sin último dígito: <span class="font-mono font-bold text-slate-800">${escapeHtml(hit.matched)}</span></p>`
             : !hit && meta.stripped
             ? `<p class="text-xs text-slate-500 mt-4">Código leído: <span class="font-mono">${escapeHtml(meta.raw)}</span> (también se probó sin el último dígito: <span class="font-mono">${escapeHtml(meta.lookup)}</span>)</p>`
@@ -335,11 +368,20 @@
         extraBits.push(`Vigencia: <strong>${escapeHtml(found.desde || "—")}</strong> a <strong>${escapeHtml(found.hasta || "—")}</strong>`);
       }
 
-      const extraHtml = extraBits.length
+      const paq = paqueteDeBalanza(found, meta.raw);
+      const paqueteHtml = paq
+        ? `<div class="mt-4 rounded-xl ${paq.oferta ? "bg-emerald-50 border border-emerald-200" : "bg-slate-50 border border-slate-200"} px-4 py-3">
+            <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Este paquete (etiqueta de balanza)</p>
+            <p class="text-3xl sm:text-4xl font-black ${paq.oferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(paq.importe)}</p>
+            <p class="text-sm font-semibold text-slate-700">${escapeHtml(cantidadPaquete(paq))}</p>
+            ${paq.oferta ? `<p class="text-xs text-slate-500">Sin oferta: <span class="line-through">${formatMoney(paq.importeRegular)}</span></p>` : ""}
+          </div>`
+        : "";
+      const extraHtml = paqueteHtml + (extraBits.length
         ? `<div class="mt-4 flex flex-wrap justify-center gap-2 text-xs text-slate-700">${extraBits
             .map((b) => `<span class="bg-white/90 border border-slate-200 px-2.5 py-1 rounded-lg">${b}</span>`)
             .join("")}</div>`
-        : "";
+        : "");
 
       const avisoR = getPriceSummary(found);
       const avisoEstadoHtml = avisoR.aviso

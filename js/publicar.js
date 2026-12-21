@@ -388,6 +388,7 @@
       isAdmin = true;
       document.getElementById("btn-carteles").classList.remove("hidden");
       ghTokenInput.value = "";
+      renderCatalogTable();
       refreshPublishUI();
       if (r.estado === "sin-conexion") tokenStatus.textContent += " (No se pudo comprobar con GitHub: sin conexión.)";
     });

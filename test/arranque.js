@@ -658,8 +658,8 @@ async function probar(nombre, hash, esperaAdmin, base) {
   try {
     const copia = w.eval("JSON.stringify(products)");
     w.eval(`products = [
-      { ...PRODUCT_SHAPE, codigo_interno: "9701", codigo_barras: "779089564049", nombre: "GEMELO DE PRUEBA", precio_regular: 2700, sector: "S", en_oferta: true, precio_oferta: 1999, desde: "01/12/2026", hasta: "31/12/2026", origen: "productos" },
-      { ...PRODUCT_SHAPE, codigo_interno: "9701", codigo_barras: "7790895640490", nombre: "GEMELO DE PRUEBA", precio_regular: 3500, en_oferta: true, precio_oferta: 1999, desde: "01/12/2026", hasta: "31/12/2026", origen: "mensual" },
+      { ...PRODUCT_SHAPE, codigo_interno: "9701", codigo_barras: "779089564049", nombre: "GEMELO DE PRUEBA", precio_regular: 2700, sector: "S", en_oferta: true, precio_oferta: 1999, desde: "01/01/2020", hasta: "01/01/2099", origen: "productos" },
+      { ...PRODUCT_SHAPE, codigo_interno: "9701", codigo_barras: "7790895640490", nombre: "GEMELO DE PRUEBA", precio_regular: 3500, en_oferta: true, precio_oferta: 1999, desde: "01/01/2020", hasta: "01/01/2099", origen: "mensual" },
       { ...PRODUCT_SHAPE, codigo_interno: "9702", codigo_barras: "779814285007", nombre: "SIN OFERTA DE PRUEBA", precio_regular: 2600, origen: "productos" },
       { ...PRODUCT_SHAPE, codigo_interno: "9702", codigo_barras: "7798142850074", nombre: "SIN OFERTA DE PRUEBA", precio_regular: 0, en_oferta: true, precio_oferta: 2500, concepto: "DESTACADO", origen: "destacado" },
       { ...PRODUCT_SHAPE, codigo_interno: "9703", codigo_barras: "779000000001", nombre: "OTRO ARTICULO", precio_regular: 100 },
@@ -709,6 +709,39 @@ async function probar(nombre, hash, esperaAdmin, base) {
     w.eval(`products = JSON.parse(${JSON.stringify(copia)}); saveProducts(products)`);
   } catch (e) {
     falla("Falló la prueba de los datos del catálogo: " + e.message);
+  }
+
+  // Etiquetas de balanza (códigos reales de una balanza Kretz)
+  try {
+    const copia = w.eval("JSON.stringify(products)");
+    w.eval(`products.push(
+      { ...PRODUCT_SHAPE, codigo_interno: "8536", codigo_barras: "200853600000", nombre: "PANI C.PAN X KG", precio_regular: 2530.257, sector: "PANADERIA" },
+      { ...PRODUCT_SHAPE, codigo_interno: "6724", codigo_barras: "200672400000", nombre: "FRUT FRUTILLA BANDEJA 1X", precio_regular: 4200 },
+      { ...PRODUCT_SHAPE, codigo_interno: "999990", codigo_barras: "299999000000", nombre: "OSOBUCO DE PRUEBA XKG", precio_regular: 10000, en_oferta: true, precio_oferta: 8000, concepto: "OFERTA" }
+    )`);
+    const e = w.eval('leerEtiquetaBalanza("2008536004705")');
+    if (!e || e.base !== "200853600000" || e.plu !== "8536" || e.cantidad !== 0.47) falla("La etiqueta de balanza se lee mal: " + JSON.stringify(e));
+    if (w.eval('leerEtiquetaBalanza("2008536004706")')) falla("Una etiqueta con el dígito verificador mal se toma como válida");
+    if (w.eval('leerEtiquetaBalanza("7790895640490")')) falla("Un código común se toma como etiqueta de balanza");
+    const nombre = (c) => w.eval(`findProduct(codeCandidates("${c}"), false)?.product.nombre`);
+    if (nombre("2008536004705") !== "PANI C.PAN X KG") falla("Escanear la etiqueta del pan no encuentra el producto");
+    if (nombre("2006724010002") !== "FRUT FRUTILLA BANDEJA 1X") falla("Escanear la etiqueta de la frutilla no encuentra el producto");
+    const paq = (c) => w.eval(`(() => { const r = findProduct(codeCandidates("${c}"), false); return paqueteDeBalanza(r.product, "${c}"); })()`);
+    const pan = paq("2008536004705");
+    if (pan?.importe !== 1189.22 || pan.unidades) falla("El importe del pan no es el de la etiqueta ($ 1.189,22): " + JSON.stringify(pan));
+    const fru = paq("2006724010002");
+    if (fru?.importe !== 4200 || !fru.unidades) falla("La frutilla no se toma como 1 unidad de $ 4.200: " + JSON.stringify(fru));
+    // Con oferta vigente: el importe del paquete va con el precio de oferta (0,750 kg de osobuco a $ 8.000)
+    const cod = "2999990" + "00750";
+    const etiquetaOso = cod + w.eval(`digitoVerificadorEan("${cod}")`);
+    const oso = paq(etiquetaOso);
+    if (oso?.importe !== 6000 || oso.importeRegular !== 7500 || !oso.oferta) falla("El importe con oferta está mal: " + JSON.stringify(oso));
+    w.eval(`(() => { const info = applyScanRule("2008536004705", true); renderResultCard(info.lookup, info); })()`);
+    const tarjeta = d.getElementById("result-card").textContent;
+    if (!/Este paquete/.test(tarjeta) || !/1\.189,22/.test(tarjeta) || !/0,470 kg/.test(tarjeta)) falla("La tarjeta no muestra el importe del paquete de la etiqueta");
+    w.eval(`products = JSON.parse(${JSON.stringify(copia)})`);
+  } catch (e) {
+    falla("Falló la prueba de las etiquetas de balanza: " + e.message);
   }
 
   // PIN de administrador y vencimiento de la clave de GitHub
@@ -839,8 +872,11 @@ async function probar(nombre, hash, esperaAdmin, base) {
       }
       d.getElementById("btn-show-duplicados").click();
       if (!d.getElementById("extra-list").textContent.includes("9990000000462")) falla("La lista de duplicados no muestra los productos");
+      // Una oferta propia sin fecha de vencimiento: así la prueba no depende del día en que se corre
+      w.eval('products.push({ ...PRODUCT_SHAPE, codigo_interno: "9463", codigo_barras: "9990000000463", nombre: "OFERTA SIN VENCER DE PRUEBA", precio_regular: 100, en_oferta: true, precio_oferta: 80, sector: "SECTOR COMPARTIR" })');
       d.getElementById("btn-show-compartir").click();
       if (!d.getElementById("comp-texto") || !/Ofertas vigentes al/.test(d.getElementById("comp-texto").value)) falla("Ofertas del día para WhatsApp no arma el texto");
+      w.eval('products = products.filter((x) => x.codigo_barras !== "9990000000463")');
       w.eval('products = products.filter((x) => !String(x.nombre).toUpperCase().includes("DE PRUEBA")); renderSummary()');
     } catch (e) {
       falla("Falló la prueba de las listas nuevas del administrador: " + e.message);

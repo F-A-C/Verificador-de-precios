@@ -30,7 +30,7 @@
     }
     function renderSummary() {
       const box = document.getElementById("summary-box");
-      if (!box) return;
+      if (!box || !isAdmin) return; // el resumen es de la pestaña de administración: calcularlo tarda (en un celular lento, medio segundo)
       const r = resumenCatalogo(products);
       const nHoy = ofertasVencenHoy(products).length;
       const nManana = ofertasVencenManana(products).length;
