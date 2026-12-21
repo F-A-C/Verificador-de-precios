@@ -711,6 +711,27 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba de los datos del catálogo: " + e.message);
   }
 
+  // Precios con 2 decimales
+  try {
+    const r = w.eval("[2530.257, 1.005, 19999.995, 3350.047, 1508.882, 10.5, 4200, 0.125, null, -0.001].map(aDosDecimales)");
+    if (JSON.stringify(r) !== JSON.stringify([2530.26, 1.01, 20000, 3350.05, 1508.88, 10.5, 4200, 0.13, null, 0])) falla("El redondeo a 2 decimales está mal: " + JSON.stringify(r));
+    const l = w.eval('(() => { const l = [{ precio_regular: 2530.257, precio_oferta: 19999.995, ahorro_cu: 1361.047 }, { precio_regular: 100, precio_oferta: null }]; return [redondearPrecios(l), l]; })()');
+    if (l[0] !== 3 || l[1][0].precio_regular !== 2530.26 || l[1][0].precio_oferta !== 20000 || l[1][0].ahorro_cu !== 1361.05 || l[1][1].precio_oferta !== null) falla("redondearPrecios no deja los precios con 2 decimales: " + JSON.stringify(l));
+    const guardado = w.eval(`(() => {
+      const p = { ...PRODUCT_SHAPE, codigo_interno: "9801", codigo_barras: "9990000000981", nombre: "DECIMALES DE PRUEBA", precio_regular: 999.999 };
+      products.push(p);
+      saveProducts(products);
+      const v = p.precio_regular;
+      products.splice(products.indexOf(p), 1);
+      saveProducts(products);
+      return v;
+    })()`);
+    if (esperaAdmin && guardado !== 1000) falla("El administrador no guarda los precios con 2 decimales: " + guardado);
+    if (!esperaAdmin && guardado !== 999.999) falla("Un celular de consulta cambia los precios del catálogo publicado");
+  } catch (e) {
+    falla("Falló la prueba del redondeo de precios: " + e.message);
+  }
+
   // Etiquetas de balanza (códigos reales de una balanza Kretz)
   try {
     const copia = w.eval("JSON.stringify(products)");

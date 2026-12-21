@@ -235,9 +235,32 @@
       }
     }
 
+    /** Redondea a 2 decimales (1,005 → 1,01: se redondea el número escrito, no su versión binaria). */
+    function aDosDecimales(v) {
+      if (typeof v !== "number" || !Number.isFinite(v)) return v;
+      const r = /e/i.test(String(v)) ? Math.round(v * 100) / 100 : Number(Math.round(Number(v + "e2")) + "e-2");
+      return Object.is(r, -0) ? 0 : r;
+    }
+    /** Deja los precios del catálogo con 2 decimales. Cambia `list`; devuelve cuántos valores cambió. */
+    function redondearPrecios(list) {
+      let n = 0;
+      list.forEach((p) => {
+        ["precio_regular", "precio_oferta", "ahorro_cu"].forEach((f) => {
+          const r = aDosDecimales(p[f]);
+          if (r !== p[f]) {
+            p[f] = r;
+            n++;
+          }
+        });
+      });
+      return n;
+    }
+
     // Devuelve true si se guardó; false si el navegador no tiene espacio.
+    // En el administrador, los precios se guardan (y se publican) con 2 decimales.
     function saveProducts(list) {
       try {
+        if (isAdmin) redondearPrecios(list);
         localStorage.setItem(STORAGE_KEY, codificarProductos(list));
         if (isAdmin) lsSet(DIRTY_KEY, "1");
         return true;
