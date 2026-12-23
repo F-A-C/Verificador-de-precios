@@ -94,6 +94,34 @@ async function probar(nombre, hash, esperaAdmin, base) {
   // El lector de Excel (casi 900 KB) no se baja al abrir la página: solo al usarlo
   if (w.XLSX) falla("El lector de Excel se carga al abrir la página (debería cargarse recién al usarlo)");
   if (!(await w.eval("cargarXLSX()"))) falla("No se pudo cargar el lector de Excel");
+  // Fechas del Excel de ofertas: los errores típicos se corrigen solos
+  {
+    const serial = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5;
+    const casos = [
+      // [desde, hasta, desde esperado, hasta esperado, ¿se corrige?]
+      ["02/12/2026", "06/01/2027", "02/12/2026", "06/01/2027", false],
+      ["2/12/26", "6-1-2027 00:00", "02/12/2026", "06/01/2027", false],
+      ["01/12/2026", "31/12/2026", "01/12/2026", "31/12/2026", false],
+      [serial(2026, 2, 12), serial(2027, 6, 1), "02/12/2026", "06/01/2027", true], // Excel dio vuelta las dos
+      ["19/12/2026", serial(2027, 6, 1), "19/12/2026", "06/01/2027", true], // Excel dio vuelta solo la que podía
+      ["19/12/2026", "06/01/2026", "19/12/2026", "06/01/2027", true], // año mal en Hasta
+      ["12/19/2026", "06/01/2027", "19/12/2026", "06/01/2027", true], // escrita mes/día
+      ["06-ene-2027", String(serial(2027, 1, 20)), "06/01/2027", "20/01/2027", false],
+      ["pronto", "", "pronto", "", false]
+    ];
+    casos.forEach(([d, h, ed, eh, corrige]) => {
+      const f = w.arreglarFechasOferta(d, h);
+      if (f.desde !== ed || f.hasta !== eh || Boolean(f.cambios.length) !== corrige)
+        falla(`Fechas ${d} → ${h}: quedó ${f.desde} → ${f.hasta} (${f.cambios.join("; ") || "sin cambios"})`);
+    });
+    const fila = w.parse13ColRow(["1", "", "7790000000001", "PRUEBA FECHAS", 100, 80, 20, "", "", "", "19/12/2026", "06/01/2026", ""], "mensual");
+    if (!fila.fechasArregladas || fila.hasta !== "06/01/2027") falla("parse13ColRow no corrige el año de Hasta");
+    if (/fechasArregladas/.test(JSON.stringify(fila)) || "fechasArregladas" in { ...fila }) falla("La nota de fechas corregidas pasa al catálogo");
+    if (!/Se corrigieron solas/.test(w.fechasArregladasHtml([fila]))) falla("No se muestra el resumen de fechas corregidas");
+    if (w.checkOfferRows([fila]).length) falla("Una fecha corregida sola no debería frenar la publicación");
+    const combo = w.parseCombo10ColRow(["1", "", "", "7790000000002", "COMBO", 100, 80, 20, serial(2026, 2, 12), serial(2027, 6, 1)], "combo");
+    if (combo.desde !== "02/12/2026" || combo.hasta !== "06/01/2027") falla("El combo no corrige fechas dadas vuelta");
+  }
   // La librería de la cámara no está en index.html (bloqueaba la primera pantalla): se baja después de mostrarla
   if (/html5-qrcode/.test(leerPrograma().html)) falla("index.html carga la librería de la cámara antes de mostrar la pantalla");
   if (!(await w.eval("cargarLibCamara()")) || !w.Html5Qrcode) falla("No se pudo cargar la librería de la cámara");

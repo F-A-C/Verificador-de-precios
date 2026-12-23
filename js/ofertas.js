@@ -191,6 +191,7 @@
             ${stats.otrosCodigos ? `<br/>• <strong>${stats.otrosCodigos}</strong> códigos de barras más recibieron la oferta de su artículo (mismo código interno)` : ""}
             ${vencidas ? `<br/><span class="font-bold text-amber-700">⚠ ${vencidas} filas del archivo ya tienen la oferta vencida (según su fecha "Hasta").</span>` : ""}
             ${guardado ? "" : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (sin espacio). Funciona ahora, pero se perderá al recargar.</strong>'}
+            ${fechasArregladasHtml(todas)}
             ${avisosHtml(avisos, "<p class='mt-1'>No se publicó automáticamente. Si el archivo está bien, publicá con el botón <strong>Publicar catálogo</strong>.</p>")}
           `;
           if (!avisos.length) autoPublish(offersFeedback);

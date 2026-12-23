@@ -143,8 +143,7 @@
       const dtosCu = formatPercentCell(row[7]);
       const llevando = String(row[8] ?? "").trim();
       const concepto = String(row[9] ?? "").trim();
-      const desde = formatDateCell(row[10]);
-      const hasta = formatDateCell(row[11]);
+      const { desde, hasta, ...fechas } = arreglarFechasOferta(row[10], row[11]);
       const sector = String(row[12] ?? "").trim();
 
       const keyCode = codBarrasRaw || codInterno;
@@ -158,7 +157,7 @@
           (ahorroCu !== null && ahorroCu > 0)
       );
 
-      return {
+      return anotarFechasArregladas({
         codigo_interno: codInterno,
         codigo_proveedor: codProv,
         codigo_barras: keyCode || nombre,
@@ -175,7 +174,7 @@
         sector,
         origen: sheetLabel,
         es_combo: false
-      };
+      }, fechas);
     }
 
     function parseProductosRow(row, sheetLabel) {
@@ -219,8 +218,7 @@
       const pvpCu = parseNumOrNull(row[5]);
       const ofertaCu = parseNumOrNull(row[6]);
       const ahorroCu = parseNumOrNull(row[7]);
-      const desde = formatDateCell(row[8]);
-      const hasta = formatDateCell(row[9]);
+      const { desde, hasta, ...fechas } = arreglarFechasOferta(row[8], row[9]);
 
       const keyCode = codBarrasRaw || codInterno;
       if (!keyCode && !nombre) return null;
@@ -229,7 +227,7 @@
         (ofertaCu !== null && ofertaCu > 0 && (pvpCu === null || ofertaCu !== pvpCu)) ||
         (ahorroCu !== null && ahorroCu > 0);
 
-      return {
+      return anotarFechasArregladas({
         codigo_interno: codInterno,
         codigo_proveedor: [codProv1, codProv2].filter(Boolean).join(" / "),
         codigo_barras: keyCode || nombre,
@@ -246,7 +244,7 @@
         sector: "Combos",
         origen: sheetLabel,
         es_combo: true
-      };
+      }, fechas);
     }
 
     // Campos que describen la oferta: viajan siempre juntos desde UNA sola hoja
@@ -466,6 +464,7 @@
                 ? ""
                 : '<br/><strong class="text-rose-700">⚠ No se pudo guardar en este dispositivo (catálogo demasiado grande). Funciona ahora, pero se perderá al cerrar o recargar la página.</strong>'
             }
+            ${fechasArregladasHtml([...rowsMensual, ...rowsDestacado, ...rowsCombo, ...rowsPdp])}
             ${avisosHtml(avisosImport, "<p class='mt-1'>No se publicó automáticamente. Si el archivo está bien, publicá con el botón <strong>Publicar catálogo</strong>.</p>")}
           `;
           if (!avisosImport.length) autoPublish(importFeedback);

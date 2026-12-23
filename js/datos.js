@@ -391,20 +391,121 @@
       return `${Math.round(pct * 100) / 100}%`;
     }
 
-    function formatDateCell(val) {
-      if (val === undefined || val === null || val === "") return "";
-      if (val instanceof Date && !Number.isNaN(val.getTime())) {
-        return val.toLocaleDateString("es-AR");
+    // ----- Fechas del Excel -----
+    // Las fechas siempre se guardan como dd/mm/aaaa. Al leerlas se corrigen solos los errores típicos
+    // del archivo (ver arreglarFechasOferta): así no hay que arreglar el Excel a mano.
+    const MESES_ES = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12 };
+    function fechaSiExiste(y, m, d) {
+      const f = new Date(y, m - 1, d);
+      return f.getFullYear() === y && f.getMonth() === m - 1 && f.getDate() === d ? f : null;
+    }
+    function textoFecha(f) {
+      return `${String(f.getDate()).padStart(2, "0")}/${String(f.getMonth() + 1).padStart(2, "0")}/${f.getFullYear()}`;
+    }
+
+    /**
+     * Lee una celda de fecha del Excel: fecha de Excel (número, también si quedó como texto "46393"),
+     * dd/mm/aa(aa) con / - o ., aaaa-mm-dd, "6-ene-2027", con o sin hora.
+     * Devuelve null si está vacía; si no, { fecha, girada }: `fecha` es lo que dice la celda (null si no existe)
+     * y `girada` la misma fecha con el día y el mes intercambiados (si existe y es otra), para corregir
+     * fechas que Excel dio vuelta al abrir el archivo con la configuración de Estados Unidos.
+     */
+    function leerFechaCelda(val) {
+      if (val === undefined || val === null || String(val).trim() === "") return null;
+      let y, m, d;
+      const s = String(val).trim();
+      const serial = typeof val === "number" ? val : /^\d{5}([.,]\d+)?$/.test(s) ? Number(s.replace(",", ".")) : null;
+      if (val instanceof Date) {
+        if (Number.isNaN(val.getTime())) return { fecha: null, girada: null };
+        [y, m, d] = [val.getFullYear(), val.getMonth() + 1, val.getDate()];
+      } else if (serial !== null) {
+        if (!(serial > 20000 && serial < 90000)) return { fecha: null, girada: null };
+        const f = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 864e5); // día 0 de Excel
+        [y, m, d] = [f.getUTCFullYear(), f.getUTCMonth() + 1, f.getUTCDate()];
+      } else {
+        let r;
+        if ((r = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})(?!\d)/))) [y, m, d] = [+r[1], +r[2], +r[3]];
+        else if ((r = s.match(/^(\d{1,2})[\/\-.\s]+([a-zA-Z]{3,})\.?[\/\-.\s]+(\d{2,4})(?!\d)/)) && MESES_ES[r[2].slice(0, 3).toLowerCase()])
+          [y, m, d] = [+r[3], MESES_ES[r[2].slice(0, 3).toLowerCase()], +r[1]];
+        else if ((r = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})(?!\d)/))) [y, m, d] = [+r[3], +r[2], +r[1]];
+        else return { fecha: null, girada: null };
+        if (y < 100) y += 2000;
       }
-      if (typeof val === "number" && val > 20000 && val < 90000 && window.XLSX?.SSF?.parse_date_code) {
-        const d = window.XLSX.SSF.parse_date_code(val);
-        if (d) {
-          const dd = String(d.d).padStart(2, "0");
-          const mm = String(d.m).padStart(2, "0");
-          return `${dd}/${mm}/${d.y}`;
+      return { fecha: fechaSiExiste(y, m, d), girada: d !== m && d <= 12 ? fechaSiExiste(y, d, m) : null };
+    }
+
+    function formatDateCell(val) {
+      const f = leerFechaCelda(val);
+      if (!f) return "";
+      const fecha = f.fecha || f.girada; // "12/19/2026" no existe como día/mes: es 19/12/2026
+      return fecha ? textoFecha(fecha) : String(val).trim();
+    }
+
+    const MAX_DIAS_OFERTA = 100; // una oferta más larga que esto se toma como fecha mal cargada
+
+    /**
+     * Fechas Desde y Hasta de una oferta, corregidas cuando están mal en el archivo:
+     * - día y mes invertidos (Excel dio vuelta 06/01/2027 a 01/06/2027, o "12/19/2026");
+     * - año equivocado (Desde 19/12/2026, Hasta 06/01/2026 → 2027).
+     * Solo se corrige si la fecha tal cual queda imposible (Hasta antes que Desde, o una oferta de más de
+     * MAX_DIAS_OFERTA días) y la corrección la deja razonable. Devuelve { desde, hasta, cambios }.
+     */
+    function arreglarFechasOferta(desdeVal, hastaVal) {
+      const cambios = [];
+      const leer = (val, nombre) => {
+        const c = leerFechaCelda(val);
+        if (!c) return { usada: null, otra: null, antes: "" };
+        const antes = c.fecha ? textoFecha(c.fecha) : String(val).trim();
+        if (c.fecha) return { usada: c.fecha, otra: c.girada, antes };
+        if (c.girada) cambios.push(`${nombre} ${antes} → ${textoFecha(c.girada)} (día y mes invertidos)`);
+        return { usada: c.girada, otra: null, antes };
+      };
+      const D = leer(desdeVal, "Desde");
+      const H = leer(hastaVal, "Hasta");
+      const razonable = (a, b) => b >= a && (b - a) / 864e5 <= MAX_DIAS_OFERTA;
+      if (D.usada && H.usada && !razonable(D.usada, H.usada)) {
+        const masUnAnio = (f) => fechaSiExiste(f.getFullYear() + 1, f.getMonth() + 1, f.getDate());
+        const menosUnAnio = (f) => fechaSiExiste(f.getFullYear() - 1, f.getMonth() + 1, f.getDate());
+        const opciones = [
+          [D.usada, H.otra, "", "día y mes invertidos"],
+          [D.otra, H.usada, "día y mes invertidos", ""],
+          [D.otra, H.otra, "día y mes invertidos", "día y mes invertidos"],
+          [D.usada, masUnAnio(H.usada), "", "año"],
+          [menosUnAnio(D.usada), H.usada, "año", ""]
+        ];
+        const ok = opciones.find(([a, b]) => a && b && razonable(a, b));
+        if (ok) {
+          if (ok[2]) cambios.push(`Desde ${textoFecha(D.usada)} → ${textoFecha(ok[0])} (${ok[2]})`);
+          if (ok[3]) cambios.push(`Hasta ${textoFecha(H.usada)} → ${textoFecha(ok[1])} (${ok[3]})`);
+          D.usada = ok[0];
+          H.usada = ok[1];
         }
       }
-      return String(val).trim();
+      return {
+        desde: D.usada ? textoFecha(D.usada) : D.antes,
+        hasta: H.usada ? textoFecha(H.usada) : H.antes,
+        cambios
+      };
+    }
+
+    /** Guarda en la fila (sin que pase al catálogo ni al JSON) qué fechas se corrigieron solas. */
+    function anotarFechasArregladas(fila, f) {
+      if (fila && f.cambios.length) Object.defineProperty(fila, "fechasArregladas", { value: f.cambios });
+      return fila;
+    }
+
+    /** Resumen de las fechas corregidas solas (texto HTML, vacío si no hubo). No frena la publicación. */
+    function fechasArregladasHtml(filas) {
+      const conCambios = filas.filter((r) => r.fechasArregladas);
+      if (!conCambios.length) return "";
+      const ej = conCambios
+        .slice(0, 5)
+        .map((r) => `<li>${escapeHtml(String(r.nombre || r.codigo_barras || ""))}: ${escapeHtml(r.fechasArregladas.join("; "))}</li>`)
+        .join("");
+      return `<div class="mt-2 rounded-lg border border-emerald-300 bg-emerald-50 p-2.5 text-emerald-900">
+        <p class="font-bold">✓ Se corrigieron solas las fechas de ${conCambios.length} ${conCambios.length === 1 ? "fila" : "filas"} del archivo:</p>
+        <ul class="list-disc pl-5 mt-1">${ej}</ul>${conCambios.length > 5 ? `<p class="mt-1">y ${conCambios.length - 5} más.</p>` : ""}
+      </div>`;
     }
 
     /**
