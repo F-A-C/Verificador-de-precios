@@ -182,7 +182,7 @@
     /** Texto con la fecha del catálogo y, si es viejo, un aviso en color. */
     function showCatalogAge(prefijo, iso) {
       const fecha = formatPublishedDate(iso);
-      catalogStatus.className = "mt-3 text-[11px] text-slate-400";
+      catalogStatus.className = "mt-3 text-[11px] text-slate-500";
       if (!fecha) {
         catalogStatus.textContent = "";
         return;

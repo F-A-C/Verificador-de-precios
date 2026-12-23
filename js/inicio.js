@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 60, t: "Cámara más rápida", items: ["La cámara lee los códigos de barras más rápido y desde más lejos: usa el lector propio del celular cuando lo tiene y busca solo códigos de productos.", "La pantalla aparece antes al abrir la app.", "Textos grises más fáciles de leer."] },
       { v: 59, t: "Precios con 2 decimales", items: [], admin: ["Los precios del catálogo quedan guardados con 2 decimales (por ejemplo, $ 2.530,257 pasa a $ 2.530,26). Se hace solo al abrir la app y cada vez que se carga o edita algo. Publicá el catálogo para que llegue a todos."] },
       { v: 58, t: "Etiquetas de la balanza", items: ["Ahora se pueden escanear las etiquetas de la balanza (fiambres, quesos, carnes, frutas, verduras, panadería): muestra el precio de ese paquete con el precio de hoy, y si el producto está en oferta, cuánto sale con la oferta.", "La app abre mucho más rápido en los celulares de consulta."] },
       { v: 57, t: "Precios más prolijos", items: ["Los productos que se venden por peso dicen \"Precio en la etiqueta de la balanza\" en vez de $ 0,00, y los insumos dicen que son de uso interno."], admin: ["Si quedaba el mismo producto dos veces (con el código de 12 y de 13 dígitos), ahora se junta solo, con el precio regular del catálogo de productos. Publicá el catálogo para que llegue a todos.", "En \"Temas para revisar\", los artículos con distinto precio según el código de barras tienen el botón \"Elegir el precio de cada uno\": elegís el correcto y se pone en todos sus códigos.", "\"Sin precio regular\" ya no cuenta los productos por peso ni los insumos."] },
@@ -44,7 +45,7 @@
       if (!lista.length) return false;
       document.getElementById("novedades-ver").textContent = "v" + APP_VERSION;
       document.getElementById("novedades-lista").innerHTML = lista
-        .map((n) => `<div><h3 class="font-extrabold text-slate-900 text-lg">${escapeHtml(n.t)} <span class="text-xs font-bold text-slate-400">v${n.v}</span></h3><ul class="mt-1.5 space-y-1.5 text-slate-700 list-disc pl-5">${n.items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul></div>`)
+        .map((n) => `<div><h3 class="font-extrabold text-slate-900 text-lg">${escapeHtml(n.t)} <span class="text-xs font-bold text-slate-500">v${n.v}</span></h3><ul class="mt-1.5 space-y-1.5 text-slate-700 list-disc pl-5">${n.items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul></div>`)
         .join("");
       document.getElementById("novedades-pantalla").classList.remove("hidden");
       return true;
@@ -365,7 +366,7 @@
         boton.setAttribute("aria-expanded", "false");
         boton.className = "w-full flex items-center justify-between gap-3 text-left cursor-pointer";
         const flecha = document.createElement("span");
-        flecha.className = "text-slate-400 text-lg shrink-0";
+        flecha.className = "text-slate-500 text-lg shrink-0";
         flecha.textContent = "▾";
         const txt = document.createElement("span");
         txt.className = "text-base sm:text-lg font-bold text-slate-900";
@@ -527,3 +528,6 @@
       });
       setInterval(syncSharedCatalog, 10 * 60 * 1000);
     }
+    // La librería de la cámara se prepara apenas se muestra la pantalla, para que "Iniciar cámara" responda al instante
+    if (document.readyState === "complete") setTimeout(cargarLibCamara, 300);
+    else window.addEventListener("load", () => setTimeout(cargarLibCamara, 300));

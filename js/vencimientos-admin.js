@@ -74,10 +74,10 @@
             .map((x) => {
               const d = vencDias(x.f);
               const color = d < 0 ? "text-rose-700" : d <= 7 ? "text-amber-700" : "text-slate-500";
-              return `<div class="flex justify-between items-start gap-2 border-t border-slate-200 py-1.5"><span>${escapeHtml(x.n)} <span class="text-slate-400">${escapeHtml(x.i || x.c)}</span><br/><strong>${vencFechaAR(x.f)}</strong> · ${x.q} ${x.q === 1 ? "unidad" : "unidades"}${Object.keys(vencSemanas(x)).length > 1 ? " (" + Object.entries(vencSemanas(x)).map(([k, v]) => "sem. " + k + ": " + v).join(", ") + ")" : ""} · <span class="font-bold ${color}">${vencTexto(d)}</span></span><button type="button" data-vq="${x.t}" class="text-rose-600 font-bold cursor-pointer" aria-label="Sacar de la lista">✕</button></div>`;
+              return `<div class="flex justify-between items-start gap-2 border-t border-slate-200 py-1.5"><span>${escapeHtml(x.n)} <span class="text-slate-500">${escapeHtml(x.i || x.c)}</span><br/><strong>${vencFechaAR(x.f)}</strong> · ${x.q} ${x.q === 1 ? "unidad" : "unidades"}${Object.keys(vencSemanas(x)).length > 1 ? " (" + Object.entries(vencSemanas(x)).map(([k, v]) => "sem. " + k + ": " + v).join(", ") + ")" : ""} · <span class="font-bold ${color}">${vencTexto(d)}</span></span><button type="button" data-vq="${x.t}" class="text-rose-600 font-bold cursor-pointer" aria-label="Sacar de la lista">✕</button></div>`;
             })
             .join("")
-        : '<p class="text-slate-400">Todavía no cargaste vencimientos.</p>';
+        : '<p class="text-slate-500">Todavía no cargaste vencimientos.</p>';
       box.querySelectorAll("[data-vq]").forEach((b) =>
         b.addEventListener("click", () => {
           vencGuardarLista(vencLeer().filter((x) => String(x.t) !== b.dataset.vq));

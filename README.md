@@ -23,7 +23,7 @@ Página para consultar precios y ofertas escaneando el código de barras con la 
 | `css/estilos.css` | Estilos generados con Tailwind a partir de las clases usadas. **No se edita a mano.** |
 | `sw.js` | Copia para usar sin conexión. |
 | `catalogo.json` | El catálogo publicado (lo escribe la app). |
-| `librerias/` | Cámara (html5-qrcode), Excel (SheetJS, se carga recién al usarlo) y la fuente Inter. |
+| `librerias/` | Cámara (html5-qrcode, se carga apenas se muestra la pantalla), Excel (SheetJS, se carga recién al usarlo) y la fuente Inter. |
 
 Partes del programa, en orden de carga: `datos` (constantes, guardado y utilidades), `escaneo`, `catalogo`, `listas`, `vencimientos-admin`, `revision`, `cuenta`, `camara`, `importar`, `publicar`, `precios-del-dia`, `padron`, `ofertas` e `inicio` (arranque).
 

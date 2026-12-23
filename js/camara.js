@@ -262,7 +262,7 @@
       const MAX = 30;
       resultCard.className = "bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 text-left transition-all";
       resultCard.innerHTML = `
-        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
           ${results.length} resultados para “${escapeHtml(query)}”
         </p>
         ${results.aproximada ? '<p class="text-xs font-semibold text-amber-700 mb-1">Resultados aproximados: no hay una coincidencia exacta, se muestran nombres parecidos.</p>' : ""}
@@ -285,7 +285,7 @@
             <span class="block text-sm font-semibold text-slate-900">
               ${p.es_combo ? '<span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-600 text-white align-middle">COMBO</span>' : ""}${combosDeProducto(p).length ? '<span class="inline-block mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-100 text-violet-800 border border-violet-300 align-middle">🎁 TIENE COMBO</span>' : ""}${escapeHtml(p.nombre)}
             </span>
-            <span class="block text-xs font-mono text-slate-400">${escapeHtml(p.codigo_barras)}</span>
+            <span class="block text-xs font-mono text-slate-500">${escapeHtml(p.codigo_barras)}</span>
           </span>
           <span class="shrink-0 text-right">
             <span class="block text-base font-black ${esOferta ? "text-emerald-700" : "text-slate-900"}">${formatMoney(r.isPack ? r.total : r.price)}</span>
@@ -397,22 +397,51 @@
       window.XLSX.writeFile(wb, nombreArchivoHoy("consulta_precios"));
     });
 
+    let esperandoLibCamara = false;
+    let pedidoCamara = 0;
+
+    // Solo los tipos de código de barras de los productos (EAN, UPC y los de depósito):
+    // buscar menos tipos hace cada lectura más rápida y evita confundir códigos QR.
+    // Si el celular trae lector de códigos propio (Chrome en Android), se usa ese, que es mucho más rápido.
+    function opcionesLector() {
+      const F = window.Html5QrcodeSupportedFormats;
+      const opciones = { verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } };
+      if (F) opciones.formatsToSupport = [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF].filter((f) => f !== undefined);
+      return opciones;
+    }
+    // Recuadro de lectura: ancho y bajo como un código de barras, según el tamaño de la pantalla
+    function zonaDeLectura(ancho, alto) {
+      return {
+        width: Math.max(120, Math.floor(Math.min(ancho * 0.85, 420))),
+        height: Math.max(80, Math.floor(Math.min(alto * 0.45, 200))),
+      };
+    }
+
     async function startCamera() {
       if (isScanning) return;
-      if (typeof window.Html5Qrcode === "undefined") {
-        scannerStatus.textContent = "No se pudo cargar la librería de cámara.";
-        return;
+      ensureAudio(); // antes de esperar la librería: el navegador solo habilita el sonido durante el toque
+      if (!window.Html5Qrcode) {
+        if (esperandoLibCamara) return; // ya se tocó "Iniciar" y se está cargando
+        const pedido = ++pedidoCamara;
+        esperandoLibCamara = true;
+        scannerStatus.textContent = "Preparando la cámara...";
+        const cargada = await cargarLibCamara();
+        esperandoLibCamara = false;
+        if (!cargada) {
+          scannerStatus.textContent = "No se pudo cargar la librería de cámara. Revisá la conexión y probá de nuevo.";
+          return;
+        }
+        if (pedido !== pedidoCamara || isScanning) return; // mientras cargaba se apagó la cámara
       }
 
-      ensureAudio();
       try {
         readerWrapper.classList.remove("hidden");
-        html5QrCode = html5QrCode || new window.Html5Qrcode("reader");
+        html5QrCode = html5QrCode || new window.Html5Qrcode("reader", opcionesLector());
         scannerStatus.textContent = "Solicitando acceso a la cámara...";
 
         await html5QrCode.start(
           { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 260, height: 140 } },
+          { fps: 15, qrbox: zonaDeLectura },
           (decodedText) => {
             const now = Date.now();
             if (decodedText === lastScanCode && now - lastScanTime < 1500) return;
@@ -453,6 +482,7 @@
     }
 
     async function stopCamera() {
+      pedidoCamara++; // si la cámara todavía estaba cargando, ya no se enciende
       hideScanPopup();
       camTools.classList.add("hidden");
       if (!html5QrCode || !isScanning) {

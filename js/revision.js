@@ -126,7 +126,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span id="vig-cuenta" class="font-semibold text-slate-700"></span>
-          <button id="vig-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar lista</button>
+          <button id="vig-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar lista</button>
           <button id="vig-agregar" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">＋ Agregar a la lista de carteles</button>
           <button id="vig-print" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">🖨 Imprimir carteles</button>
         </div>
@@ -414,7 +414,7 @@
         .map((x) => {
           const sube = x.d > x.a;
           const pct = x.a > 0 ? Math.round(((x.d - x.a) / x.a) * 1000) / 10 : null;
-          return `<li class="flex justify-between gap-3 py-1.5"><span class="min-w-0"><span class="block font-semibold text-slate-800 truncate">${escapeHtml(x.n)}</span><span class="text-[11px] text-slate-400">${fechaCorta(x.t)} · int. ${escapeHtml(x.i)}</span></span><span class="shrink-0 text-right"><span class="block text-slate-500">${formatMoney(x.a)} → <strong class="text-slate-900">${formatMoney(x.d)}</strong></span><span class="block text-[11px] font-bold ${sube ? "text-rose-700" : "text-emerald-700"}">${sube ? "▲" : "▼"} ${pct === null ? "" : Math.abs(pct).toLocaleString("es-AR") + " %"}</span></span></li>`;
+          return `<li class="flex justify-between gap-3 py-1.5"><span class="min-w-0"><span class="block font-semibold text-slate-800 truncate">${escapeHtml(x.n)}</span><span class="text-[11px] text-slate-500">${fechaCorta(x.t)} · int. ${escapeHtml(x.i)}</span></span><span class="shrink-0 text-right"><span class="block text-slate-500">${formatMoney(x.a)} → <strong class="text-slate-900">${formatMoney(x.d)}</strong></span><span class="block text-[11px] font-bold ${sube ? "text-rose-700" : "text-emerald-700"}">${sube ? "▲" : "▼"} ${pct === null ? "" : Math.abs(pct).toLocaleString("es-AR") + " %"}</span></span></li>`;
         })
         .join("");
     }
@@ -437,12 +437,12 @@
       const top = Object.values(mapa).sort((a, b) => b.c - a.c || b.t - a.t).slice(0, 20);
       document.getElementById("cons-lista").innerHTML = top.length
         ? top.map((x) => `<li class="flex justify-between gap-3 py-1.5"><span class="min-w-0 truncate font-semibold text-slate-800">${escapeHtml(x.n)}</span><span class="shrink-0 text-slate-500"><strong class="text-slate-900">${x.c}</strong> ${x.c === 1 ? "vez" : "veces"}</span></li>`).join("")
-        : '<li class="py-2 text-slate-400">Todavía no hay consultas en este dispositivo.</li>';
+        : '<li class="py-2 text-slate-500">Todavía no hay consultas en este dispositivo.</li>';
       const nf = leerJson(NOHALLADOS_KEY, {});
       const noEnc = Object.keys(nf).filter((c) => !findProduct(applyScanRule(c, true).candidates, false)).sort((a, b) => nf[b].veces - nf[a].veces).slice(0, 10);
       document.getElementById("cons-noenc").innerHTML = noEnc.length
         ? noEnc.map((c) => `<li class="flex justify-between gap-3 py-1.5"><span class="font-mono text-slate-800">${escapeHtml(c)}</span><span class="shrink-0 text-slate-500"><strong class="text-slate-900">${nf[c].veces}</strong> ${nf[c].veces === 1 ? "vez" : "veces"}</span></li>`).join("")
-        : '<li class="py-2 text-slate-400">No hay códigos sin encontrar.</li>';
+        : '<li class="py-2 text-slate-500">No hay códigos sin encontrar.</li>';
     }
 
     function quitarOfertasVencidas(lista) {

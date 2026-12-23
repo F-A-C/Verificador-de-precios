@@ -27,7 +27,7 @@
       catalogTbody.innerHTML = "";
 
       if (products.length === 0) {
-        catalogTbody.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-slate-400">No hay productos cargados.</td></tr>`;
+        catalogTbody.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-slate-500">No hay productos cargados.</td></tr>`;
         return;
       }
 
@@ -43,7 +43,7 @@
         nota.classList.toggle("hidden", !nota.textContent);
       }
       if (!coinciden.length) {
-        catalogTbody.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-slate-400">Ningún producto coincide con la búsqueda.</td></tr>`;
+        catalogTbody.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-slate-500">Ningún producto coincide con la búsqueda.</td></tr>`;
         return;
       }
       coinciden.slice(0, 150).forEach((idx) => {
@@ -61,7 +61,7 @@
             ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${
                 offerVal !== null && offerVal > 0 ? formatMoney(offerVal) : escapeHtml(p.concepto || "Promo")
               }</span>`
-            : `<span class="text-xs text-slate-400">No</span>`;
+            : `<span class="text-xs text-slate-500">No</span>`;
 
         tr.innerHTML = `
           <td data-label="Código" class="py-2.5 pr-3 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">${escapeHtml(p.codigo_barras)}</td>
@@ -160,7 +160,7 @@
         btn.type = "button";
         btn.className = "w-full flex items-center justify-between gap-3 py-2.5 text-left hover:bg-slate-50 transition cursor-pointer";
         const hora = new Date(h.t).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-        btn.innerHTML = `<span class="min-w-0 text-sm font-semibold text-slate-800 truncate">${escapeHtml(h.n)}</span><span class="shrink-0 text-[11px] text-slate-400">${hora}</span>`;
+        btn.innerHTML = `<span class="min-w-0 text-sm font-semibold text-slate-800 truncate">${escapeHtml(h.n)}</span><span class="shrink-0 text-[11px] text-slate-500">${hora}</span>`;
         btn.addEventListener("click", () => {
           const p = productoGuardado(h.c);
           if (p) showProductCard(p, false);
@@ -287,7 +287,7 @@
         .map((c) => {
           const m = mapa[c];
           const fecha = new Date(m.t).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-          return `<li class="flex justify-between gap-3 py-1"><span class="font-mono text-slate-800">${escapeHtml(c)}</span><span class="text-slate-400">${m.veces} ${m.veces === 1 ? "vez" : "veces"} · ${fecha}</span></li>`;
+          return `<li class="flex justify-between gap-3 py-1"><span class="font-mono text-slate-800">${escapeHtml(c)}</span><span class="text-slate-500">${m.veces} ${m.veces === 1 ? "vez" : "veces"} · ${fecha}</span></li>`;
         })
         .join("");
       document.getElementById("btn-notfound-copy").disabled = !pendientes.length;
@@ -664,7 +664,7 @@
         <select id="comp-sector" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"><option value="">Todos los sectores</option>${sectores.map((x) => `<option>${escapeHtml(x)}</option>`).join("")}</select>
         <textarea id="comp-texto" readonly rows="10" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono"></textarea>
         <div class="flex flex-wrap items-center gap-2">
-          <button id="comp-compartir" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">📤 Compartir</button>
+          <button id="comp-compartir" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">📤 Compartir</button>
           <button id="comp-copiar" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">Copiar texto</button>
           <span id="comp-nota" class="font-semibold text-slate-600"></span>
         </div>`;
@@ -820,7 +820,7 @@
         });
         tr.lastElementChild.appendChild(b);
       });
-      box.firstElementChild.insertAdjacentHTML("afterend", '<div class="flex flex-wrap items-center gap-2"><button id="raras-igualar-todas" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">= Poner el precio regular en todas</button><span id="raras-nota" class="font-semibold text-slate-700"></span></div>');
+      box.firstElementChild.insertAdjacentHTML("afterend", '<div class="flex flex-wrap items-center gap-2"><button id="raras-igualar-todas" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">= Poner el precio regular en todas</button><span id="raras-nota" class="font-semibold text-slate-700"></span></div>');
       document.getElementById("raras-igualar-todas").addEventListener("click", () => {
         if (!window.confirm(`Las ${l.length} ofertas van a quedar al mismo precio que el regular (como precio destacado). ¿Seguir? (Después se puede deshacer.)`)) return;
         const copia = tomarRespaldo();

@@ -305,7 +305,7 @@
       const q = String(queryText || "").trim();
       if (!q) {
         resultCard.className = "bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 text-center transition-all";
-        resultCard.innerHTML = `<p class="text-slate-400 text-sm">Ingresá un código o nombre de producto.</p>`;
+        resultCard.innerHTML = `<p class="text-slate-500 text-sm">Ingresá un código o nombre de producto.</p>`;
         return;
       }
 
@@ -325,7 +325,7 @@
             ? `<p class="text-xs text-slate-500 mt-4">Código leído: <span class="font-mono">${escapeHtml(meta.raw)}</span> (también se probó sin el último dígito: <span class="font-mono">${escapeHtml(meta.lookup)}</span>)</p>`
             : `<p class="text-xs text-slate-500 mt-4">Código leído: <span class="font-mono">${escapeHtml(meta.raw)}</span></p>`;
       } else {
-        codeInfoHtml = `<p class="text-xs text-slate-400 mt-4">Código consultado: <span class="font-mono">${escapeHtml(q)}</span></p>`;
+        codeInfoHtml = `<p class="text-xs text-slate-500 mt-4">Código consultado: <span class="font-mono">${escapeHtml(q)}</span></p>`;
       }
 
       if (!found) {
@@ -420,7 +420,7 @@
         resultCard.innerHTML = `
           <div class="flex flex-wrap items-center justify-center gap-1.5 mb-2">
             ${comboBadge}
-            <span class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold tracking-wide bg-emerald-600 text-white">
+            <span class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold tracking-wide bg-emerald-700 text-white">
               ${escapeHtml(badgeText)}
             </span>
           </div>

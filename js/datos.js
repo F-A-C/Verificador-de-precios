@@ -56,6 +56,26 @@
       return xlsxCargando;
     }
 
+    // Librería de la cámara (html5-qrcode, 370 KB): se carga después de mostrar la pantalla,
+    // así no demora el inicio. startCamera la espera si todavía no terminó.
+    let camaraCargando = null;
+    function cargarLibCamara() {
+      if (window.Html5Qrcode) return Promise.resolve(true);
+      if (!camaraCargando) {
+        camaraCargando = new Promise((ok) => {
+          const s = document.createElement("script");
+          s.src = "librerias/html5-qrcode.min.js";
+          s.onload = () => ok(Boolean(window.Html5Qrcode));
+          s.onerror = () => {
+            camaraCargando = null; // se puede reintentar
+            ok(false);
+          };
+          document.head.appendChild(s);
+        });
+      }
+      return camaraCargando;
+    }
+
     // PIN de administrador: se publica junto con el catálogo (solo su huella, nunca el número)
     const PIN_PROPIO_KEY = "verificador_pin_admin_v1"; // en el administrador: el PIN a publicar ({s,h,i}), "no" o nada (mantener el publicado)
     const TOKEN_VENCE_KEY = "verificador_gh_token_vence_v1"; // fecha en que vence la clave de GitHub (AAAA-MM-DD)

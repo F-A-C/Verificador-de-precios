@@ -118,7 +118,7 @@
       box.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="font-bold text-slate-900">${lista.length} artículos con la oferta vencida</p>
-          <button id="btn-expired-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar esta lista</button>
+          <button id="btn-expired-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar esta lista</button>
         </div>
         <div class="max-h-80 overflow-auto">
           <table class="w-full text-left"><thead><tr class="text-[11px] uppercase text-slate-500"><th class="pr-2">Cód. int.</th><th class="pr-2">Producto</th><th class="pr-2">Oferta</th><th>Venció</th></tr></thead><tbody>${filas}</tbody></table>
@@ -160,7 +160,7 @@
       box.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="font-bold text-slate-900">${escapeHtml(titulo)}</p>
-          <button id="btn-extra-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">⬇ Descargar esta lista</button>
+          <button id="btn-extra-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar esta lista</button>
         </div>
         <div class="flex flex-wrap items-center gap-2"><span id="tilde-cuenta" class="font-semibold text-slate-700"></span><button id="tilde-todos" type="button" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">Marcar todos</button><button id="tilde-ninguno" type="button" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">Desmarcar</button></div>
         <input id="extra-filtro" type="search" placeholder="Buscar en esta lista…" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs" />
@@ -504,8 +504,8 @@
       const l = faltantesLeer();
       document.getElementById("faltantes-cuenta").textContent = "(" + l.length + ")";
       box.innerHTML = l.length
-        ? l.map((x) => `<div class="flex justify-between gap-2 border-t border-slate-200 py-1"><span>${escapeHtml(x.n)} <span class="text-slate-400">${escapeHtml(x.i || x.c)}</span></span><button type="button" data-fq="${escapeHtml(x.c)}" class="text-rose-600 font-bold cursor-pointer" aria-label="Sacar de la lista">✕</button></div>`).join("")
-        : '<p class="text-slate-400">La lista está vacía.</p>';
+        ? l.map((x) => `<div class="flex justify-between gap-2 border-t border-slate-200 py-1"><span>${escapeHtml(x.n)} <span class="text-slate-500">${escapeHtml(x.i || x.c)}</span></span><button type="button" data-fq="${escapeHtml(x.c)}" class="text-rose-600 font-bold cursor-pointer" aria-label="Sacar de la lista">✕</button></div>`).join("")
+        : '<p class="text-slate-500">La lista está vacía.</p>';
       box.querySelectorAll("[data-fq]").forEach((b) =>
         b.addEventListener("click", () => {
           lsSet(FALTANTES_KEY, JSON.stringify(faltantesLeer().filter((x) => x.c !== b.dataset.fq)));

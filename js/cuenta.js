@@ -110,7 +110,7 @@
             <button type="button" data-menos class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer" aria-label="Menos copias">−</button>
             <span class="w-7 text-center text-sm font-bold">${q}</span>
             <button type="button" data-mas class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer" aria-label="Más copias">+</button>
-            ${p.es_combo ? "" : `<button type="button" data-reg class="ml-1 px-1.5 h-7 rounded-lg text-[10px] font-black cursor-pointer ${r ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}" title="Cartel de precio regular (sin oferta)" aria-label="Cartel de precio regular">REG</button>`}
+            ${p.es_combo ? "" : `<button type="button" data-reg class="ml-1 px-1.5 h-7 rounded-lg text-[10px] font-black cursor-pointer ${r ? "bg-emerald-700 text-white" : "bg-slate-100 text-slate-600"}" title="Cartel de precio regular (sin oferta)" aria-label="Cartel de precio regular">REG</button>`}
             <button type="button" data-quitar class="ml-1 w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-500 hover:text-rose-600 cursor-pointer" aria-label="Quitar">✕</button>
           </span>`;
         const cambiar = (fn) => {

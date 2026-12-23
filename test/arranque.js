@@ -94,6 +94,16 @@ async function probar(nombre, hash, esperaAdmin, base) {
   // El lector de Excel (casi 900 KB) no se baja al abrir la página: solo al usarlo
   if (w.XLSX) falla("El lector de Excel se carga al abrir la página (debería cargarse recién al usarlo)");
   if (!(await w.eval("cargarXLSX()"))) falla("No se pudo cargar el lector de Excel");
+  // La librería de la cámara no está en index.html (bloqueaba la primera pantalla): se baja después de mostrarla
+  if (/html5-qrcode/.test(leerPrograma().html)) falla("index.html carga la librería de la cámara antes de mostrar la pantalla");
+  if (!(await w.eval("cargarLibCamara()")) || !w.Html5Qrcode) falla("No se pudo cargar la librería de la cámara");
+  else {
+    const op = w.eval("opcionesLector()");
+    if (!op.experimentalFeatures?.useBarCodeDetectorIfSupported) falla("La cámara no usa el lector de códigos del celular");
+    if (!op.formatsToSupport?.length || op.formatsToSupport.includes(w.Html5QrcodeSupportedFormats.QR_CODE)) falla("La cámara debería buscar solo códigos de barras de productos");
+    const z = w.eval("zonaDeLectura(360, 640)");
+    if (!(z.width > 260 && z.height >= 80 && z.width <= 360)) falla("Recuadro de lectura raro: " + JSON.stringify(z));
+  }
   const d = w.document;
 
   if (errores.length) errores.forEach((e) => falla("Error al arrancar: " + e));
