@@ -770,6 +770,68 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba del redondeo de precios: " + e.message);
   }
 
+  // Mejoras traídas de la copia de un compañero: PDF, etiquetas de góndola, base maestra, padrón simplificado, cambios del turno
+  if (w.eval("isAdmin")) {
+    try {
+      const copia = w.eval("JSON.stringify(products)");
+      // Códigos de barras
+      if (w.eval('ean13De("779089564049")') !== "7790895640490" || w.eval('ean13De("7790895640491")') !== null) falla("ean13De no valida bien el dígito verificador");
+      const ean = w.eval('barrasDe("7790895640490")');
+      if (ean.bits.length !== 95 || ean.texto !== "7790895640490") falla("Las barras EAN-13 no tienen 95 módulos: " + ean.bits.length);
+      if (!w.eval('barrasDe("ABC-123")').bits.length) falla("No se dibuja un código no numérico (Code 128)");
+      // PDF: carteles y etiquetas
+      w.eval(`products = [
+        { ...PRODUCT_SHAPE, codigo_interno: "9801", codigo_barras: "7790895640490", nombre: "GALLETITAS DE PRUEBA ÑANDÚ 300X", precio_regular: 2500, sector: "ALMACEN" },
+        { ...PRODUCT_SHAPE, codigo_interno: "9802", codigo_barras: "7798142850074", nombre: "YERBA DE PRUEBA 1KG", precio_regular: 5000, en_oferta: true, precio_oferta: 4000, concepto: "20% OFF", desde: "01/01/2020", hasta: "01/01/2099" }
+      ]`);
+      const texto = (bytes) => Buffer.from(bytes).toString("latin1");
+      const pdf = texto(w.eval("cartelesPdf(Array(9).fill(cartelDatos(products[1])))"));
+      if (!pdf.startsWith("%PDF-1.4") || !/\/Count 2 /.test(pdf) || !pdf.trimEnd().endsWith("%%EOF")) falla("El PDF de carteles está mal armado (9 carteles = 2 hojas)");
+      if (!pdf.includes("(20% OFF)") || !pdf.includes("(4.000,00)")) falla("El PDF de carteles no tiene la etiqueta o el precio");
+      const pdfG = texto(w.eval('gondolaPdf([{ barras: "7790895640490", interno: "9801", nombre: products[0].nombre, precio: 2500 }], "24/12/2026")'));
+      if (!/\/Count 1 /.test(pdfG) || !pdfG.includes("(2.500)") || !pdfG.includes("(,00)") || !pdfG.includes("\xd1AND\xda")) falla("La etiqueta de góndola no tiene el precio o el nombre con Ñ");
+      if (!/re f/.test(pdfG)) falla("La etiqueta de góndola no tiene las barras");
+      // Falta en góndola: con oferta va a carteles, sin oferta a etiquetas
+      w.eval("cartelesGuardar([]); gondolaGuardar([])");
+      if (w.eval("faltanteEnrutar(products[0])") !== "gondola" || w.eval("faltanteEnrutar(products[1])") !== "carteles") falla("Falta en góndola no reparte bien entre carteles y etiquetas");
+      if (w.eval("gondolaItems().length") !== 1 || w.eval("cartelesItems().length") !== 1) falla("Las listas de carteles y etiquetas no quedaron bien");
+      if (w.eval("gondolaAgregar(products[0])") !== false) falla("gondolaAgregar repitió el producto");
+      w.eval("faltanteDesenrutar(products[0]); faltanteDesenrutar(products[1])");
+      if (w.eval("gondolaItems().length + cartelesItems().length") !== 0) falla("Sacar un faltante no lo saca de las listas");
+      // Orden A→Z
+      w.eval('localStorage.setItem("verificador_orden_x", "az")');
+      if (w.eval('ordenarPor([{n:"b"},{n:"a"},{n:"C"}], (x) => x.n, "x").map((x) => x.n).join("")') !== "abC") falla("El orden A→Z no ordena");
+      w.eval('localStorage.removeItem("verificador_orden_x")');
+      // Base maestra: agrega el código alternativo con el precio del artículo; no agrega artículos sin precio
+      const st = w.eval(`aplicarBaseMaestra([
+        ["codigo_productos", "presentacion", "cod1", "cod2", "producto", "Grupo", "activo"],
+        ["9801", "300X", "7790895640490", "7790895640506", "GALLETITAS", "ALMACEN\\GALLETITAS", 1],
+        ["9802", "1KG", 7798142850074, "", "YERBA", "ALMACEN", 1],
+        ["9803", "1X", "7790000000111", "", "SIN PRECIO", "ALMACEN", 1],
+        ["9801", "300X", "7790895640513", "", "GALLETITAS", "ALMACEN", 0]
+      ], false)`);
+      if (!st || st.nuevos !== 1 || st.sinPrecio !== 1 || st.inactivos !== 1) falla("Base maestra: resultado raro " + JSON.stringify(st));
+      const alt = w.eval('products.find((p) => p.codigo_barras === "7790895640506")');
+      if (!alt || alt.precio_regular !== 2500 || alt.codigo_interno !== "9801") falla("El código alternativo no quedó con el precio de su artículo");
+      if (w.eval('products.some((p) => p.codigo_barras === "7790000000111")')) falla("La base maestra agregó un artículo sin precio sin que se pida");
+      // Padrón simplificado: columnas por encabezado, ignorando "Precio diferenciado"
+      const enc = w.eval(`preciosColumnas([["Padron de Articulos Simplificado"], ["Codigo Interno", "Codigo de barras", "Descripcion", "Precio diferenciado", "Precio", "Sucursal diferenciada", "Fecha", "Sector", "Familia"]])`);
+      if (!enc || enc.fila !== 1 || enc.col.precio !== 4 || enc.col.nombre !== 2 || enc.col.sector !== 7 || enc.col.fecha !== 6) falla("No se reconocen las columnas del padrón simplificado: " + JSON.stringify(enc));
+      // Cambios del turno: se juntan en el día, guardan el precio de antes y se cancelan si vuelve al mismo
+      w.eval('localStorage.removeItem(CAMBIOS_TURNO_KEY)');
+      w.eval('registrarCambiosTurno([{ interno: "9801", nombre: "GALLETITAS", barras: "7790895640490", sector: "ALMACEN", antes: 2500, despues: 2800 }, { interno: "9802", nombre: "YERBA", antes: 5000, despues: 4500 }], "a.xlsx")');
+      w.eval('registrarCambiosTurno([{ interno: "9801", nombre: "GALLETITAS", antes: 2800, despues: 3000 }, { interno: "9803", nombre: "X", antes: 100, despues: 120 }, { interno: "9803", nombre: "X", antes: 120, despues: 100 }], "b.xlsx")');
+      const l = w.eval("cambiosTurnoLista()");
+      const gal = l.find((x) => x.i === "9801");
+      if (l.length !== 2 || !gal || gal.a !== 2500 || gal.d !== 3000 || !gal.subio || l.find((x) => x.i === "9802").subio) falla("Cambios del turno mal juntados: " + JSON.stringify(l));
+      if (!/Subieron/.test(d.getElementById("turno-box").textContent) || d.querySelector('[data-turno="subieron"] span').textContent !== "1") falla("El cuadro de cambios del turno no muestra 1 que subió");
+      w.eval('localStorage.removeItem(CAMBIOS_TURNO_KEY); cartelesGuardar([]); gondolaGuardar([])');
+      w.eval(`products = ${copia}`);
+    } catch (e) {
+      falla("Falló la prueba de PDF, etiquetas, base maestra o cambios del turno: " + e.message);
+    }
+  }
+
   // Etiquetas de balanza (códigos reales de una balanza Kretz)
   try {
     const copia = w.eval("JSON.stringify(products)");

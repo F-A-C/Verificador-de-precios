@@ -100,9 +100,12 @@
       document.getElementById("btn-carteles-print").disabled = !items.length;
       document.getElementById("btn-carteles-print").textContent = items.length && !pendientes.length ? `🖨 Volver a imprimir todo (${copias})` : `🖨 Imprimir ${copias} ${copias === 1 ? "cartel" : "carteles"}${impresos ? ` pendientes (${impresos} ya impresos)` : ""}`;
       document.getElementById("btn-carteles-impresos").classList.toggle("hidden", !impresos);
+      document.getElementById("btn-carteles-pdf").disabled = !items.length;
+      document.getElementById("btn-carteles-xlsx").disabled = !items.length;
+      document.getElementById("btn-carteles-pdf").textContent = `⬇ Bajar PDF${copias ? ` (${copias})` : ""}`;
       const box = document.getElementById("carteles-list");
       box.innerHTML = "";
-      items.forEach(({ p, q, i, r }) => {
+      ordenarPor(items, (x) => x.p.nombre, "carteles").forEach(({ p, q, i, r }) => {
         const fila = document.createElement("div");
         fila.className = "flex items-center justify-between gap-2 py-2" + (i ? " opacity-50" : "");
         fila.innerHTML = `<span class="min-w-0 flex-1 text-sm font-semibold text-slate-800 truncate">${i ? "✓ " : ""}${p.es_combo ? "🎁 " : ""}${escapeHtml(p.nombre)}${i ? ' <span class="text-xs font-bold text-emerald-700">impreso</span>' : ""}</span>
@@ -111,6 +114,7 @@
             <span class="w-7 text-center text-sm font-bold">${q}</span>
             <button type="button" data-mas class="w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-700 cursor-pointer" aria-label="Más copias">+</button>
             ${p.es_combo ? "" : `<button type="button" data-reg class="ml-1 px-1.5 h-7 rounded-lg text-[10px] font-black cursor-pointer ${r ? "bg-emerald-700 text-white" : "bg-slate-100 text-slate-600"}" title="Cartel de precio regular (sin oferta)" aria-label="Cartel de precio regular">REG</button>`}
+            ${p.es_combo ? "" : `<button type="button" data-gon class="ml-1 px-1.5 h-7 rounded-lg text-[10px] font-black bg-slate-100 text-slate-600 cursor-pointer" title="Pasar a etiquetas de góndola" aria-label="Pasar a etiquetas de góndola">GÓND</button>`}
             <button type="button" data-quitar class="ml-1 w-7 h-7 rounded-lg bg-slate-100 font-black text-slate-500 hover:text-rose-600 cursor-pointer" aria-label="Quitar">✕</button>
           </span>`;
         const cambiar = (fn) => {
@@ -121,6 +125,12 @@
         fila.querySelector("[data-mas]").addEventListener("click", () => cambiar((x) => ({ ...x, q: Math.min(99, x.q + 1), i: 0 })));
         const reg = fila.querySelector("[data-reg]");
         if (reg) reg.addEventListener("click", () => cambiar((x) => ({ ...x, r: x.r ? 0 : 1, i: 0 })));
+        const gon = fila.querySelector("[data-gon]");
+        if (gon)
+          gon.addEventListener("click", () => {
+            gondolaAgregar(p);
+            cartelesQuitar(p);
+          });
         fila.querySelector("[data-quitar]").addEventListener("click", () => {
           cartelesGuardar(cartelesLeer().filter((x) => x.c !== p.codigo_barras));
           cartelesRender();
