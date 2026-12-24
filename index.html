@@ -38,7 +38,7 @@
     #print-area .kombo .k4 .num { font-size: 30pt; }
     #print-area .kombo .k4 .sig { font-size: 20pt; }
     #print-area .k3 { display: flex; align-items: center; justify-content: space-between; gap: 2mm; padding: 1mm 2mm; font-size: 7.5pt; font-weight: 900; font-style: italic; }
-    #print-area .k4 { flex: 1; display: flex; align-items: baseline; justify-content: center; padding-top: 2mm; line-height: 1; }
+    #print-area .k4 { flex: 1; display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; justify-content: center; padding: 1mm 0; line-height: 1; } /* el precio, centrado en el espacio libre */
     #print-area .k4 .sig { font-size: 24pt; font-weight: 900; margin-right: 1.5mm; }
     #print-area .k4 .num { font-size: 36pt; font-weight: 900; letter-spacing: -0.4mm; }
     #print-area .k4 .cu { font-size: 11pt; font-weight: 900; margin-left: 1mm; }
@@ -750,7 +750,7 @@
 
   <script>
     // Versión de la app: subila cada vez que se publica un cambio (los celulares la leen de este archivo para avisar)
-    const APP_VERSION = "60";
+    const APP_VERSION = "61";
   </script>
   <!-- Programa: cada archivo es una parte (ver README) -->
   <script src="js/datos.js"></script>
