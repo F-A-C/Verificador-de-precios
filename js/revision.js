@@ -167,7 +167,7 @@
       document.getElementById("vig-print").addEventListener("click", () => {
         const l = sel();
         if (!l.length) return;
-        if (l.length > 40 && !window.confirm(`Se van a imprimir ${l.length} carteles (uno por hoja). ¿Seguir?`)) return;
+        if (l.length > 40 && !window.confirm(`Se van a imprimir ${l.length} carteles (8 por hoja: ${Math.ceil(l.length / 8)} hojas). ¿Seguir?`)) return;
         abrirImpresion(l.map((o) => cartelBloque(o.p)));
       });
       pintar();
