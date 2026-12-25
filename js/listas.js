@@ -489,26 +489,31 @@
         return [];
       }
     }
+    let faltanteUltimoDestino = "";
     function faltantesToggle(p) {
       const l = faltantesLeer();
       const k = l.findIndex((x) => mismoArticulo(x, p));
       if (k >= 0) l.splice(k, 1);
       else l.push({ c: p.codigo_barras, i: String(p.codigo_interno || ""), n: String(p.nombre || "").slice(0, 60), t: Date.now() });
       lsSet(FALTANTES_KEY, JSON.stringify(l.slice(-500)));
+      // En el administrador, el faltante va también a la lista para imprimir: carteles si tiene oferta, etiqueta si no
+      if (isAdmin) faltanteUltimoDestino = k >= 0 ? (faltanteDesenrutar(p), "") : faltanteEnrutar(p);
       faltantesRender();
       return k < 0;
     }
     function faltantesRender() {
       const box = document.getElementById("faltantes-lista");
       if (!box) return;
-      const l = faltantesLeer();
+      const l = ordenarPor(faltantesLeer(), (x) => x.n, "faltantes");
       document.getElementById("faltantes-cuenta").textContent = "(" + l.length + ")";
       box.innerHTML = l.length
         ? l.map((x) => `<div class="flex justify-between gap-2 border-t border-slate-200 py-1"><span>${escapeHtml(x.n)} <span class="text-slate-500">${escapeHtml(x.i || x.c)}</span></span><button type="button" data-fq="${escapeHtml(x.c)}" class="text-rose-600 font-bold cursor-pointer" aria-label="Sacar de la lista">✕</button></div>`).join("")
         : '<p class="text-slate-500">La lista está vacía.</p>';
       box.querySelectorAll("[data-fq]").forEach((b) =>
         b.addEventListener("click", () => {
+          const reg = faltantesLeer().find((x) => x.c === b.dataset.fq);
           lsSet(FALTANTES_KEY, JSON.stringify(faltantesLeer().filter((x) => x.c !== b.dataset.fq)));
+          if (reg && isAdmin) faltanteDesenrutar(productoDeRegistro(reg) || { codigo_barras: reg.c, codigo_interno: reg.i });
           faltantesRender();
         })
       );

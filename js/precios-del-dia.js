@@ -25,6 +25,40 @@
     }
 
     /**
+     * Columnas por encabezado (por ejemplo, el "Padrón de Artículos Simplificado": Codigo Interno, Codigo de barras,
+     * Descripcion, Precio, Fecha, Sector, Familia...). Las columnas "Precio diferenciado" y "Sucursal diferenciada"
+     * se ignoran. Busca en las primeras 10 filas; devuelve { fila, col } o null (entonces se lee por posición).
+     */
+    function preciosColumnas(filas) {
+      for (let r = 0; r < Math.min(10, filas.length); r++) {
+        const cab = (filas[r] || []).map((c) => normalizeText(String(c ?? "").replace(/\s+/g, " ").trim()));
+        const busca = (f) => cab.findIndex(f);
+        const col = {
+          interno: busca((c) => ["codigo interno", "cod interno", "cod. interno", "cod. int.", "codigo_productos"].includes(c)),
+          barras: busca((c) => /barras|scanner|^ean$/.test(c)),
+          nombre: busca((c) => (/descrip|^articulo$|^producto$/.test(c)) && !/sector|familia/.test(c)),
+          precio: busca((c) => ["precio", "pvp", "precio regular", "precio venta", "precio de venta", "pvp cu"].includes(c)),
+          fecha: busca((c) => /fecha/.test(c)),
+          sector: busca((c) => ["sector", "descrip sector", "descripcion sector"].includes(c))
+        };
+        if (col.interno >= 0 && col.precio >= 0) return { fila: r, col };
+      }
+      return null;
+    }
+    function filasDePrecios(sheet) {
+      const crudas = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+      const enc = preciosColumnas(crudas);
+      if (!enc) return { rows: sheetToMatrix(sheet).map(parsePrecioRow).filter(Boolean), porEncabezado: false };
+      const { col } = enc;
+      const v = (fila, c) => (c >= 0 ? fila[c] : "");
+      const rows = crudas
+        .slice(enc.fila + 1)
+        .map((f) => parsePrecioRow([v(f, col.interno), v(f, col.barras), v(f, col.nombre), v(f, col.precio), v(f, col.fecha), String(v(f, col.sector) ?? "").split("\\")[0]]))
+        .filter(Boolean);
+      return { rows, porEncabezado: true };
+    }
+
+    /**
      * Aplica los precios del archivo al catálogo (modifica `products`).
      * Solo toca el precio regular (y lo que depende de él), el sector y el código interno si faltaba.
      */
@@ -102,7 +136,7 @@
             p.precio_regular = r.precio;
           } else if (Number(p.precio_regular) !== r.precio) {
             if (!registrado) {
-              stats.cambios.push({ nombre: p.nombre, interno: p.codigo_interno, antes: p.precio_regular, despues: r.precio });
+              stats.cambios.push({ nombre: p.nombre, interno: p.codigo_interno, barras: p.codigo_barras, sector: r.sector || p.sector || "", antes: p.precio_regular, despues: r.precio });
               registrado = true;
             }
             // El ahorro y el descuento de una oferta dependen del precio regular
@@ -139,9 +173,7 @@
         try {
           const workbook = window.XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
           const sheet = workbook.Sheets[workbook.SheetNames[0]];
-          const rows = sheetToMatrix(sheet)
-            .map(parsePrecioRow)
-            .filter(Boolean);
+          const { rows } = filasDePrecios(sheet);
 
           if (!rows.length) {
             priceFeedback.textContent = "No se encontraron filas con código en la primera hoja del archivo.";
@@ -151,6 +183,7 @@
           const copiaPrecios = tomarRespaldo();
           const stats = applyPriceUpdates(rows, priceAddNew.checked);
           registrarHistorialPrecios(stats.cambios);
+          registrarCambiosTurno(stats.cambios, file.name);
           const huboCambios = stats.actualizados + stats.nuevos > 0;
           if (huboCambios) confirmarRespaldo(copiaPrecios, "actualizar los precios del día");
           if (huboCambios) juntarCodigosRepetidos(products); // el mismo producto con el código de 12 y de 13 dígitos

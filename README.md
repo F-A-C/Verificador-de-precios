@@ -25,7 +25,7 @@ Página para consultar precios y ofertas escaneando el código de barras con la 
 | `catalogo.json` | El catálogo publicado (lo escribe la app). |
 | `librerias/` | Cámara (html5-qrcode, se carga apenas se muestra la pantalla), Excel (SheetJS, se carga recién al usarlo) y la fuente Inter. |
 
-Partes del programa, en orden de carga: `datos` (constantes, guardado y utilidades), `escaneo`, `catalogo`, `listas`, `vencimientos-admin`, `revision`, `cuenta`, `camara`, `importar`, `publicar`, `precios-del-dia`, `padron`, `ofertas` e `inicio` (arranque).
+Partes del programa, en orden de carga: `datos` (constantes, guardado y utilidades), `escaneo`, `catalogo`, `listas`, `vencimientos-admin`, `revision`, `cuenta`, `gondola` (etiquetas de góndola, PDF y orden de las listas), `camara`, `importar`, `publicar`, `precios-del-dia`, `cambios-turno`, `padron`, `ofertas` e `inicio` (arranque).
 
 ## Para hacer un cambio
 

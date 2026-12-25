@@ -37,6 +37,7 @@
       products.forEach((p, idx) => {
         if (!q || normalizeText(`${p.nombre || ""} ${p.codigo_barras || ""} ${p.codigo_interno || ""}`).includes(q)) coinciden.push(idx);
       });
+      if (ordenGet("catalogo") !== "orig") coinciden.splice(0, coinciden.length, ...ordenarPor(coinciden, (i) => products[i].nombre, "catalogo"));
       const nota = document.getElementById("catalog-nota");
       if (nota) {
         nota.textContent = coinciden.length > 150 ? `Se muestran 150 de ${coinciden.length} productos: escribí en el buscador para encontrar otro.` : q ? `${coinciden.length} productos encontrados.` : "";
@@ -204,11 +205,15 @@
           fb.textContent = ya() ? "✓ Falta en góndola (tocá para sacar)" : "⚠ Falta en góndola";
         };
         pinta();
+        const dest = document.createElement("p");
+        dest.className = "text-xs font-bold text-slate-600";
         fb.addEventListener("click", () => {
-          faltantesToggle(hit.product);
+          const nuevo = faltantesToggle(hit.product);
           pinta();
+          if (isAdmin) dest.textContent = !nuevo ? "Se sacó de las listas para imprimir." : faltanteUltimoDestino === "carteles" ? "Tiene oferta: se agregó a Carteles." : "Sin oferta: se agregó a Etiquetas de góndola.";
         });
         resultCard.appendChild(fb);
+        resultCard.appendChild(dest);
         if (isAdmin) resultCard.appendChild(vencBoton(hit.product));
       }
       if (hit && isAdmin) {
