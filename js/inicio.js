@@ -548,6 +548,7 @@
     });
 
     // Catálogo compartido: modo administrador y sincronización
+    if (!PUBLICA) document.getElementById("publicar-box").hidden = true;
     document.getElementById("share-link").textContent = window.location.origin + window.location.pathname;
     autoPublishBox.checked = lsGet(AUTO_KEY) !== "0";
     refreshPublishUI();

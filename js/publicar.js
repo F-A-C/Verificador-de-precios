@@ -16,7 +16,7 @@
     const catalogStatus = document.getElementById("catalog-status");
 
     const getGhToken = () => (lsGet(TOKEN_KEY) || "").trim();
-    const isDirty = () => lsGet(DIRTY_KEY) === "1";
+    const isDirty = () => PUBLICA && lsGet(DIRTY_KEY) === "1";
 
     function toBase64Utf8(str) {
       const bytes = new TextEncoder().encode(str);

@@ -44,3 +44,11 @@ Al publicar una versión nueva:
 Lo que corre al arrancar no puede usar una función de un archivo que se carga después: `npm test` lo revisa (`test/orden.js`).
 
 GitHub corre las mismas pruebas en cada cambio y también avisa si `css/estilos.css` quedó desactualizado.
+
+## Copia para un kiosco
+
+`npm run kiosco -- "Nombre del kiosco"` arma la carpeta `kiosco/` con la app sin productos y sin publicar en GitHub:
+el catálogo queda guardado en el dispositivo donde se carga (conviene bajar una copia de seguridad cada tanto).
+El nombre sale en los carteles. La carpeta se sube arrastrándola a [Netlify Drop](https://app.netlify.com/drop)
+o a cualquier hosting de páginas estáticas. Para entrar como administrador, abrir el link con `#admin` al final.
+

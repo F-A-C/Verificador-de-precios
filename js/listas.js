@@ -65,7 +65,9 @@
         celda(r.vigentes, "para WhatsApp", "text-emerald-700", "whatsapp");
       const ACCIONES = { catalogo: irAlCatalogo, vigentes: () => verEnPanel(mostrarVigentes), hoy: () => verEnPanel(mostrarVencenHoy), manana: () => verEnPanel(mostrarVencenManana), semana: () => verEnPanel(mostrarPorVencer), futuras: () => verEnPanel(mostrarFuturas), empiezan: () => verEnPanel(mostrarEmpiezan), vencidas: () => verEnPanel(mostrarVencidasLista), retirar: () => verEnPanel(mostrarARetirar), combos: () => verEnPanel(mostrarCombos), sinprecio: () => verEnPanel(mostrarSinPrecio), sininterno: () => verEnPanel(mostrarSinInterno), duplicados: () => verEnPanel(mostrarDuplicados), raras: () => verEnPanel(mostrarRaras), revisar: () => verEnPanel(mostrarRevision), sectores: () => verEnPanel(mostrarPorSector), whatsapp: () => verEnPanel(mostrarCompartirOfertas) };
       box.querySelectorAll("[data-accion]").forEach((b) => b.addEventListener("click", ACCIONES[b.dataset.accion]));
-      document.getElementById("summary-publish").textContent = isDirty()
+      document.getElementById("summary-publish").textContent = !PUBLICA
+        ? "El catálogo queda guardado en este dispositivo: bajá una copia de seguridad cada tanto."
+        : isDirty()
         ? "Hay cambios sin publicar."
         : ultima
         ? `Última publicación: ${formatPublishedDate(ultima)}`
