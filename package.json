@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "css": "tailwindcss -i css/tailwind-entrada.css -o css/estilos.css --minify",
-    "test": "node test/orden.js && node test/arranque.js && node test/datos.js"
+    "test": "node test/orden.js && node test/arranque.js && node test/datos.js",
+    "kiosco": "node scripts/kiosco.js"
   },
   "devDependencies": {
     "acorn": "8.19.2",

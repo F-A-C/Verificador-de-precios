@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 63, t: "Las ofertas también actualizan el precio regular", items: [], admin: ["Al cargar el Excel de ofertas (\"Cargar Ofertas\"), si un producto trae otro precio regular, también se cambia en el catálogo, en todos los códigos de barras del artículo. Te muestra cuáles cambiaron y quedan en \"Cambios de precio del turno\" y en el historial de precios."] },
       { v: 62, t: "Listas ordenadas y etiquetas de góndola", items: ["La lista de faltantes se puede ordenar de la A a la Z o de la Z a la A."], admin: ["Nuevo: etiquetas de góndola con código de barras (21 por hoja A4), para bajar en PDF o Excel. \"Falta en góndola\" manda el producto solo: si tiene oferta va a Carteles, si no a Etiquetas de góndola.", "Los carteles también se bajan en PDF (para imprimir desde cualquier lado o mandar por WhatsApp) y en Excel.", "Nuevo en Administrar: \"Cambios de precio del turno\". Junta todos los cambios de precio del día: lo que subió (cambiarlo ya en la góndola) y lo que bajó, con buscador, sector, casilla de listo, Excel, y botones para pasarlos a carteles o etiquetas.", "\"Actualizar precios del día\" también acepta el Padrón de Artículos Simplificado: reconoce sus columnas por el encabezado.", "Nuevo en Administrar: \"Base maestra de artículos\". Agrega los códigos de barras alternativos (cod1, cod2) con el precio de su artículo, así el producto aparece con cualquiera de sus códigos. Los artículos sin precio no se agregan, salvo que lo marques.", "Ideas tomadas de la copia de la app de un compañero."] },
       { v: 61, t: "Carteles más prolijos", items: [], admin: ["En los carteles el precio queda centrado en su recuadro: los de precio regular ya no dejan medio cartel en blanco abajo."] },
       { v: 60, t: "Cámara más rápida", items: ["La cámara lee los códigos de barras más rápido y desde más lejos: usa el lector propio del celular cuando lo tiene y busca solo códigos de productos.", "La pantalla aparece antes al abrir la app.", "Textos grises más fáciles de leer."], admin: ["Al subir el Excel de ofertas (o el Excel completo), las fechas mal cargadas se corrigen solas: día y mes dados vuelta por Excel (01/06/2027 → 06/01/2027), año equivocado en Hasta (06/01/2026 → 2027) y fechas escritas de otras formas (6-1-27, 06-ene-2027). Te muestra en verde qué corrigió, y eso no frena la publicación automática."] },
@@ -548,6 +549,7 @@
     });
 
     // Catálogo compartido: modo administrador y sincronización
+    if (!PUBLICA) document.getElementById("publicar-box").hidden = true;
     document.getElementById("share-link").textContent = window.location.origin + window.location.pathname;
     autoPublishBox.checked = lsGet(AUTO_KEY) !== "0";
     refreshPublishUI();

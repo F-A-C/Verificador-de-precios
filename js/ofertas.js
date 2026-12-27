@@ -1,9 +1,9 @@
-// Cargar solo las ofertas.
+// Cargar Ofertas.
 // Parte del programa de index.html: los archivos de js/ se cargan en el orden de index.html
 // y comparten las mismas variables. No cambies el orden sin correr npm test.
 
     // =========================================================================
-    // CARGAR SOLO LAS OFERTAS (4 hojas)
+    // CARGAR OFERTAS (4 hojas)
     // =========================================================================
     const offersFileInput = document.getElementById("offers-file-input");
     const offersClearOld = document.getElementById("offers-clear-old");
@@ -51,8 +51,9 @@
     }
 
     /**
-     * Aplica las ofertas del archivo al catálogo (modifica `products`):
-     * solo cambian los campos de oferta; el precio regular y el resto de los datos no se tocan.
+     * Aplica las ofertas del archivo al catálogo (modifica `products`): cambian los campos de oferta y,
+     * si el archivo trae otro precio regular, también el precio regular (en todos los códigos del artículo).
+     * El nombre y el resto de los datos no se tocan.
      */
     function applyOffersOnly(rows, clearOthers) {
       // Una sola oferta por producto aunque esté en varias hojas (gana la vigente y la más barata)
@@ -62,7 +63,8 @@
         porCodigo.set(k, porCodigo.has(k) ? mergeProducts(porCodigo.get(k), it) : it);
       });
 
-      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, quitadas: 0, otrosCodigos: 0, total: porCodigo.size };
+      const stats = { actualizados: 0, sinCambios: 0, nuevos: 0, quitadas: 0, otrosCodigos: 0, total: porCodigo.size, cambios: [] };
+      const articulosConCambio = new Set();
       const tocados = new Set();
       const hits = [];
 
@@ -94,7 +96,17 @@
         p.es_combo = Boolean(p.es_combo || item.es_combo);
         if (!p.sector && item.sector) p.sector = item.sector;
         if (!p.codigo_interno && item.codigo_interno) p.codigo_interno = item.codigo_interno;
-        if (!(Number(p.precio_regular) > 0) && item.precio_regular > 0) p.precio_regular = item.precio_regular;
+        const regArchivo = Math.round((Number(item.precio_regular) || 0) * 100) / 100;
+        const regAntes = Number(p.precio_regular) || 0;
+        if (regArchivo > 0 && Math.abs(regArchivo - regAntes) >= 0.01) {
+          // Un cambio por artículo (aunque tenga varios códigos de barras), para el historial y los cambios del turno
+          const art = internoDe(p.codigo_interno) || "b:" + p.codigo_barras;
+          if (regAntes > 0 && !articulosConCambio.has(art)) {
+            articulosConCambio.add(art);
+            stats.cambios.push({ nombre: p.nombre, interno: p.codigo_interno, barras: p.codigo_barras, sector: p.sector || "", antes: regAntes, despues: regArchivo });
+          }
+          p.precio_regular = regArchivo;
+        }
         if (sameProduct(antes, p)) stats.sinCambios++;
         else stats.actualizados++;
       };
@@ -172,6 +184,10 @@
           const huboCambios = stats.nuevos + stats.actualizados + stats.quitadas > 0;
           if (huboCambios) confirmarRespaldo(copiaOfertas, "cargar las ofertas");
           if (huboCambios) juntarCodigosRepetidos(products); // el mismo producto con el código de 12 y de 13 dígitos
+          if (stats.cambios.length) {
+            registrarHistorialPrecios(stats.cambios);
+            registrarCambiosTurno(stats.cambios, file.name);
+          }
           const guardado = huboCambios ? saveProducts(products) : true;
           renderCatalogTable();
           renderQuickSamples();
@@ -187,6 +203,16 @@
             • <strong>${stats.actualizados}</strong> productos con la oferta actualizada ·
             <strong>${stats.sinCambios}</strong> sin cambios${stats.nuevos ? ` · <strong>${stats.nuevos}</strong> productos nuevos` : ""}${
               stats.quitadas ? ` · <strong>${stats.quitadas}</strong> ofertas anteriores quitadas` : ""
+            }
+            ${
+              stats.cambios.length
+                ? `<br/>• <strong>${stats.cambios.length}</strong> artículos con el precio regular actualizado (venía distinto en el archivo): ${escapeHtml(
+                    stats.cambios
+                      .slice(0, 3)
+                      .map((c) => `${c.nombre} ${formatMoney(c.antes)} → ${formatMoney(c.despues)}`)
+                      .join("; ")
+                  )}${stats.cambios.length > 3 ? "…" : ""}. Están en "Cambios de precio del turno".`
+                : ""
             }
             ${stats.otrosCodigos ? `<br/>• <strong>${stats.otrosCodigos}</strong> códigos de barras más recibieron la oferta de su artículo (mismo código interno)` : ""}
             ${vencidas ? `<br/><span class="font-bold text-amber-700">⚠ ${vencidas} filas del archivo ya tienen la oferta vencida (según su fecha "Hasta").</span>` : ""}

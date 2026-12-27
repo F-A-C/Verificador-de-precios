@@ -214,7 +214,8 @@
         partes.push({ texto, ir });
         msg += (msg ? " " : "") + texto;
       };
-      if (isDirty()) msg = "Hay cambios sin publicar: los demás celulares siguen viendo el catálogo anterior.";
+      if (!PUBLICA) msg = "";
+      else if (isDirty()) msg = "Hay cambios sin publicar: los demás celulares siguen viendo el catálogo anterior.";
       else if (lsGet(PUB_FALLO_KEY)) msg = "La última publicación no llegó a la página (falló GitHub): publicá de nuevo el catálogo.";
       else if (dias === null) msg = "Todavía no se publicó el catálogo compartido.";
       else if (dias >= DIAS_AVISO_ADMIN) msg = `Hace ${dias} días que no se publica el catálogo. Revisá que los precios y las ofertas estén al día.`;

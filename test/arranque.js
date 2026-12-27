@@ -1477,6 +1477,17 @@ async function probar(nombre, hash, esperaAdmin, base) {
     if (r.j2 !== 80 || r.otros !== 1) falla("La oferta no pasó a los otros códigos de barras del mismo código interno: " + JSON.stringify(r));
     if (r.k !== null) falla("La oferta pasó a un artículo con otro código interno");
     if (r.l1 !== 555 || r.l2 !== 555 || r.l3 !== 555 || r.noEnc) falla("El precio del día no encuentra el código interno con ceros adelante: " + JSON.stringify(r));
+    // El Excel de ofertas también actualiza el precio regular si viene distinto (en todos los códigos del artículo)
+    const r2 = w.eval(`(() => {
+      const f = (dias) => { const m = new Date(Date.now() + dias * 86400000); return String(m.getDate()).padStart(2, "0") + "/" + String(m.getMonth() + 1).padStart(2, "0") + "/" + m.getFullYear(); };
+      localStorage.removeItem(CAMBIOS_TURNO_KEY);
+      const st = applyOffersOnly([parse13ColRow(["999711", "", "9990000000711", "OFERTA DE PRUEBA", 130.004, 99, 31, "", "", "", f(-1), f(10), ""], "mensual")], false);
+      const p = (c) => products.find((x) => x.codigo_barras === c);
+      return { j1: p("9990000000711").precio_regular, j2: p("9990000000712").precio_regular, of: p("9990000000712").precio_oferta, k: p("9990000000714").precio_regular, cambios: st.cambios.length, antes: st.cambios[0] && st.cambios[0].antes };
+    })()`);
+    if (r2.j1 !== 130 || r2.j2 !== 130 || r2.of !== 99 || r2.k !== 100) falla("El Excel de ofertas no actualizó el precio regular de todo el artículo: " + JSON.stringify(r2));
+    if (r2.cambios !== 1 || r2.antes !== 100) falla("El cambio de precio regular del Excel de ofertas no se anotó una sola vez por artículo: " + JSON.stringify(r2));
+    w.eval("localStorage.removeItem(CAMBIOS_TURNO_KEY); localStorage.removeItem(HISTPRECIOS_KEY)");
   } catch (e) {
     falla("Falló la prueba de ofertas por código interno: " + e.message);
   }
