@@ -1,9 +1,9 @@
-// Cargar solo las ofertas.
+// Cargar Ofertas.
 // Parte del programa de index.html: los archivos de js/ se cargan en el orden de index.html
 // y comparten las mismas variables. No cambies el orden sin correr npm test.
 
     // =========================================================================
-    // CARGAR SOLO LAS OFERTAS (4 hojas)
+    // CARGAR OFERTAS (4 hojas)
     // =========================================================================
     const offersFileInput = document.getElementById("offers-file-input");
     const offersClearOld = document.getElementById("offers-clear-old");
