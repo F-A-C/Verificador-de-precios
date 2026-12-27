@@ -13,6 +13,8 @@
     // Sin repositorio (la copia para un kiosco, con un solo dispositivo: npm run kiosco) no se publica nada:
     // el catálogo queda guardado en este dispositivo y no hay avisos de "cambios sin publicar".
     const PUBLICA = Boolean(GH_REPO);
+    // Catálogo publicado desde otro lado, más nuevo que el de este dispositivo: { actualizado, total } o null
+    let catalogoMasNuevo = null;
     const ADMIN_KEY = "verificador_admin_v1";
     const TOKEN_KEY = "verificador_gh_token_v1";
     const AUTO_KEY = "verificador_auto_publicar_v1";

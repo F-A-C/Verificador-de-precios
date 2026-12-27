@@ -906,10 +906,11 @@ async function probar(nombre, hash, esperaAdmin, base) {
       w.eval('lsSet("verificador_gh_token_v1", "clave-de-prueba")');
       w.fetch = async (u, o) => {
         if (o && o.method === "PUT") { cuerpo = JSON.parse(Buffer.from(JSON.parse(o.body).content, "base64").toString("utf8")); return { ok: true, status: 201, json: async () => ({}) }; }
-        if (String(u).includes("catalogo.json")) return { ok: true, status: 200, json: async () => ({ actualizado: "x", productos: [], admin_pin: { s: "publicado", h: "h", i: 1 } }) };
+        // GitHub devuelve lo último publicado (al principio, uno con PIN que este dispositivo ya conoce)
+        if (String(u).includes("catalogo.json")) return { ok: true, status: 200, json: async () => ({ actualizado: cuerpo ? cuerpo.actualizado : "x", productos: [], admin_pin: { s: "publicado", h: "h", i: 1 } }) };
         return { ok: true, status: 200, json: async () => [{ name: "catalogo.json", sha: "abc" }] };
       };
-      w.eval('lsRemove(PIN_PROPIO_KEY)');
+      w.eval('lsRemove(PIN_PROPIO_KEY); lsSet(SHARED_KEY, "x")');
       await w.eval("publishCatalog()");
       if (cuerpo?.admin_pin?.s !== "publicado") falla("Al publicar sin cambiar el PIN se pierde el que ya estaba publicado");
       w.eval(`lsSet(PIN_PROPIO_KEY, ${JSON.stringify(JSON.stringify(huella))})`);
@@ -944,6 +945,51 @@ async function probar(nombre, hash, esperaAdmin, base) {
     } finally {
       w.fetch = fetchReal;
       w.eval('lsRemove("verificador_gh_token_v1")');
+    }
+  }
+
+  // Catálogo publicado desde otro lado: no se publica encima sin preguntar (con GitHub simulado)
+  if (esperaAdmin) {
+    const fetchReal = w.fetch;
+    try {
+      let puts = 0;
+      let publicado = { actualizado: "2026-12-27T22:45:29.128Z", total: 2, productos: [{}, {}] };
+      let apiAnda = true;
+      w.eval('lsSet("verificador_gh_token_v1", "clave-de-prueba"); lsSet(SHARED_KEY, "2026-12-26T10:00:00.000Z")');
+      w.fetch = async (u, o) => {
+        if (o && o.method === "PUT") { puts++; return { ok: true, status: 201, json: async () => ({}) }; }
+        if (String(u).startsWith("https://api.github.com") && String(u).includes("contents/catalogo.json")) return apiAnda ? { ok: true, status: 200, json: async () => publicado } : Promise.reject(new Error("sin conexión"));
+        if (String(u).includes("catalogo.json")) return { ok: true, status: 200, json: async () => publicado };
+        return { ok: true, status: 200, json: async () => [{ name: "catalogo.json", sha: "abc" }] };
+      };
+      let r = await w.eval("publishCatalog()");
+      if (r.ok || !r.masNuevo || puts || !/más nuevo/.test(r.msg)) falla("Publica encima de un catálogo publicado desde otro lado: " + JSON.stringify(r));
+      if (!/más nuevo/.test(d.getElementById("admin-aviso").textContent) || d.getElementById("admin-aviso").dataset.traer !== "1") falla("El aviso del administrador no dice que hay un catálogo publicado más nuevo");
+      r = await w.eval("publishCatalog({ forzar: true })");
+      if (!r.ok || puts !== 1) falla("Con forzar no publica: " + JSON.stringify(r));
+      if (w.eval("catalogoMasNuevo") !== null || /más nuevo/.test(d.getElementById("admin-aviso").textContent)) falla("Después de publicar sigue el aviso del catálogo más nuevo");
+      // Recién publicado por este dispositivo: GitHub ya lo tiene igual, se publica sin preguntar
+      publicado = { actualizado: w.eval("lsGet(SHARED_KEY)"), total: 1, productos: [{}] };
+      r = await w.eval("publishCatalog()");
+      if (!r.ok || puts !== 2) falla("Pregunta por un catálogo que publicó este mismo dispositivo: " + JSON.stringify(r));
+      // Sin la API, la página puede estar atrasada: una copia más vieja no frena
+      apiAnda = false;
+      publicado = { actualizado: "2020-01-01T00:00:00.000Z", total: 1, productos: [{}] };
+      r = await w.eval("publishCatalog()");
+      if (!r.ok || puts !== 3) falla("Una copia atrasada de la página frena la publicación: " + JSON.stringify(r));
+      // Al abrir la app: avisa si lo publicado es más nuevo, y traerlo lo saca
+      publicado = { actualizado: "2099-01-01T00:00:00.000Z", total: 3, productos: [{ codigo_barras: "1" }, { codigo_barras: "2" }, { codigo_barras: "3" }] };
+      const copia = w.eval("JSON.stringify(products)");
+      await w.eval("revisarCatalogoMasNuevo()");
+      if (!w.eval("catalogoMasNuevo") || w.eval("catalogoMasNuevo.total") !== 3) falla("Al abrir no detecta el catálogo publicado más nuevo");
+      w.eval("applySharedCatalog(" + JSON.stringify(publicado) + ")");
+      if (w.eval("catalogoMasNuevo") !== null) falla("Después de traer el catálogo sigue el aviso");
+      w.eval(`products = ${copia}.map((p) => ({ ...PRODUCT_SHAPE, ...p })); saveProducts(products)`);
+    } catch (e) {
+      falla("Falló la prueba del catálogo publicado desde otro lado: " + e.message);
+    } finally {
+      w.fetch = fetchReal;
+      w.eval('lsRemove("verificador_gh_token_v1"); catalogoMasNuevo = null; renderAvisoAdmin()');
     }
   }
 

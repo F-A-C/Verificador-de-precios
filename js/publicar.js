@@ -90,17 +90,77 @@
       return "espera";
     }
 
-    /** Sube catalogo.json al repositorio. Devuelve { ok, msg }. */
-    async function publishCatalog() {
+    // ----- Catálogo publicado desde otro lado -----
+    // Este dispositivo recuerda la fecha del último catálogo que publicó o trajo (SHARED_KEY). Si el publicado
+    // tiene otra fecha, lo publicó otro dispositivo (o se cargó directo en GitHub): publicar encima lo borraría.
+    /** El catálogo publicado en este momento, leído de GitHub sin la demora de la página. { data, exacto } */
+    async function catalogoPublicadoAhora(headers) {
+      try {
+        const r = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_PATH}?ref=${GH_BRANCH}&t=${Date.now()}`, {
+          headers: { ...headers, Accept: "application/vnd.github.raw+json" },
+          cache: "no-store"
+        });
+        if (r.status === 404) return { data: null, exacto: true };
+        if (r.ok) {
+          const data = await r.json();
+          if (data && data.actualizado) return { data, exacto: true };
+        }
+      } catch {}
+      // Sin GitHub: la página (puede tener hasta 10 minutos de demora, por eso solo cuenta si es más nuevo)
+      return { data: await fetchSharedCatalog(true), exacto: false };
+    }
+    /** ¿El catálogo publicado es de una publicación que este dispositivo no conoce? */
+    function esOtraPublicacion(data, exacto) {
+      if (!data || !data.actualizado) return false;
+      const conocido = lsGet(SHARED_KEY);
+      if (!conocido) return true;
+      return exacto ? String(data.actualizado) !== conocido : String(data.actualizado) > conocido;
+    }
+    function anotarCatalogoMasNuevo(data) {
+      catalogoMasNuevo = data ? { actualizado: data.actualizado, total: Array.isArray(data.productos) ? data.productos.length : Number(data.total) || 0 } : null;
+      renderAvisoAdmin();
+    }
+    /** Al abrir la app (y al volver a ella): avisa si hay un catálogo publicado más nuevo que el de este dispositivo. */
+    let ultimaRevisionMasNuevo = 0;
+    async function revisarCatalogoMasNuevo() {
+      if (!isAdmin || !PUBLICA) return;
+      ultimaRevisionMasNuevo = Date.now();
+      const data = await fetchSharedCatalog();
+      if (data) anotarCatalogoMasNuevo(esOtraPublicacion(data, false) ? data : null);
+    }
+    function textoCatalogoMasNuevo(m) {
+      return `Hay un catálogo publicado más nuevo que el de este dispositivo (${formatPublishedDate(m.actualizado)}, ${m.total} productos), publicado desde otro lado.`;
+    }
+
+    /**
+     * Sube catalogo.json al repositorio. Devuelve { ok, msg } (y masNuevo si había un catálogo publicado
+     * desde otro lado: en ese caso no publica, salvo con { forzar: true }).
+     */
+    async function publishCatalog(opciones = {}) {
       const token = getGhToken();
       if (!token) return { ok: false, msg: "Falta la clave de GitHub." };
       if (!products.length) return { ok: false, msg: "No hay productos para publicar." };
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+      };
+
+      const remoto = await catalogoPublicadoAhora(headers);
+      if (!opciones.forzar && esOtraPublicacion(remoto.data, remoto.exacto)) {
+        anotarCatalogoMasNuevo(remoto.data);
+        return {
+          ok: false,
+          masNuevo: catalogoMasNuevo,
+          msg: `${textoCatalogoMasNuevo(catalogoMasNuevo)} Si publicás este, se pierde lo de esa publicación. Tocá "Traer catálogo publicado" y después volvé a cargar tus cambios.`
+        };
+      }
 
       const payload = buildSharedPayload(products);
       const pinPropio = lsGet(PIN_PROPIO_KEY);
       if (pinPropio === null) {
         // Este dispositivo no cambió el PIN: se mantiene el que ya está publicado
-        const publicado = await fetchSharedCatalog(true);
+        const publicado = remoto.data;
         if (publicado && publicado.admin_pin) payload.admin_pin = publicado.admin_pin;
       } else if (pinPropio !== "no") {
         const pin = leerJson(PIN_PROPIO_KEY, null);
@@ -108,11 +168,6 @@
       }
       const content = toBase64Utf8(JSON.stringify(payload));
       const base = `https://api.github.com/repos/${GH_REPO}/contents`;
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28"
-      };
 
       try {
         for (let intento = 0; intento < 2; intento++) {
@@ -135,6 +190,7 @@
           if (put.ok) {
             lsRemove(DIRTY_KEY);
             lsSet(SHARED_KEY, payload.actualizado);
+            anotarCatalogoMasNuevo(null);
             lsSet(PUB_PEND_KEY, JSON.stringify({ a: payload.actualizado, t: Date.now() }));
             clearTimeout(revisionTimer);
             revisionTimer = setTimeout(revisarPublicacion, 60000);
@@ -172,6 +228,7 @@
       saveProducts(products);
       lsSet(SHARED_KEY, data.actualizado);
       lsRemove(DIRTY_KEY);
+      if (isAdmin) anotarCatalogoMasNuevo(null);
       renderCatalogTable();
       renderQuickSamples();
     }
@@ -438,7 +495,11 @@
     btnPublish.addEventListener("click", async () => {
       publishFeedback.textContent = "Publicando...";
       btnPublish.disabled = true;
-      const r = await publishCatalog();
+      let r = await publishCatalog();
+      if (r.masNuevo && window.confirm(`${textoCatalogoMasNuevo(r.masNuevo)}\n\nSi publicás el de este dispositivo, se pierde lo de esa publicación.\n\n¿Publicar igual y reemplazarlo?`)) {
+        publishFeedback.textContent = "Publicando...";
+        r = await publishCatalog({ forzar: true });
+      }
       refreshPublishUI();
       publishFeedback.innerHTML = r.ok
         ? `<strong class="text-emerald-700">✓ ${escapeHtml(r.msg)}</strong>`

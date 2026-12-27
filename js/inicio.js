@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 64, t: "No se pierden cambios al publicar", items: [], admin: ["Si el catálogo se publicó desde otro lado (otro celular o una carga directa), el aviso de arriba te lo dice al abrir la app. Tocándolo lo traés.", "Antes de publicar, la app se fija en GitHub si lo publicado es más nuevo que lo de este dispositivo. Si es así, no publica solo: te avisa para que lo traigas primero, o te pregunta si querés reemplazarlo igual."] },
       { v: 63, t: "Las ofertas también actualizan el precio regular", items: [], admin: ["Al cargar el Excel de ofertas (\"Cargar Ofertas\"), si un producto trae otro precio regular, también se cambia en el catálogo, en todos los códigos de barras del artículo. Te muestra cuáles cambiaron y quedan en \"Cambios de precio del turno\" y en el historial de precios."] },
       { v: 62, t: "Listas ordenadas y etiquetas de góndola", items: ["La lista de faltantes se puede ordenar de la A a la Z o de la Z a la A."], admin: ["Nuevo: etiquetas de góndola con código de barras (21 por hoja A4), para bajar en PDF o Excel. \"Falta en góndola\" manda el producto solo: si tiene oferta va a Carteles, si no a Etiquetas de góndola.", "Los carteles también se bajan en PDF (para imprimir desde cualquier lado o mandar por WhatsApp) y en Excel.", "Nuevo en Administrar: \"Cambios de precio del turno\". Junta todos los cambios de precio del día: lo que subió (cambiarlo ya en la góndola) y lo que bajó, con buscador, sector, casilla de listo, Excel, y botones para pasarlos a carteles o etiquetas.", "\"Actualizar precios del día\" también acepta el Padrón de Artículos Simplificado: reconoce sus columnas por el encabezado.", "Nuevo en Administrar: \"Base maestra de artículos\". Agrega los códigos de barras alternativos (cod1, cod2) con el precio de su artículo, así el producto aparece con cualquiera de sus códigos. Los artículos sin precio no se agregan, salvo que lo marques.", "Ideas tomadas de la copia de la app de un compañero."] },
       { v: 61, t: "Carteles más prolijos", items: [], admin: ["En los carteles el precio queda centrado en su recuadro: los de precio regular ya no dejan medio cartel en blanco abajo."] },
@@ -141,7 +142,14 @@
     document.getElementById("btn-show-retirar").addEventListener("click", mostrarARetirar);
     document.getElementById("admin-aviso").addEventListener("click", (e) => {
       const d = document.getElementById("admin-aviso").dataset;
-      const ir = e.target.closest && e.target.closest("[data-ir]") ? e.target.closest("[data-ir]").dataset.ir : Number(d.hoy) > 0 ? "hoy" : Number(d.manana) > 0 ? "manana" : "";
+      const ir = e.target.closest && e.target.closest("[data-ir]") ? e.target.closest("[data-ir]").dataset.ir : d.traer === "1" ? "traer" : Number(d.hoy) > 0 ? "hoy" : Number(d.manana) > 0 ? "manana" : "";
+      if (ir === "traer") {
+        const s = seccionesAdmin.find((x) => x.cuerpo.contains(btnPull));
+        if (s) abrirSeccionAdmin(s.seccion);
+        btnPull.scrollIntoView({ behavior: "smooth", block: "center" });
+        btnPull.click();
+        return;
+      }
       const id = ir === "hoy" ? "btn-show-today" : ir === "manana" ? "btn-show-tomorrow" : Number(d.retirar) > 0 ? "btn-show-retirar" : Number(d.empiezan) > 0 ? "btn-show-empiezan" : d.copia === "1" ? "btn-backup" : "";
       if (!id) return;
       const btn = document.getElementById(id);
@@ -553,7 +561,13 @@
     document.getElementById("share-link").textContent = window.location.origin + window.location.pathname;
     autoPublishBox.checked = lsGet(AUTO_KEY) !== "0";
     refreshPublishUI();
-    if (isAdmin) revisarPublicacion();
+    if (isAdmin) {
+      revisarPublicacion();
+      revisarCatalogoMasNuevo();
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && Date.now() - ultimaRevisionMasNuevo > 5 * 60000) revisarCatalogoMasNuevo();
+      });
+    }
     if (pedirPinAlIniciar) pedirPinAdmin();
     if (!isAdmin) {
       // Los demás dispositivos solo consultan: no ven la pestaña de gestión

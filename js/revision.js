@@ -214,11 +214,13 @@
         partes.push({ texto, ir });
         msg += (msg ? " " : "") + texto;
       };
-      if (!PUBLICA) msg = "";
+      if (!PUBLICA || catalogoMasNuevo) msg = ""; // con un catálogo publicado más nuevo, el aviso es ese (abajo)
       else if (isDirty()) msg = "Hay cambios sin publicar: los demás celulares siguen viendo el catálogo anterior.";
       else if (lsGet(PUB_FALLO_KEY)) msg = "La última publicación no llegó a la página (falló GitHub): publicá de nuevo el catálogo.";
       else if (dias === null) msg = "Todavía no se publicó el catálogo compartido.";
       else if (dias >= DIAS_AVISO_ADMIN) msg = `Hace ${dias} días que no se publica el catálogo. Revisá que los precios y las ofertas estén al día.`;
+      if (PUBLICA && catalogoMasNuevo) conLista(`${textoCatalogoMasNuevo(catalogoMasNuevo)} Tocá acá para traerlo antes de cargar o publicar.`, "traer");
+      box.dataset.traer = catalogoMasNuevo ? "1" : "0";
       const vHoy = ofertasVencenHoy(products).length;
       const vManana = ofertasVencenManana(products).length;
       if (vHoy) conLista(`${vHoy} ${vHoy === 1 ? "oferta vence" : "ofertas vencen"} HOY: tocá acá para ${vHoy === 1 ? "verla" : "verlas"} y retirar los carteles al cierre.`, "hoy");
