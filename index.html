@@ -549,7 +549,7 @@
           <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar solo las ofertas</h2>
           <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
             Excel con las 4 hojas de ofertas: <strong>mensual</strong>, <strong>destacado</strong> y <strong>pdp</strong> (13 columnas cada una) y <strong>combo</strong> (10 columnas).
-            Solo se cargan las ofertas: <strong>no se cambian los precios regulares ni los demás datos</strong> de los productos que ya están cargados.
+            Se cargan las ofertas y, si el archivo trae otro <strong>precio regular</strong>, también se actualiza (en todos los códigos de barras del artículo). <strong>No se cambian los nombres ni los demás datos</strong> de los productos que ya están cargados.
           </p>
         </div>
 
@@ -815,7 +815,7 @@
 
   <script>
     // Versión de la app: subila cada vez que se publica un cambio (los celulares la leen de este archivo para avisar)
-    const APP_VERSION = "62";
+    const APP_VERSION = "63";
   </script>
   <!-- Programa: cada archivo es una parte (ver README) -->
   <script src="js/datos.js"></script>
