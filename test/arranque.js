@@ -832,6 +832,44 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
   }
 
+  // Stock: a mano, desde un Excel y en la copia de seguridad (solo administrador)
+  if (!w.eval("isAdmin")) {
+    if (!d.getElementById("stock-box").classList.contains("hidden")) falla("El usuario común ve la lista de stock");
+  } else {
+    try {
+      const copia = w.eval("JSON.stringify(products)");
+      w.eval(`localStorage.removeItem(STOCK_KEY); products = [
+        { ...PRODUCT_SHAPE, codigo_interno: "9901", codigo_barras: "7790895640490", nombre: "STOCK A DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_interno: "009901", codigo_barras: "7790895640506", nombre: "STOCK A OTRO CODIGO", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_interno: "9902", codigo_barras: "7798142850074", nombre: "STOCK B DE PRUEBA", precio_regular: 100 },
+        { ...PRODUCT_SHAPE, codigo_interno: "", codigo_barras: "123456", nombre: "STOCK SIN INTERNO", precio_regular: 100 }
+      ]`);
+      if (w.eval('stockPoner(products[0], "-1")') === "" || w.eval('stockPoner(products[0], "")') === "") falla("El stock acepta una cantidad vacía o negativa");
+      if (w.eval('stockPoner(products[0], "12")') !== "") falla("No se guarda el stock");
+      if (w.eval("stockDe(products[1])?.q") !== 12) falla("El stock no es del artículo (otro código de barras, mismo código interno)");
+      w.eval('stockPoner(products[3], 0)');
+      if (w.eval("stockDe(products[3])?.q") !== 0 || w.eval("stockDe(products[2])") !== null) falla("El stock de un producto sin código interno se mezcla con otro");
+      if (!/1 sin stock/.test(d.getElementById("stock-alerta").textContent) || d.querySelector('[data-stock-filtro="sin"] span').textContent !== "1") falla("La lista de stock no marca el que está sin stock");
+      const st = w.eval(`stockCargarFilas([["Reporte de stock"], ["Codigo Interno", "Descripcion", "Existencia"], ["9902", "B", 5], ["0009901", "A", "7,5"], ["8888", "NO ESTA", 3], ["", "", ""]])`);
+      if (!st || st.cargados !== 2 || st.noEncontrados.length !== 1 || w.eval("stockDe(products[2])?.q") !== 5 || w.eval("stockDe(products[0])?.q") !== 7.5) falla("El Excel de stock se cargó mal: " + JSON.stringify(st));
+      const st2 = w.eval(`stockCargarFilas([["Codigo de barras", "Stock"], ["7798142850074", 9]])`);
+      if (!st2 || st2.cargados !== 1 || w.eval("stockDe(products[2])?.q") !== 9) falla("El Excel de stock por código de barras se cargó mal");
+      if (w.eval(`stockCargarFilas([["Codigo", "Precio"], ["9902", 5]])`) !== null) falla("Un Excel sin columna de stock se toma como stock");
+      const copiaSeg = JSON.parse(w.eval("textoCopiaSeguridad()"));
+      if (!copiaSeg.stock || copiaSeg.stock["9902"]?.q !== 9) falla("La copia de seguridad no incluye el stock");
+      w.eval("localStorage.removeItem(STOCK_KEY)");
+      w.eval(`restaurarCopia(${JSON.stringify(JSON.stringify(copiaSeg))})`);
+      if (w.eval("stockDe(products[2])?.q") !== 9) falla("Restaurar la copia no recupera el stock");
+      // Tarjeta del producto: botón de stock con lo cargado
+      w.eval('renderResultCard("7798142850074", { raw: "7798142850074", lookup: "7798142850074", stripped: false })');
+      const ya = d.getElementById("stock-ya");
+      if (!d.getElementById("btn-stock") || !/Stock: 9 unidades/.test(ya ? ya.textContent : "")) falla("La tarjeta del producto no muestra el stock cargado");
+      w.eval(`localStorage.removeItem(STOCK_KEY); products = ${copia}.map((p) => ({ ...PRODUCT_SHAPE, ...p })); saveProducts(products); stockRender()`);
+    } catch (e) {
+      falla("Falló la prueba del stock: " + e.message);
+    }
+  }
+
   // Etiquetas de balanza (códigos reales de una balanza Kretz)
   try {
     const copia = w.eval("JSON.stringify(products)");

@@ -215,6 +215,7 @@
         resultCard.appendChild(fb);
         resultCard.appendChild(dest);
         if (isAdmin) resultCard.appendChild(vencBoton(hit.product));
+        if (isAdmin) resultCard.appendChild(stockBoton(hit.product));
       }
       if (hit && isAdmin) {
         const hp = historialDeProducto(hit.product);

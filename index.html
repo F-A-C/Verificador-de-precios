@@ -228,6 +228,21 @@
           </div>
         </details>
 
+        <details id="stock-box" class="hidden oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <summary class="cursor-pointer text-sm font-bold text-slate-700">📦 Stock <span id="stock-cuenta" class="text-slate-500 font-semibold">(0)</span> <span id="stock-alerta" class="hidden ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700"></span></summary>
+          <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "📦 Stock" y poné cuántas unidades hay, o cargalo desde un Excel en Excel y Gestión. Queda guardado solo en este dispositivo.</p>
+          <div class="mt-2 grid grid-cols-3 gap-2">
+            <button type="button" data-stock-filtro="todos" class="rounded-xl border border-slate-200 bg-white p-2 text-center cursor-pointer"><span class="block text-lg font-black text-slate-800">0</span><span class="block text-[11px] font-bold text-slate-600">Todos</span></button>
+            <button type="button" data-stock-filtro="sin" class="rounded-xl border border-rose-200 bg-rose-50 p-2 text-center cursor-pointer"><span class="block text-lg font-black text-rose-700">0</span><span class="block text-[11px] font-bold text-rose-800">Sin stock</span></button>
+            <button type="button" data-stock-filtro="poco" class="rounded-xl border border-amber-200 bg-amber-50 p-2 text-center cursor-pointer"><span class="block text-lg font-black text-amber-700">0</span><span class="block text-[11px] font-bold text-amber-800">Poco (3 o menos)</span></button>
+          </div>
+          <div id="stock-lista" class="mt-2 text-xs sm:text-sm max-h-96 overflow-auto"></div>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button id="stock-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar Excel</button>
+            <button id="stock-vaciar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Vaciar lista</button>
+          </div>
+        </details>
+
         <div class="flex flex-wrap gap-2 oculto-cliente">
           <button id="btn-cuenta" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🧾 Cuenta rápida</button>
           <button id="btn-carteles" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">🖨 Imprimir carteles</button>
@@ -623,6 +638,24 @@
       </section>
 
       <!-- Padrón de artículos: sector, razón social y código de proveedor -->
+      <!-- Stock desde un Excel -->
+      <section id="stock-carga-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar stock</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Excel con una columna de <strong>código interno</strong> o de <strong>código de barras</strong> y una de <strong>stock</strong> (también sirve "existencia", "saldo" o "cantidad").
+            Pone el stock de esos productos; los demás quedan como estaban. Queda guardado solo en este dispositivo.
+          </p>
+        </div>
+        <input
+          id="stock-file-input"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer"
+        />
+        <div id="stock-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">Listo para cargar el stock.</div>
+      </section>
+
       <section id="padron-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
         <div>
           <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar padrón de artículos</h2>
@@ -815,7 +848,7 @@
 
   <script>
     // Versión de la app: subila cada vez que se publica un cambio (los celulares la leen de este archivo para avisar)
-    const APP_VERSION = "64";
+    const APP_VERSION = "65";
   </script>
   <!-- Programa: cada archivo es una parte (ver README) -->
   <script src="js/datos.js"></script>
@@ -823,6 +856,7 @@
   <script src="js/catalogo.js"></script>
   <script src="js/listas.js"></script>
   <script src="js/vencimientos-admin.js"></script>
+  <script src="js/stock.js"></script>
   <script src="js/revision.js"></script>
   <script src="js/cuenta.js"></script>
   <script src="js/gondola.js"></script>

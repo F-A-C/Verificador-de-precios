@@ -45,6 +45,7 @@
       pon("faltantes", "faltantes-lista", "before", faltantesRender);
       pon("carteles", "carteles-list", "before", cartelesRender);
       pon("gondola", "gondola-list", "before", gondolaRender);
+      pon("stock", "stock-lista", "before", stockRender);
       pon("catalogo", "catalog-nota", "after", renderCatalogTable);
     }
 

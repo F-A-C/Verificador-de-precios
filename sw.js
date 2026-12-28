@@ -1,7 +1,7 @@
 // Service worker: deja la app y sus librerías guardadas para usarla sin conexión.
 // Al cambiar archivos, subí el número de VERSION para que los celulares actualicen la copia.
 // Si agregás un archivo a js/, sumalo a ARCHIVOS (npm test avisa si falta).
-const VERSION = "v13";
+const VERSION = "v14";
 const CACHE = `verificador-precios-${VERSION}`;
 
 const ARCHIVOS = [
@@ -16,6 +16,7 @@ const ARCHIVOS = [
   "js/catalogo.js",
   "js/listas.js",
   "js/vencimientos-admin.js",
+  "js/stock.js",
   "js/revision.js",
   "js/cuenta.js",
   "js/gondola.js",

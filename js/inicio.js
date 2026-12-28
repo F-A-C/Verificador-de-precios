@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 65, t: "Stock de los productos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📦 Stock\" y poné cuántas unidades hay (con − y + para ajustar).", "En \"📦 Stock\" (pestaña Escáner y Precios) ves la lista con los que están sin stock y con poco stock (3 o menos), y la bajás en Excel.", "En Excel y Gestión, \"Cargar stock\": subís un Excel con código interno o de barras y stock, y se carga todo junto.", "El stock queda guardado en este dispositivo y entra en la copia de seguridad."] },
       { v: 64, t: "No se pierden cambios al publicar", items: [], admin: ["Si el catálogo se publicó desde otro lado (otro celular o una carga directa), el aviso de arriba te lo dice al abrir la app. Tocándolo lo traés.", "Antes de publicar, la app se fija en GitHub si lo publicado es más nuevo que lo de este dispositivo. Si es así, no publica solo: te avisa para que lo traigas primero, o te pregunta si querés reemplazarlo igual."] },
       { v: 63, t: "Las ofertas también actualizan el precio regular", items: [], admin: ["Al cargar el Excel de ofertas (\"Cargar Ofertas\"), si un producto trae otro precio regular, también se cambia en el catálogo, en todos los códigos de barras del artículo. Te muestra cuáles cambiaron y quedan en \"Cambios de precio del turno\" y en el historial de precios."] },
       { v: 62, t: "Listas ordenadas y etiquetas de góndola", items: ["La lista de faltantes se puede ordenar de la A a la Z o de la Z a la A."], admin: ["Nuevo: etiquetas de góndola con código de barras (21 por hoja A4), para bajar en PDF o Excel. \"Falta en góndola\" manda el producto solo: si tiene oferta va a Carteles, si no a Etiquetas de góndola.", "Los carteles también se bajan en PDF (para imprimir desde cualquier lado o mandar por WhatsApp) y en Excel.", "Nuevo en Administrar: \"Cambios de precio del turno\". Junta todos los cambios de precio del día: lo que subió (cambiarlo ya en la góndola) y lo que bajó, con buscador, sector, casilla de listo, Excel, y botones para pasarlos a carteles o etiquetas.", "\"Actualizar precios del día\" también acepta el Padrón de Artículos Simplificado: reconoce sus columnas por el encabezado.", "Nuevo en Administrar: \"Base maestra de artículos\". Agrega los códigos de barras alternativos (cod1, cod2) con el precio de su artículo, así el producto aparece con cualquiera de sus códigos. Los artículos sin precio no se agregan, salvo que lo marques.", "Ideas tomadas de la copia de la app de un compañero."] },
@@ -254,6 +255,50 @@
     });
     gondolaRender();
     ordenInit();
+    // ----- Stock -----
+    document.querySelectorAll("[data-stock-filtro]").forEach((b) =>
+      b.addEventListener("click", () => {
+        stockFiltro = b.dataset.stockFiltro;
+        stockRender();
+      })
+    );
+    document.getElementById("stock-xlsx").addEventListener("click", stockExcel);
+    document.getElementById("stock-vaciar").addEventListener("click", () => {
+      if (Object.keys(stockLeer()).length && !window.confirm("¿Vaciar toda la lista de stock?")) return;
+      lsRemove(STOCK_KEY);
+      stockRender();
+    });
+    document.getElementById("stock-file-input").addEventListener("change", async (e) => {
+      const input = e.target;
+      const file = input.files?.[0];
+      if (!file) return;
+      const fb = document.getElementById("stock-feedback");
+      if (!(await cargarXLSX())) {
+        fb.textContent = "No se pudo cargar el lector de Excel. Revisá la conexión y probá de nuevo.";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const wb = window.XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
+          const filas = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: true });
+          const st = stockCargarFilas(filas);
+          fb.innerHTML = !st
+            ? '<strong class="text-rose-700">No se encontraron los encabezados.</strong> La primera hoja tiene que tener una columna "Código interno" o "Código de barras" y una "Stock" (o "Existencia", "Saldo", "Cantidad").'
+            : `<strong>Stock cargado (${escapeHtml(file.name)}):</strong> ${st.articulos} ${st.articulos === 1 ? "artículo" : "artículos"} (${st.cargados} de ${st.leidos} filas; si un artículo aparece varias veces, queda la última).${
+                st.noEncontrados.length ? `<br/>• ${st.noEncontrados.length} códigos no están en el catálogo: ${escapeHtml(st.noEncontrados.slice(0, 5).join(", "))}${st.noEncontrados.length > 5 ? "…" : ""}` : ""
+              }<br/>Lo ves en 📦 Stock (pestaña Escáner y Precios).`;
+        } catch (err) {
+          console.error("Error leyendo el Excel de stock:", err);
+          fb.textContent = "Error al leer el archivo. Verificá que sea un Excel.";
+        } finally {
+          input.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+    stockRender();
+
     // ----- Cambios de precio del turno -----
     document.querySelectorAll("[data-turno]").forEach((b) =>
       b.addEventListener("click", () => {

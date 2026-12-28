@@ -174,7 +174,7 @@
     }
     /** Copia de seguridad: todo el catálogo de este dispositivo en un archivo. */
     function textoCopiaSeguridad() {
-      return JSON.stringify({ tipo: "copia_catalogo", fecha: new Date().toISOString(), productos: products, historial: historialPreciosLeer() });
+      return JSON.stringify({ tipo: "copia_catalogo", fecha: new Date().toISOString(), productos: products, historial: historialPreciosLeer(), stock: stockLeer() });
     }
     function restaurarCopia(texto) {
       let data;
@@ -192,6 +192,8 @@
       const guardado = saveProducts(products);
       confirmarRespaldo(copia, "restaurar una copia de seguridad");
       if (data && !Array.isArray(data) && Array.isArray(data.historial)) lsSet(HISTPRECIOS_KEY, JSON.stringify(data.historial.slice(-HISTPRECIOS_MAX)));
+      if (data && data.stock && typeof data.stock === "object" && !Array.isArray(data.stock)) stockGuardar(data.stock);
+      stockRender();
       renderCatalogTable();
       renderQuickSamples();
       renderSummary();
