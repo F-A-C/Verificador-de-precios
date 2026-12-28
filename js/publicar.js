@@ -27,15 +27,89 @@
       return btoa(bin);
     }
 
-    /** Arma el contenido a publicar. No incluye el código de proveedor ni la razón social. */
-    function buildSharedPayload(list) {
+    /**
+     * Arma el contenido PÚBLICO (lo que usan los clientes): códigos, nombre, sector, precio y oferta.
+     * Sin proveedor, razón social ni origen: eso va solo al repositorio privado.
+     */
+    function buildSharedPayload(list, actualizado = new Date().toISOString()) {
       const productos = list.map((p) => {
         const c = compactProduct(p);
         delete c.codigo_proveedor;
         delete c.razon_social;
+        delete c.origen;
         return c;
       });
-      return { version: 1, actualizado: new Date().toISOString(), total: productos.length, productos };
+      return { version: 1, actualizado, total: productos.length, productos };
+    }
+    /** Contenido PRIVADO: todo completo (productos con proveedor, stock, vencimientos, faltantes e historial). */
+    function buildDatosCompletos(list, actualizado) {
+      const productos = list.map(compactProduct);
+      return {
+        version: 1,
+        tipo: "datos_completos",
+        actualizado,
+        total: productos.length,
+        productos,
+        stock: stockLeer(),
+        vencimientos: vencLeer(),
+        faltantes: faltantesLeer(),
+        historial: historialPreciosLeer()
+      };
+    }
+    /** Pone en este dispositivo los datos completos traídos del repositorio privado. */
+    function aplicarDatosCompletos(data) {
+      products = data.productos.map((p) => ({ ...PRODUCT_SHAPE, ...p }));
+      saveProducts(products);
+      lsSet(STOCK_KEY, JSON.stringify(data.stock && typeof data.stock === "object" && !Array.isArray(data.stock) ? data.stock : {}));
+      lsSet(VENC_KEY, JSON.stringify(Array.isArray(data.vencimientos) ? data.vencimientos : []));
+      lsSet(FALTANTES_KEY, JSON.stringify(Array.isArray(data.faltantes) ? data.faltantes : []));
+      if (Array.isArray(data.historial)) lsSet(HISTPRECIOS_KEY, JSON.stringify(data.historial.slice(-HISTPRECIOS_MAX)));
+      lsSet(SHARED_KEY, data.actualizado);
+      lsRemove(DIRTY_KEY);
+      if (isAdmin) anotarCatalogoMasNuevo(null);
+      renderCatalogTable();
+      renderQuickSamples();
+      stockRender();
+      vencRender();
+      faltantesRender();
+    }
+    /** Lee un archivo de un repositorio con la clave (sin la demora de la página). { estado: "ok"|"no-existe"|"sin-acceso"|"error", data } */
+    async function leerArchivoGitHub(repo, path, headers) {
+      try {
+        const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=${GH_BRANCH}&t=${Date.now()}`, {
+          headers: { ...headers, Accept: "application/vnd.github.raw+json" },
+          cache: "no-store"
+        });
+        if (r.ok) {
+          const data = await r.json();
+          return data && data.actualizado ? { estado: "ok", data } : { estado: "error", data: null };
+        }
+        // 404: no existe el archivo, o la clave no tiene acceso al repositorio (GitHub no distingue los privados)
+        if (r.status === 404) return { estado: "no-existe", data: null };
+        return { estado: r.status === 401 || r.status === 403 ? "sin-acceso" : "error", data: null, status: r.status };
+      } catch {
+        return { estado: "error", data: null };
+      }
+    }
+    /** Sube (crea o reemplaza) un archivo. Devuelve { ok, status }. */
+    async function subirArchivoGitHub(repo, path, content, mensaje, headers) {
+      const base = `https://api.github.com/repos/${repo}/contents`;
+      for (let intento = 0; intento < 2; intento++) {
+        // Se lista la carpeta raíz para obtener el "sha" del archivo actual (sirve aunque el archivo sea grande).
+        // Un repositorio recién creado y vacío responde 404: entonces se crea el archivo.
+        const lista = await fetch(`${base}/?ref=${GH_BRANCH}&t=${Date.now()}`, { headers, cache: "no-store" });
+        if (!lista.ok && lista.status !== 404) return { ok: false, status: lista.status };
+        const archivos = lista.ok ? await lista.json() : [];
+        const actual = Array.isArray(archivos) ? archivos.find((f) => f.name === path) : null;
+        const put = await fetch(`${base}/${path}`, {
+          method: "PUT",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ message: mensaje, content, branch: GH_BRANCH, ...(actual ? { sha: actual.sha } : {}) })
+        });
+        if (put.ok) return { ok: true, status: put.status };
+        if (put.status !== 409 && put.status !== 422) return { ok: false, status: put.status };
+      }
+      return { ok: false, status: 409 };
     }
 
     function ghErrorMessage(status) {
@@ -95,6 +169,11 @@
     // tiene otra fecha, lo publicó otro dispositivo (o se cargó directo en GitHub): publicar encima lo borraría.
     /** El catálogo publicado en este momento, leído de GitHub sin la demora de la página. { data, exacto } */
     async function catalogoPublicadoAhora(headers) {
+      // Primero el privado (tiene lo mismo y más); si no está o no hay acceso, el público
+      if (repoPrivado()) {
+        const priv = await leerArchivoGitHub(repoPrivado(), GH_PATH_PRIVADO, headers);
+        if (priv.estado === "ok") return { data: priv.data, exacto: true };
+      }
       try {
         const r = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_PATH}?ref=${GH_BRANCH}&t=${Date.now()}`, {
           headers: { ...headers, Accept: "application/vnd.github.raw+json" },
@@ -156,7 +235,8 @@
         };
       }
 
-      const payload = buildSharedPayload(products);
+      const actualizado = new Date().toISOString();
+      const payload = buildSharedPayload(products, actualizado);
       const pinPropio = lsGet(PIN_PROPIO_KEY);
       if (pinPropio === null) {
         // Este dispositivo no cambió el PIN: se mantiene el que ya está publicado
@@ -166,40 +246,30 @@
         const pin = leerJson(PIN_PROPIO_KEY, null);
         if (pin && pin.h) payload.admin_pin = pin;
       }
-      const content = toBase64Utf8(JSON.stringify(payload));
-      const base = `https://api.github.com/repos/${GH_REPO}/contents`;
-
       try {
-        for (let intento = 0; intento < 2; intento++) {
-          // Se lista la carpeta raíz para obtener el "sha" del archivo actual (sirve aunque el archivo sea grande)
-          const lista = await fetch(`${base}/?ref=${GH_BRANCH}&t=${Date.now()}`, { headers, cache: "no-store" });
-          if (!lista.ok) return { ok: false, msg: ghErrorMessage(lista.status) };
-          const archivos = await lista.json();
-          const actual = Array.isArray(archivos) ? archivos.find((f) => f.name === GH_PATH) : null;
-
-          const put = await fetch(`${base}/${GH_PATH}`, {
-            method: "PUT",
-            headers: { ...headers, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              message: `Actualizar catálogo (${payload.total} productos)`,
-              content,
-              branch: GH_BRANCH,
-              ...(actual ? { sha: actual.sha } : {})
-            })
-          });
-          if (put.ok) {
-            lsRemove(DIRTY_KEY);
-            lsSet(SHARED_KEY, payload.actualizado);
-            anotarCatalogoMasNuevo(null);
-            lsSet(PUB_PEND_KEY, JSON.stringify({ a: payload.actualizado, t: Date.now() }));
-            clearTimeout(revisionTimer);
-            revisionTimer = setTimeout(revisarPublicacion, 60000);
-            mostrarRevisionPublicacion("espera");
-            return { ok: true, msg: `Catálogo publicado: ${payload.total} productos. Los demás lo verán en unos minutos (hasta 10).` };
-          }
-          if (put.status !== 409 && put.status !== 422) return { ok: false, msg: ghErrorMessage(put.status) };
+        // 1) Los datos completos, al repositorio privado (si falla, se publica igual lo de los clientes y se avisa)
+        let avisoPrivado = "";
+        const privado = repoPrivado();
+        if (privado) {
+          const completo = buildDatosCompletos(products, actualizado);
+          const rp = await subirArchivoGitHub(privado, GH_PATH_PRIVADO, toBase64Utf8(JSON.stringify(completo)), `Datos completos (${completo.total} productos)`, headers);
+          avisoPrivado = rp.ok
+            ? ` Los datos completos (stock, proveedores, vencimientos) quedaron en el repositorio privado.`
+            : ` ⚠ No se guardaron los datos completos en el repositorio privado ${privado}: ${
+                rp.status === 404 || rp.status === 403 ? "no existe o la clave no tiene acceso (Contents: Read and write)." : ghErrorMessage(rp.status)
+              }`;
         }
-        return { ok: false, msg: ghErrorMessage(409) };
+        // 2) Lo de los clientes, al repositorio público
+        const r = await subirArchivoGitHub(GH_REPO, GH_PATH, toBase64Utf8(JSON.stringify(payload)), `Actualizar catálogo (${payload.total} productos)`, headers);
+        if (!r.ok) return { ok: false, msg: ghErrorMessage(r.status) };
+        lsRemove(DIRTY_KEY);
+        lsSet(SHARED_KEY, payload.actualizado);
+        anotarCatalogoMasNuevo(null);
+        lsSet(PUB_PEND_KEY, JSON.stringify({ a: payload.actualizado, t: Date.now() }));
+        clearTimeout(revisionTimer);
+        revisionTimer = setTimeout(revisarPublicacion, 60000);
+        mostrarRevisionPublicacion("espera");
+        return { ok: true, privadoOk: !avisoPrivado.includes("⚠"), msg: `Catálogo publicado: ${payload.total} productos. Los demás lo verán en unos minutos (hasta 10).${avisoPrivado}` };
       } catch (err) {
         console.error("Error publicando el catálogo:", err);
         return { ok: false, msg: "No se pudo conectar con GitHub. Revisá la conexión." };
@@ -502,13 +572,28 @@
       }
       refreshPublishUI();
       publishFeedback.innerHTML = r.ok
-        ? `<strong class="text-emerald-700">✓ ${escapeHtml(r.msg)}</strong>`
+        ? `<strong class="${r.privadoOk === false ? "text-amber-700" : "text-emerald-700"}">✓ ${escapeHtml(r.msg)}</strong>`
         : `<strong class="text-rose-700">⚠ No se publicó:</strong> ${escapeHtml(r.msg)}`;
     });
 
     btnPull.addEventListener("click", async () => {
-      if (!window.confirm("Se reemplazará el catálogo de este dispositivo por el que está publicado. ¿Continuar?")) return;
+      const conPrivado = Boolean(getGhToken() && repoPrivado());
+      if (!window.confirm(conPrivado
+        ? "Se reemplazará lo de este dispositivo (catálogo, stock, vencimientos y faltantes) por lo publicado. ¿Continuar?"
+        : "Se reemplazará el catálogo de este dispositivo por el que está publicado. ¿Continuar?")) return;
       publishFeedback.textContent = "Buscando el catálogo publicado...";
+      const token = getGhToken();
+      let notaPrivado = "";
+      if (token && repoPrivado()) {
+        const priv = await leerArchivoGitHub(repoPrivado(), GH_PATH_PRIVADO, { Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" });
+        if (priv.estado === "ok" && Array.isArray(priv.data.productos)) {
+          aplicarDatosCompletos(priv.data);
+          refreshPublishUI();
+          publishFeedback.innerHTML = `<strong class="text-emerald-700">✓ Datos completos traídos del repositorio privado: ${priv.data.productos.length} productos, ${Object.keys(priv.data.stock || {}).length} con stock, ${(priv.data.vencimientos || []).length} vencimientos (${escapeHtml(formatPublishedDate(priv.data.actualizado))}).</strong>`;
+          return;
+        }
+        notaPrivado = priv.estado === "no-existe" ? " (El repositorio privado todavía no tiene datos o la clave no tiene acceso: se trajo solo lo público, sin stock ni proveedores.)" : " (No se pudo leer el repositorio privado: se trajo solo lo público.)";
+      }
       const data = await fetchSharedCatalog(true);
       if (!data) {
         publishFeedback.textContent = "No hay un catálogo publicado o no se pudo leer.";
@@ -516,7 +601,7 @@
       }
       applySharedCatalog(data);
       refreshPublishUI();
-      publishFeedback.innerHTML = `<strong class="text-emerald-700">✓ Catálogo traído: ${data.productos.length} productos (${escapeHtml(formatPublishedDate(data.actualizado))}).</strong>`;
+      publishFeedback.innerHTML = `<strong class="text-emerald-700">✓ Catálogo traído: ${data.productos.length} productos (${escapeHtml(formatPublishedDate(data.actualizado))}).</strong>${escapeHtml(notaPrivado)}`;
     });
 
     document.getElementById("btn-copy-link").addEventListener("click", async () => {

@@ -1026,7 +1026,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       let apiAnda = true;
       w.eval('lsSet("verificador_gh_token_v1", "clave-de-prueba"); lsSet(SHARED_KEY, "2026-12-26T10:00:00.000Z")');
       w.fetch = async (u, o) => {
-        if (o && o.method === "PUT") { puts++; return { ok: true, status: 201, json: async () => ({}) }; }
+        if (o && o.method === "PUT") { if (String(u).includes("catalogo.json")) puts++; return { ok: true, status: 201, json: async () => ({}) }; }
         if (String(u).startsWith("https://api.github.com") && String(u).includes("contents/catalogo.json")) return apiAnda ? { ok: true, status: 200, json: async () => publicado } : Promise.reject(new Error("sin conexión"));
         if (String(u).includes("catalogo.json")) return { ok: true, status: 200, json: async () => publicado };
         return { ok: true, status: 200, json: async () => [{ name: "catalogo.json", sha: "abc" }] };
@@ -1059,6 +1059,64 @@ async function probar(nombre, hash, esperaAdmin, base) {
     } finally {
       w.fetch = fetchReal;
       w.eval('lsRemove("verificador_gh_token_v1"); catalogoMasNuevo = null; renderAvisoAdmin()');
+    }
+  }
+
+  // Repositorio privado: los datos completos van al privado y al público solo lo de los clientes (GitHub simulado)
+  if (esperaAdmin) {
+    const fetchReal = w.fetch;
+    try {
+      const subidos = {};
+      let privadoAnda = true;
+      const copia = w.eval("JSON.stringify(products)");
+      w.eval(`localStorage.removeItem(STOCK_KEY); localStorage.removeItem(REPO_PRIVADO_KEY); products = [
+        { ...PRODUCT_SHAPE, codigo_interno: "9951", codigo_barras: "7790895640490", nombre: "PRIVADO A", precio_regular: 100, sector: "ALMACEN", origen: "productos", razon_social: "MOLINOS SA", codigo_proveedor: "M-1" }
+      ]; saveProducts(products); stockPoner(products[0], 7); lsSet("verificador_gh_token_v1", "clave-de-prueba"); lsRemove(SHARED_KEY)`);
+      if (w.eval("repoPrivado()") !== "F-A-C/Verificador-datos") falla("El repositorio privado por defecto no es F-A-C/Verificador-datos");
+      if (w.eval("lsGet(DIRTY_KEY)") !== "1") falla("Cargar stock no marca que hay cambios para publicar");
+      w.fetch = async (u, o) => {
+        u = String(u);
+        const repo = u.includes("/Verificador-datos/") ? "privado" : "publico";
+        if (o && o.method === "PUT") {
+          if (repo === "privado" && !privadoAnda) return { ok: false, status: 404, json: async () => ({}) };
+          subidos[repo] = JSON.parse(Buffer.from(JSON.parse(o.body).content, "base64").toString("utf8"));
+          return { ok: true, status: 201, json: async () => ({}) };
+        }
+        if (u.includes("contents/datos.json")) return subidos.privado && privadoAnda ? { ok: true, status: 200, json: async () => subidos.privado } : { ok: false, status: 404, json: async () => ({}) };
+        if (u.includes("catalogo.json")) return subidos.publico ? { ok: true, status: 200, json: async () => subidos.publico } : { ok: false, status: 404, json: async () => ({}) };
+        if (repo === "privado") return { ok: false, status: 404, json: async () => ({ message: "This repository is empty." }) }; // recién creado, vacío
+        return { ok: true, status: 200, json: async () => [{ name: "catalogo.json", sha: "abc" }] };
+      };
+      let r = await w.eval("publishCatalog()");
+      if (!r.ok || !r.privadoOk) falla("No publicó en los dos repositorios: " + JSON.stringify(r));
+      const pub = subidos.publico && subidos.publico.productos[0];
+      if (!pub || pub.razon_social || pub.codigo_proveedor || pub.origen || pub.sector !== "ALMACEN" || pub.precio_regular !== 100) falla("El catálogo público lleva datos internos o le falta el sector: " + JSON.stringify(pub));
+      const priv = subidos.privado;
+      if (!priv || priv.productos[0].razon_social !== "MOLINOS SA" || priv.productos[0].origen !== "productos" || priv.stock["9951"]?.q !== 7 || priv.actualizado !== subidos.publico.actualizado) falla("Los datos completos del repositorio privado están mal: " + JSON.stringify(priv));
+      if (w.eval("lsGet(DIRTY_KEY)")) falla("Después de publicar sigue marcado que hay cambios");
+      // Otro celular: trae todo del privado (productos completos y stock)
+      w.eval(`localStorage.removeItem(STOCK_KEY); products = []; saveProducts(products); lsRemove(SHARED_KEY)`);
+      const confirmReal = w.confirm;
+      w.confirm = () => true;
+      w.eval("btnPull.click()");
+      for (let i = 0; i < 20 && w.eval("products.length") === 0; i++) await new Promise((ok) => setTimeout(ok, 20));
+      w.confirm = confirmReal;
+      if (w.eval("products.length") !== 1 || w.eval("products[0].razon_social") !== "MOLINOS SA" || w.eval("stockDe(products[0])?.q") !== 7) falla("Traer no trae los datos completos del repositorio privado");
+      if (!/repositorio privado/.test(d.getElementById("publish-feedback").textContent)) falla("Traer no dice que vino del repositorio privado: " + d.getElementById("publish-feedback").textContent);
+      // Sin acceso al privado: publica igual lo de los clientes y avisa
+      privadoAnda = false;
+      w.eval("stockPoner(products[0], 3)");
+      r = await w.eval("publishCatalog()");
+      if (!r.ok || r.privadoOk || !/No se guardaron los datos completos/.test(r.msg)) falla("Sin acceso al privado no avisa (o no publica lo público): " + JSON.stringify(r));
+      // Sin repositorio privado configurado: no se marca nada para publicar al cargar stock
+      w.eval('lsSet(REPO_PRIVADO_KEY, ""); lsRemove(DIRTY_KEY); stockPoner(products[0], 4)');
+      if (w.eval("lsGet(DIRTY_KEY)")) falla("Sin repositorio privado, cargar stock marca cambios para publicar");
+      w.eval(`localStorage.removeItem(REPO_PRIVADO_KEY); localStorage.removeItem(STOCK_KEY); products = ${copia}.map((p) => ({ ...PRODUCT_SHAPE, ...p })); saveProducts(products)`);
+    } catch (e) {
+      falla("Falló la prueba del repositorio privado: " + e.message);
+    } finally {
+      w.fetch = fetchReal;
+      w.eval('lsRemove("verificador_gh_token_v1"); lsRemove(DIRTY_KEY); catalogoMasNuevo = null; renderAvisoAdmin(); stockRender()');
     }
   }
 

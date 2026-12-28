@@ -12,7 +12,8 @@ Página para consultar precios y ofertas escaneando el código de barras con la 
 1. En **Catálogo compartido**, guardá una clave de GitHub *Fine-grained* que solo tenga acceso a este repositorio, con **Contents: Read and write** y un vencimiento de 3 a 6 meses. No uses una clave clásica (`ghp_...`): da acceso a todos tus repositorios.
 2. Anotá la fecha de vencimiento: la app avisa dos semanas antes.
 3. **Publicar catálogo ahora** guarda `catalogo.json` en este repositorio. Los demás lo reciben en unos minutos (hasta 10).
-4. **PIN de administrador:** se guarda en ese mismo apartado y llega a los demás al publicar. Se publica solo una huella cifrada (PBKDF2), nunca el número. Sirve para que nadie entre por casualidad. No reemplaza a la clave de GitHub, que es la que permite publicar.
+4. **Datos internos, en un repositorio privado.** El `catalogo.json` de este repositorio es público y solo lleva lo que usan los clientes: códigos, nombre, sector, precio y ofertas. Todo lo demás (proveedor, razón social, origen, stock, vencimientos, faltantes e historial de precios) se publica en `datos.json`, dentro de un repositorio **privado** (por defecto `F-A-C/Verificador-datos`; se cambia en *Catálogo compartido*). La clave tiene que tener acceso a los dos. Para un compañero que solo mira el stock: una clave con solo el privado y *Contents: Read-only*. Si el privado falla, se publica igual lo de los clientes y la app avisa.
+5. **PIN de administrador:** se guarda en ese mismo apartado y llega a los demás al publicar. Se publica solo una huella cifrada (PBKDF2), nunca el número. Sirve para que nadie entre por casualidad. No reemplaza a la clave de GitHub, que es la que permite publicar.
 
 ## Cómo está armado
 

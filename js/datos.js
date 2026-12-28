@@ -13,6 +13,21 @@
     // Sin repositorio (la copia para un kiosco, con un solo dispositivo: npm run kiosco) no se publica nada:
     // el catálogo queda guardado en este dispositivo y no hay avisos de "cambios sin publicar".
     const PUBLICA = Boolean(GH_REPO);
+    // Repositorio PRIVADO con los datos completos (proveedores, stock, vencimientos, faltantes, historial).
+    // El público (GH_REPO) solo lleva lo que usan los clientes. Se puede cambiar en "Catálogo compartido".
+    const GH_REPO_PRIVADO = "F-A-C/Verificador-datos";
+    const GH_PATH_PRIVADO = "datos.json";
+    const REPO_PRIVADO_KEY = "verificador_repo_privado_v1";
+    /** "dueño/repositorio" del repositorio privado, o "" si no se usa. */
+    function repoPrivado() {
+      if (!PUBLICA) return "";
+      const v = lsGet(REPO_PRIVADO_KEY);
+      return (v === null ? GH_REPO_PRIVADO : v).trim();
+    }
+    /** El stock, los vencimientos o los faltantes cambiaron: hay que publicar para que lleguen al repositorio privado. */
+    function marcarDatosInternosCambiados() {
+      if (isAdmin && repoPrivado()) lsSet(DIRTY_KEY, "1");
+    }
     // Catálogo publicado desde otro lado, más nuevo que el de este dispositivo: { actualizado, total } o null
     let catalogoMasNuevo = null;
     const ADMIN_KEY = "verificador_admin_v1";

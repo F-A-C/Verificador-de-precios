@@ -16,6 +16,7 @@
     }
     function stockGuardar(d) {
       lsSet(STOCK_KEY, JSON.stringify(d));
+      marcarDatosInternosCambiados();
     }
     /** Stock del artículo: { q, t } o null si nunca se cargó. */
     function stockDe(p) {

@@ -404,7 +404,7 @@
         <div>
           <h2 class="text-base sm:text-lg font-bold text-slate-900">Catálogo compartido</h2>
           <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
-            Al publicar, el catálogo de este dispositivo queda guardado en GitHub (<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">catalogo.json</code>) y todos los que abran el link lo usan. No incluye el código de proveedor. Los cambios tardan unos minutos en llegar a todos (hasta 10).
+            Al publicar se guardan dos cosas en GitHub. En el repositorio <strong>público</strong> (<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">catalogo.json</code>), solo lo que usan los clientes: códigos, nombre, sector, precio y ofertas. Lo ve cualquiera que tenga el link. En el repositorio <strong>privado</strong> (<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">datos.json</code>), todo completo: proveedores, stock, vencimientos, faltantes e historial de precios. Solo lo ven los celulares con una clave que tenga acceso. Los cambios tardan unos minutos en llegar a todos (hasta 10).
           </p>
         </div>
 
@@ -425,14 +425,20 @@
           <span class="text-slate-500">(te avisa dos semanas antes)</span>
         </label>
         <p id="token-status" class="text-xs font-semibold text-slate-500"></p>
+        <label class="block text-xs sm:text-sm text-slate-600">
+          <span class="font-bold text-slate-700">Repositorio privado (datos completos)</span>
+          <input id="repo-privado-input" type="text" autocomplete="off" spellcheck="false" placeholder="dueño/repositorio" class="mt-1 w-full sm:w-80 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-mono" />
+          <span class="block mt-1 text-xs text-slate-500">Tiene que ser <strong>privado</strong>. Vacío: el stock, los proveedores y los vencimientos quedan solo en cada dispositivo.</span>
+        </label>
 
         <details class="text-xs sm:text-sm text-slate-600">
           <summary class="cursor-pointer font-bold text-blue-700">¿Cómo creo la clave?</summary>
           <ol class="list-decimal pl-5 mt-2 space-y-1 leading-relaxed">
             <li>En GitHub: tu foto → <strong>Settings</strong> → <strong>Developer settings</strong> → <strong>Personal access tokens</strong> → <strong>Fine-grained tokens</strong> → <strong>Generate new token</strong>.</li>
-            <li><strong>Repository access:</strong> "Only select repositories" y elegí solo <strong>Verificador-de-precios</strong>.</li>
+            <li><strong>Repository access:</strong> "Only select repositories" y elegí <strong>Verificador-de-precios</strong> y el repositorio privado (<strong>Verificador-datos</strong>).</li>
             <li><strong>Permissions → Repository permissions → Contents:</strong> "Read and write". Nada más.</li>
             <li>Elegí un vencimiento de 3 a 6 meses, generá la clave y pegala acá. Queda guardada solo en este dispositivo.</li>
+            <li>Para un compañero que solo tiene que <strong>ver</strong> el stock y los proveedores: una clave con solo el repositorio privado y Contents "Read-only". En su celular, "Traer el catálogo publicado" le trae todo.</li>
             <li>Anotá la fecha de vencimiento arriba: la app te avisa antes de que deje de servir.</li>
             <li>No uses una clave clásica (empieza con <code class="font-mono">ghp_</code>): da acceso a todos tus repositorios.</li>
           </ol>
@@ -880,7 +886,7 @@
 
   <script>
     // Versión de la app: subila cada vez que se publica un cambio (los celulares la leen de este archivo para avisar)
-    const APP_VERSION = "66";
+    const APP_VERSION = "67";
   </script>
   <!-- Programa: cada archivo es una parte (ver README) -->
   <script src="js/datos.js"></script>

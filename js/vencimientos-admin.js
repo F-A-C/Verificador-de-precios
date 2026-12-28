@@ -10,6 +10,7 @@
     }
     function vencGuardarLista(l) {
       lsSet(VENC_KEY, JSON.stringify(l.slice(-1000)));
+      marcarDatosInternosCambiados();
     }
     /** Días que faltan para la fecha (AAAA-MM-DD): 0 = hoy, negativo = ya venció. */
     function vencDias(fecha) {

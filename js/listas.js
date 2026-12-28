@@ -498,6 +498,7 @@
       if (k >= 0) l.splice(k, 1);
       else l.push({ c: p.codigo_barras, i: String(p.codigo_interno || ""), n: String(p.nombre || "").slice(0, 60), t: Date.now() });
       lsSet(FALTANTES_KEY, JSON.stringify(l.slice(-500)));
+      marcarDatosInternosCambiados();
       // En el administrador, el faltante va también a la lista para imprimir: carteles si tiene oferta, etiqueta si no
       if (isAdmin) faltanteUltimoDestino = k >= 0 ? (faltanteDesenrutar(p), "") : faltanteEnrutar(p);
       faltantesRender();
@@ -517,6 +518,7 @@
         b.addEventListener("click", () => {
           const reg = faltantesLeer().find((x) => x.c === b.dataset.fq);
           lsSet(FALTANTES_KEY, JSON.stringify(faltantesLeer().filter((x) => x.c !== b.dataset.fq)));
+          marcarDatosInternosCambiados();
           if (reg && isAdmin) faltanteDesenrutar(productoDeRegistro(reg) || { codigo_barras: reg.c, codigo_interno: reg.i });
           faltantesRender();
         })

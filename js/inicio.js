@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 67, t: "Datos internos en un repositorio privado", items: [], admin: ["Al publicar se guardan dos cosas: lo de los clientes (códigos, nombre, sector, precio y ofertas) en el repositorio público, y todo completo (proveedores, stock, vencimientos, faltantes e historial de precios) en un repositorio privado de GitHub. \"Traer el catálogo publicado\" en otro celular de administrador trae todo. Se configura en \"Catálogo compartido\"."] },
       { v: 66, t: "Modo inventario y pedido por proveedor", items: [], admin: ["Nuevo botón \"📋 Inventario\" (en Escáner y Precios): escaneás, ponés cuántas unidades contaste, Enter, y al siguiente. Si el mismo producto está en dos lugares, se suma. El stock queda con lo contado, cada carga se puede deshacer y bajás el Excel del conteo. También anda con lector de mano.", "En \"📦 Stock\", el \"Pedido por proveedor\": junta lo que está sin stock, con poco stock y los faltantes de góndola, agrupado por proveedor (del padrón). Lo bajás en Excel, con una hoja por proveedor, o copiás el pedido de cada uno para mandarlo por WhatsApp."] },
       { v: 65, t: "Stock de los productos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📦 Stock\" y poné cuántas unidades hay (con − y + para ajustar).", "En \"📦 Stock\" (pestaña Escáner y Precios) ves la lista con los que están sin stock y con poco stock (3 o menos), y la bajás en Excel.", "En Excel y Gestión, \"Cargar stock\": subís un Excel con código interno o de barras y stock, y se carga todo junto.", "El stock queda guardado en este dispositivo y entra en la copia de seguridad."] },
       { v: 64, t: "No se pierden cambios al publicar", items: [], admin: ["Si el catálogo se publicó desde otro lado (otro celular o una carga directa), el aviso de arriba te lo dice al abrir la app. Tocándolo lo traés.", "Antes de publicar, la app se fija en GitHub si lo publicado es más nuevo que lo de este dispositivo. Si es así, no publica solo: te avisa para que lo traigas primero, o te pregunta si querés reemplazarlo igual."] },
@@ -644,6 +645,21 @@
 
     // Catálogo compartido: modo administrador y sincronización
     if (!PUBLICA) document.getElementById("publicar-box").hidden = true;
+    const repoPrivadoInput = document.getElementById("repo-privado-input");
+    repoPrivadoInput.value = repoPrivado();
+    repoPrivadoInput.addEventListener("change", () => {
+      const v = repoPrivadoInput.value.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
+      if (v && !/^[\w.-]+\/[\w.-]+$/.test(v)) {
+        repoPrivadoInput.value = repoPrivado();
+        return;
+      }
+      if (v && v.toLowerCase() === GH_REPO.toLowerCase()) {
+        repoPrivadoInput.value = repoPrivado(); // el público no puede ser el privado
+        return;
+      }
+      lsSet(REPO_PRIVADO_KEY, v);
+      repoPrivadoInput.value = v;
+    });
     document.getElementById("share-link").textContent = window.location.origin + window.location.pathname;
     autoPublishBox.checked = lsGet(AUTO_KEY) !== "0";
     refreshPublishUI();
