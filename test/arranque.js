@@ -864,6 +864,37 @@ async function probar(nombre, hash, esperaAdmin, base) {
       w.eval('renderResultCard("7798142850074", { raw: "7798142850074", lookup: "7798142850074", stripped: false })');
       const ya = d.getElementById("stock-ya");
       if (!d.getElementById("btn-stock") || !/Stock: 9 unidades/.test(ya ? ya.textContent : "")) falla("La tarjeta del producto no muestra el stock cargado");
+      // Modo inventario: elegir al buscar, sumar lo contado dos veces, deshacer vuelve al stock anterior
+      w.eval('localStorage.removeItem(INV_KEY); inventarioActivo = true; invRender()');
+      if (d.getElementById("inv-section").classList.contains("hidden") || d.getElementById("inv-barra").classList.contains("hidden")) falla("El modo inventario no se muestra al prenderlo");
+      w.eval('renderResultCard("7798142850074", { raw: "7798142850074", lookup: "7798142850074", stripped: false })');
+      if (w.eval("invActual && invActual.codigo_interno") !== "9902") falla("Con el modo inventario, buscar un producto no lo elige para contar");
+      if (w.eval('invSumar("")') === "") falla("El inventario acepta una cantidad vacía");
+      w.eval('invSumar(5)');
+      w.eval('renderResultCard("7798142850074", { raw: "7798142850074", lookup: "7798142850074", stripped: false })');
+      w.eval('invSumar("3")');
+      if (w.eval("stockDe(products[2]).q") !== 8 || w.eval('invLeer().items["9902"].q') !== 8) falla("El inventario no suma lo contado del mismo producto");
+      if (!/contado hasta ahora: 8/.test(d.getElementById("inv-actual").textContent)) falla("La barra del inventario no muestra lo contado hasta ahora");
+      w.eval('invDeshacer(invLeer().log.slice(-1)[0].t)');
+      if (w.eval("stockDe(products[2]).q") !== 5) falla("Deshacer en el inventario no resta");
+      w.eval('invDeshacer(invLeer().log.slice(-1)[0].t)');
+      if (w.eval("stockDe(products[2]).q") !== 9 || w.eval('"9902" in invLeer().items')) falla("Deshacer todo el conteo no vuelve al stock anterior (9)");
+      w.eval('invActual = products[0]; invSumar(4); inventarioActivo = false; invRender()');
+      if (!d.getElementById("inv-section").classList.contains("hidden")) falla("Terminar no oculta el modo inventario");
+      // Pedido por proveedor: sin stock / poco stock / faltantes, agrupado por razón social
+      w.eval(`products[0].razon_social = "MOLINOS SA"; products[0].codigo_proveedor = "M-1"; products[2].razon_social = "MOLINOS SA"; localStorage.removeItem(FALTANTES_KEY)`);
+      w.eval('stockPoner(products[0], 0); stockPoner(products[2], 2); stockPoner(products[3], 50)');
+      w.eval('faltantesToggle({ ...products[3], codigo_interno: "", codigo_barras: "123456" })');
+      const g = w.eval("pedidoGrupos()");
+      const mol = g.find((x) => x.proveedor === "MOLINOS SA");
+      if (!mol || mol.items.length !== 2 || mol.items.find((x) => x.interno === "9901").motivo !== "Sin stock" || mol.items.find((x) => x.interno === "9902").motivo !== "Poco stock") falla("El pedido por proveedor agrupa mal: " + JSON.stringify(g));
+      const sinProv = g.find((x) => x.proveedor.startsWith("Sin proveedor"));
+      if (!sinProv || sinProv.items[0].motivo !== "Falta en góndola" || g[g.length - 1] !== sinProv) falla("Los faltantes sin proveedor no van al final del pedido: " + JSON.stringify(g));
+      if (!/Pedido – MOLINOS SA\n• M-1 – STOCK A DE PRUEBA \(stock 0\)/.test(w.eval("pedidoTexto(pedidoGrupos()[0])"))) falla("El texto del pedido para WhatsApp está mal: " + w.eval("pedidoTexto(pedidoGrupos()[0])"));
+      const usadas = w.eval('(() => { const u = new Set(["todos"]); return [pedidoHoja("A/B: [C]", u), pedidoHoja("a/b: [c]", u), pedidoHoja("Todos", u)]; })()');
+      if (usadas[0] === usadas[1] || /[:\\/?*[\]]/.test(usadas.join("")) || usadas[2].toLowerCase() === "todos") falla("Los nombres de hoja del pedido no son válidos o se repiten: " + JSON.stringify(usadas));
+      if (!/2 proveedores/.test(d.getElementById("pedido-resumen").textContent)) falla("La lista de stock no muestra el resumen del pedido: " + d.getElementById("pedido-resumen").textContent);
+      w.eval("localStorage.removeItem(FALTANTES_KEY); localStorage.removeItem(INV_KEY); faltantesRender()");
       w.eval(`localStorage.removeItem(STOCK_KEY); products = ${copia}.map((p) => ({ ...PRODUCT_SHAPE, ...p })); saveProducts(products); stockRender()`);
     } catch (e) {
       falla("Falló la prueba del stock: " + e.message);

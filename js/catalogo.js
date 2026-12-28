@@ -178,6 +178,7 @@
       if (!q) return;
       const candidates = meta.candidates && meta.candidates.length ? meta.candidates : [q];
       const hit = findProduct(candidates, !meta.fromCamera);
+      if (hit && inventarioActivo) invElegir(hit.product);
       registrarConsulta(hit, q, meta);
       renderHistory();
       if (hit) {

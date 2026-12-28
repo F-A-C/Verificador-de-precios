@@ -506,6 +506,8 @@
     function faltantesRender() {
       const box = document.getElementById("faltantes-lista");
       if (!box) return;
+      // El pedido por proveedor (js/stock.js, se carga después) incluye los faltantes
+      if (typeof window.pedidoRender === "function") window.pedidoRender();
       const l = ordenarPor(faltantesLeer(), (x) => x.n, "faltantes");
       document.getElementById("faltantes-cuenta").textContent = "(" + l.length + ")";
       box.innerHTML = l.length

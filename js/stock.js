@@ -79,6 +79,7 @@
             .join("") + (l.length > 400 ? `<p class="text-slate-500 pt-1">Se muestran 400 de ${l.length}. El Excel tiene todos.</p>` : "")
         : `<p class="text-slate-500">${todos.length ? "No hay productos en esta vista." : 'Todavía no cargaste stock. Al ver un producto, tocá "📦 Stock", o cargalo desde un Excel en Excel y Gestión.'}</p>`;
       box.querySelectorAll("[data-sq]").forEach((b) => b.addEventListener("click", () => stockQuitar(b.dataset.sq)));
+      pedidoRender();
     }
     /** Botón "Stock" de la tarjeta del producto, con el formulario para poner la cantidad. */
     function stockBoton(p) {
@@ -192,4 +193,221 @@
       stockGuardar(d);
       stockRender();
       return st;
+    }
+
+    // =========================================================================
+    // MODO INVENTARIO: contar rápido. Escaneás (o escribís el código), ponés la cantidad, Enter, y al siguiente.
+    // Si el mismo artículo se cuenta varias veces (está en dos lugares), se suma. El stock queda con lo contado.
+    // =========================================================================
+    const INV_KEY = "verificador_inventario_v1";
+    let inventarioActivo = false;
+    let invActual = null; // producto que se está contando
+    function invLeer() {
+      const d = leerJson(INV_KEY, null);
+      return d && typeof d === "object" && d.items && typeof d.items === "object" ? { log: [], ...d } : { inicio: Date.now(), items: {}, log: [] };
+    }
+    function invGuardar(d) {
+      lsSet(INV_KEY, JSON.stringify(d));
+    }
+    /** Elige el producto a contar (al escanearlo o buscarlo con el modo inventario prendido). */
+    function invElegir(p) {
+      if (!inventarioActivo || !p || p.es_combo) return;
+      invActual = p;
+      document.getElementById("inv-msg").textContent = "";
+      invRender();
+      const c = document.getElementById("inv-cant");
+      c.value = "";
+      try {
+        c.focus({ preventScroll: true });
+      } catch {}
+    }
+    /** Suma lo contado del artículo actual. Devuelve un texto de error o "". */
+    function invSumar(cantidad) {
+      if (!invActual) return "Escaneá o buscá un producto primero.";
+      const txt = String(cantidad ?? "").trim().replace(",", ".");
+      const q = Number(txt);
+      if (txt === "" || !Number.isFinite(q) || q < 0) return "Poné cuántas unidades contaste.";
+      const d = invLeer();
+      const k = stockClave(invActual);
+      if (!d.items[k]) {
+        const antes = stockDe(invActual);
+        d.items[k] = { q: 0, n: String(invActual.nombre || "").slice(0, 60), i: String(invActual.codigo_interno || ""), c: String(invActual.codigo_barras || ""), antes: antes ? { q: antes.q, t: antes.t } : null };
+      }
+      d.items[k].q = Math.round((Number(d.items[k].q) + q) * 1000) / 1000;
+      d.items[k].t = Date.now();
+      d.log.push({ k, q, t: Date.now() });
+      d.log = d.log.slice(-300);
+      invGuardar(d);
+      stockPoner(invActual, d.items[k].q);
+      invRender();
+      return "";
+    }
+    /** Deshace una carga del conteo (la del registro t). */
+    function invDeshacer(t) {
+      const d = invLeer();
+      const i = d.log.findIndex((x) => String(x.t) === String(t));
+      if (i < 0) return;
+      const { k, q } = d.log[i];
+      d.log.splice(i, 1);
+      const it = d.items[k];
+      if (it) {
+        it.q = Math.round((Number(it.q) - q) * 1000) / 1000;
+        const st = stockLeer();
+        if (!d.log.some((x) => x.k === k)) {
+          // Ya no queda nada contado de este artículo: vuelve el stock que tenía antes del conteo
+          if (it.antes) st[k] = { ...(st[k] || {}), q: it.antes.q, t: it.antes.t };
+          else delete st[k];
+          delete d.items[k];
+        } else if (st[k]) st[k] = { ...st[k], q: Math.max(0, it.q), t: Date.now() };
+        stockGuardar(st);
+      }
+      invGuardar(d);
+      stockRender();
+      invRender();
+    }
+    function invRender() {
+      const sec = document.getElementById("inv-section");
+      if (!sec) return;
+      document.getElementById("btn-inventario").classList.toggle("hidden", !isAdmin);
+      document.getElementById("btn-inventario").textContent = inventarioActivo ? "📋 Inventario (prendido)" : "📋 Inventario";
+      sec.classList.toggle("hidden", !inventarioActivo);
+      document.getElementById("inv-barra").classList.toggle("hidden", !inventarioActivo);
+      if (!inventarioActivo) return;
+      const d = invLeer();
+      const items = Object.values(d.items);
+      const unidades = items.reduce((s, x) => s + Number(x.q || 0), 0);
+      document.getElementById("inv-resumen").textContent = items.length
+        ? `${items.length} ${items.length === 1 ? "artículo contado" : "artículos contados"} · ${unidades.toLocaleString("es-AR")} unidades · desde ${new Date(d.inicio).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+        : "Todavía no contaste nada en este conteo.";
+      const act = document.getElementById("inv-actual");
+      if (invActual) {
+        const ya = d.items[stockClave(invActual)];
+        act.innerHTML = `<p class="font-bold text-slate-900">${escapeHtml(invActual.nombre)}</p><p class="text-xs text-slate-500">${escapeHtml(invActual.codigo_interno || invActual.codigo_barras)}${ya ? ` · contado hasta ahora: <strong class="text-slate-800">${Number(ya.q).toLocaleString("es-AR")}</strong>` : ""}</p>`;
+      } else act.innerHTML = '<p class="text-slate-500">Escaneá un producto o escribí su código arriba.</p>';
+      document.getElementById("inv-form").classList.toggle("hidden", !invActual);
+      const ultimos = d.log.slice(-8).reverse();
+      document.getElementById("inv-ultimos").innerHTML = ultimos
+        .map((x) => {
+          const it = d.items[x.k] || {};
+          return `<div class="flex justify-between items-center gap-2 border-t border-slate-200 py-1"><span>${escapeHtml(it.n || x.k)} <strong>+${Number(x.q).toLocaleString("es-AR")}</strong> <span class="text-slate-500">(total ${Number(it.q || 0).toLocaleString("es-AR")})</span></span><button type="button" data-inv-undo="${x.t}" class="text-xs font-bold text-rose-600 cursor-pointer">Deshacer</button></div>`;
+        })
+        .join("");
+      document.querySelectorAll("[data-inv-undo]").forEach((b) => b.addEventListener("click", () => invDeshacer(b.dataset.invUndo)));
+    }
+    function invExcel() {
+      const d = invLeer();
+      const l = Object.values(d.items).sort((a, b) => String(a.n).localeCompare(String(b.n), "es"));
+      if (!l.length) return;
+      excelGuardar(
+        nombreArchivoHoy("inventario"),
+        "inventario",
+        [["Cód. interno", "Cód. barras", "Producto", "Sector", "Contado", "Stock anterior"], ...l.map((x) => {
+          const p = productoDeRegistro(x) || {};
+          return [/^\d+$/.test(x.i) ? Number(x.i) : x.i, x.c, p.nombre || x.n, p.sector || "", Number(x.q), x.antes ? Number(x.antes.q) : ""];
+        })],
+        [12, 16, 44, 20, 9, 13]
+      );
+    }
+
+    // =========================================================================
+    // PEDIDO POR PROVEEDOR: lo que está sin stock o con poco, y lo que falta en góndola, agrupado por proveedor
+    // =========================================================================
+    /** Grupos { proveedor, items: [{ p, interno, barras, nombre, sector, codProv, stock, motivo }] }, ordenados. */
+    function pedidoGrupos() {
+      const porArticulo = new Map();
+      const agregar = (p, reg, motivo, stock) => {
+        const k = p ? stockClave(p) : internoDe(reg.i) || "b:" + reg.c;
+        const ya = porArticulo.get(k);
+        if (ya) {
+          if (!ya.motivo.includes(motivo)) ya.motivo += " + " + motivo;
+          return;
+        }
+        porArticulo.set(k, {
+          interno: String((p && p.codigo_interno) || reg.i || ""),
+          barras: String((p && p.codigo_barras) || reg.c || ""),
+          nombre: String((p && p.nombre) || reg.n || ""),
+          sector: String((p && p.sector) || ""),
+          codProv: String((p && p.codigo_proveedor) || "").trim(),
+          proveedor: String((p && p.razon_social) || "").trim() || "Sin proveedor (cargá el padrón)",
+          stock,
+          motivo
+        });
+      };
+      Object.values(stockLeer()).forEach((x) => {
+        const q = Number(x.q);
+        if (q > STOCK_BAJO) return;
+        agregar(productoDeRegistro(x), x, q <= 0 ? "Sin stock" : "Poco stock", q);
+      });
+      faltantesLeer().forEach((x) => {
+        const p = productoDeRegistro(x);
+        const s = p ? stockDe(p) : null;
+        agregar(p, x, "Falta en góndola", s ? Number(s.q) : null);
+      });
+      const grupos = new Map();
+      porArticulo.forEach((it) => {
+        if (!grupos.has(it.proveedor)) grupos.set(it.proveedor, []);
+        grupos.get(it.proveedor).push(it);
+      });
+      return [...grupos.entries()]
+        .map(([proveedor, items]) => ({ proveedor, items: items.sort((a, b) => a.nombre.localeCompare(b.nombre, "es")) }))
+        .sort((a, b) => (a.proveedor.startsWith("Sin proveedor") ? 1 : b.proveedor.startsWith("Sin proveedor") ? -1 : a.proveedor.localeCompare(b.proveedor, "es")));
+    }
+    const PEDIDO_CAB = ["Cód. proveedor", "Cód. interno", "Cód. barras", "Producto", "Sector", "Stock", "Motivo", "Cantidad a pedir"];
+    const pedidoFila = (it) => [it.codProv, /^\d+$/.test(it.interno) ? Number(it.interno) : it.interno, it.barras, it.nombre, it.sector, it.stock === null ? "" : it.stock, it.motivo, ""];
+    /** Nombre de hoja de Excel válido y único (31 caracteres, sin : \ / ? * [ ]). */
+    function pedidoHoja(nombre, usadas) {
+      const base = String(nombre).replace(/[:\\/?*[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 28) || "Proveedor";
+      let n = base;
+      for (let i = 2; usadas.has(n.toLowerCase()); i++) n = base.slice(0, 26) + " " + i;
+      usadas.add(n.toLowerCase());
+      return n;
+    }
+    async function pedidoExcel() {
+      const grupos = pedidoGrupos();
+      if (!grupos.length || !(await cargarXLSX())) return;
+      const X = window.XLSX;
+      const wb = X.utils.book_new();
+      const anchos = [14, 12, 16, 42, 18, 8, 22, 14].map((wch) => ({ wch }));
+      const usadas = new Set(["todos"]);
+      const todos = X.utils.aoa_to_sheet([["Proveedor", ...PEDIDO_CAB], ...grupos.flatMap((g) => g.items.map((it) => [g.proveedor, ...pedidoFila(it)]))]);
+      todos["!cols"] = [{ wch: 30 }, ...anchos];
+      X.utils.book_append_sheet(wb, todos, "Todos");
+      grupos.forEach((g) => {
+        const ws = X.utils.aoa_to_sheet([[g.proveedor], [], PEDIDO_CAB, ...g.items.map(pedidoFila)]);
+        ws["!cols"] = anchos;
+        X.utils.book_append_sheet(wb, ws, pedidoHoja(g.proveedor, usadas));
+      });
+      X.writeFile(wb, nombreArchivoHoy("pedido_por_proveedor"));
+    }
+    /** Texto del pedido de un proveedor, para mandar por WhatsApp. */
+    function pedidoTexto(g) {
+      return `Pedido – ${g.proveedor}\n` + g.items.map((it) => `• ${it.codProv ? it.codProv + " – " : ""}${it.nombre}${it.stock !== null ? ` (stock ${Number(it.stock).toLocaleString("es-AR")})` : ""}`).join("\n");
+    }
+    function pedidoRender() {
+      const box = document.getElementById("pedido-lista");
+      if (!box) return;
+      const grupos = pedidoGrupos();
+      const n = grupos.reduce((s, g) => s + g.items.length, 0);
+      document.getElementById("pedido-resumen").textContent = n
+        ? `${n} ${n === 1 ? "artículo" : "artículos"} para pedir, de ${grupos.length} ${grupos.length === 1 ? "proveedor" : "proveedores"} (sin stock, poco stock y faltantes de góndola).`
+        : "No hay nada para pedir: ningún artículo sin stock, con poco stock ni faltante en góndola.";
+      document.getElementById("pedido-xlsx").disabled = !n;
+      box.innerHTML = grupos
+        .map(
+          (g, gi) => `<details class="border-t border-slate-200 py-1.5"><summary class="cursor-pointer font-bold text-slate-800">${escapeHtml(g.proveedor)} <span class="text-slate-500 font-semibold">(${g.items.length})</span></summary>
+          <ul class="mt-1 space-y-0.5">${g.items.map((it) => `<li>${escapeHtml(it.nombre)} <span class="text-slate-500">${escapeHtml(it.codProv || it.interno)}</span> · <span class="${it.motivo.startsWith("Sin stock") ? "text-rose-700" : "text-amber-700"} font-bold">${escapeHtml(it.motivo)}</span></li>`).join("")}</ul>
+          <button type="button" data-pedido-copiar="${gi}" class="mt-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer">Copiar para WhatsApp</button></details>`
+        )
+        .join("");
+      box.querySelectorAll("[data-pedido-copiar]").forEach((b) =>
+        b.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(pedidoTexto(grupos[Number(b.dataset.pedidoCopiar)]));
+            b.textContent = "✓ Copiado";
+          } catch {
+            b.textContent = "No se pudo copiar";
+          }
+          setTimeout(() => (b.textContent = "Copiar para WhatsApp"), 1800);
+        })
+      );
     }

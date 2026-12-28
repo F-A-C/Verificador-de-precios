@@ -454,7 +454,8 @@
             renderResultCard(info.lookup, info);
             beep(Boolean(hit));
             if (hit && cuentaActiva) cuentaAgregar(hit.product);
-            showScanPopup(hit ? withSiblingOffer(hit.product) : null, info.raw, cuentaActiva ? 2500 : SCAN_POPUP_MS, hit ? hit.matched : null);
+            // En el modo inventario, el cartel de pantalla completa taparía la cantidad: solo se muestra si no se encontró
+            if (!(inventarioActivo && hit)) showScanPopup(hit ? withSiblingOffer(hit.product) : null, info.raw, cuentaActiva ? 2500 : SCAN_POPUP_MS, hit ? hit.matched : null);
             if (navigator.vibrate) {
               try {
                 navigator.vibrate(80);

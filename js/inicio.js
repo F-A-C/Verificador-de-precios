@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 66, t: "Modo inventario y pedido por proveedor", items: [], admin: ["Nuevo botón \"📋 Inventario\" (en Escáner y Precios): escaneás, ponés cuántas unidades contaste, Enter, y al siguiente. Si el mismo producto está en dos lugares, se suma. El stock queda con lo contado, cada carga se puede deshacer y bajás el Excel del conteo. También anda con lector de mano.", "En \"📦 Stock\", el \"Pedido por proveedor\": junta lo que está sin stock, con poco stock y los faltantes de góndola, agrupado por proveedor (del padrón). Lo bajás en Excel, con una hoja por proveedor, o copiás el pedido de cada uno para mandarlo por WhatsApp."] },
       { v: 65, t: "Stock de los productos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📦 Stock\" y poné cuántas unidades hay (con − y + para ajustar).", "En \"📦 Stock\" (pestaña Escáner y Precios) ves la lista con los que están sin stock y con poco stock (3 o menos), y la bajás en Excel.", "En Excel y Gestión, \"Cargar stock\": subís un Excel con código interno o de barras y stock, y se carga todo junto.", "El stock queda guardado en este dispositivo y entra en la copia de seguridad."] },
       { v: 64, t: "No se pierden cambios al publicar", items: [], admin: ["Si el catálogo se publicó desde otro lado (otro celular o una carga directa), el aviso de arriba te lo dice al abrir la app. Tocándolo lo traés.", "Antes de publicar, la app se fija en GitHub si lo publicado es más nuevo que lo de este dispositivo. Si es así, no publica solo: te avisa para que lo traigas primero, o te pregunta si querés reemplazarlo igual."] },
       { v: 63, t: "Las ofertas también actualizan el precio regular", items: [], admin: ["Al cargar el Excel de ofertas (\"Cargar Ofertas\"), si un producto trae otro precio regular, también se cambia en el catálogo, en todos los códigos de barras del artículo. Te muestra cuáles cambiaron y quedan en \"Cambios de precio del turno\" y en el historial de precios."] },
@@ -298,6 +299,42 @@
       reader.readAsArrayBuffer(file);
     });
     stockRender();
+    // ----- Modo inventario y pedido por proveedor -----
+    document.getElementById("btn-inventario").addEventListener("click", () => {
+      inventarioActivo = !inventarioActivo;
+      if (inventarioActivo && cuentaActiva) document.getElementById("btn-cuenta").click(); // no las dos a la vez
+      invActual = null;
+      invRender();
+      if (inventarioActivo) document.getElementById("inv-section").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    document.getElementById("inv-terminar").addEventListener("click", () => {
+      inventarioActivo = false;
+      invActual = null;
+      invRender();
+    });
+    document.getElementById("inv-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const err = invSumar(document.getElementById("inv-cant").value);
+      const msg = document.getElementById("inv-msg");
+      msg.className = "text-xs font-bold " + (err ? "text-rose-700" : "text-emerald-700");
+      msg.textContent = err || "✓ Sumado. Escaneá el siguiente.";
+      if (err) return;
+      document.getElementById("inv-cant").value = "";
+      // El próximo código (lector de mano o teclado) va al buscador
+      searchInput.value = "";
+      try {
+        searchInput.focus({ preventScroll: true });
+      } catch {}
+    });
+    document.getElementById("inv-xlsx").addEventListener("click", invExcel);
+    document.getElementById("inv-nuevo").addEventListener("click", () => {
+      if (Object.keys(invLeer().items).length && !window.confirm("¿Empezar un conteo nuevo? Lo contado ya quedó en el stock; solo se vacía la lista de este conteo.")) return;
+      lsRemove(INV_KEY);
+      invActual = null;
+      invRender();
+    });
+    document.getElementById("pedido-xlsx").addEventListener("click", pedidoExcel);
+    invRender();
 
     // ----- Cambios de precio del turno -----
     document.querySelectorAll("[data-turno]").forEach((b) =>
@@ -408,6 +445,10 @@
     });
     document.getElementById("btn-cuenta").addEventListener("click", () => {
       cuentaActiva = !cuentaActiva;
+      if (cuentaActiva && inventarioActivo) {
+        inventarioActivo = false; // no las dos a la vez
+        invRender();
+      }
       document.getElementById("btn-cuenta").textContent = cuentaActiva ? "🧾 Cuenta rápida: activada" : "🧾 Cuenta rápida";
       cuentaRender();
     });
