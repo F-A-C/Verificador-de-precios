@@ -68,10 +68,10 @@
       const b = base.charCodeAt(0);
       return b >= 32 && b <= 126 ? HELV_B[b - 32] : 611;
     }
-    /** Ancho de un texto en el PDF. F1/F3 Helvetica negrita, F2/F4 Courier (ancho fijo). */
+    /** Ancho de un texto en el PDF. F1/F3 Helvetica negrita, F2/F4 Courier y F5 JetBrains Mono (las tres de ancho fijo). */
     function pdfAncho(t, s, f) {
       t = String(t ?? "");
-      if (f === "F2" || f === "F4") return t.length * 0.6 * s;
+      if (f === "F2" || f === "F4" || f === "F5") return t.length * 0.6 * s;
       let w = 0;
       for (const ch of t) w += anchoLetraHelv(ch);
       return (w * s) / 1000;
@@ -174,16 +174,29 @@
       }
       return { ops, texto };
     }
+    // Letra del precio de las etiquetas de góndola (F5), la misma de las etiquetas del sistema: JetBrains Mono Bold,
+    // solo con "$", los números, la coma, el punto y el espacio (2 KB). Licencia SIL Open Font License 1.1,
+    // Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono).
+    const FUENTE_PRECIO = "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";
     /** Arma el archivo PDF con una cadena de dibujo por página. */
     function pdfDocumento(paginas) {
       const fuentes = ["Helvetica-Bold", "Courier-Bold", "Helvetica-BoldOblique", "Courier"];
-      const obj = ["<< /Type /Catalog /Pages 2 0 R >>", "", ...fuentes.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`)];
+      const ttf = atob(FUENTE_PRECIO);
+      const obj = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "",
+        ...fuentes.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`),
+        // 7: F5 (JetBrains Mono Bold), 8: su descripción, 9: el archivo de la letra. Todas las letras miden 600.
+        `<< /Type /Font /Subtype /TrueType /BaseFont /JetBrainsMono-Bold /FirstChar 32 /LastChar 57 /Widths [${Array(26).fill(600).join(" ")}] /Encoding /WinAnsiEncoding /FontDescriptor 8 0 R >>`,
+        "<< /Type /FontDescriptor /FontName /JetBrainsMono-Bold /Flags 32 /FontBBox [-50 -300 650 1020] /ItalicAngle 0 /Ascent 1020 /Descent -300 /CapHeight 730 /StemV 140 /FontFile2 9 0 R >>",
+        `<< /Length ${ttf.length} /Length1 ${ttf.length} >>\nstream\n${ttf}\nendstream`
+      ];
       const kids = [];
       paginas.forEach((s) => {
         const n = obj.length + 1;
         kids.push(`${n} 0 R`);
         obj.push(
-          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_W} ${PDF_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents ${n + 1} 0 R >>`,
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_W} ${PDF_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R >> >> /Contents ${n + 1} 0 R >>`,
           `<< /Length ${s.length} >>\nstream\n${s}endstream`
         );
       });
@@ -358,7 +371,7 @@
     }
 
     // =========================================================================
-    // ETIQUETAS DE PRECIO DE GÓNDOLA (en hoja A4, de tres tamaños: ver GONDOLA_TAMANOS)
+    // ETIQUETAS DE PRECIO DE GÓNDOLA (21 por hoja A4, del tamaño de las del sistema: ver GONDOLA_HOJA)
     // =========================================================================
     const GONDOLA_KEY = "verificador_gondola_v1";
     function gondolaLeer() {
@@ -458,17 +471,17 @@
       if (pdfAncho(nombre[0], 11, "F1") > cw - 14) nombre = pdfLineas(e.nombre, 9.5, "F1", 0, 2); // (0: partirlo siempre)
       const tn = nombre.length > 1 ? 9.5 : 11;
       nombre.forEach((l, k) => (s += pdfTxt(l, x + 7, y + ch - 14 - k * 11, tn, { al: "c", max: cw - 14 })));
+      // Precio con la letra de las etiquetas del sistema (F5): "$ 2,485" grande y los centavos chicos arriba
       const [ent, dec] = precioPartes(e.precio);
-      let S = 40;
-      const ancho = (S) => pdfAncho("$", S * 0.6, "F1") + S * 0.12 + pdfAncho(ent, S, "F1") + S * 0.06 + pdfAncho("." + dec, S * 0.4, "F1");
-      while (S > 14 && ancho(S) > cw - 24) S -= 1;
+      const grande = "$ " + ent;
+      let S = 32; // en la hoja queda de unos 7 mm de alto, como en las etiquetas del sistema
+      const ancho = (S) => pdfAncho(grande, S, "F5") + pdfAncho("." + dec, S * 0.45, "F5");
+      while (S > 14 && ancho(S) > cw - 20) S -= 1;
       let px = x + (cw - ancho(S)) / 2;
       const base = yb + (ch * 0.48) * 0.28 + (nombre.length > 1 ? 0 : 3);
-      s += pdfTxt("$", px, base, S * 0.6);
-      px += pdfAncho("$", S * 0.6, "F1") + S * 0.12;
-      s += pdfTxt(ent, px, base, S);
-      px += pdfAncho(ent, S, "F1") + S * 0.06;
-      s += pdfTxt("." + dec, px, base + S * 0.4, S * 0.4);
+      s += pdfTxt(grande, px, base, S, { f: "F5" });
+      px += pdfAncho(grande, S, "F5");
+      s += pdfTxt("." + dec, px, base + S * 0.33, S * 0.45, { f: "F5" });
       s += pdfTxt(MARCA_CARTEL, x + cw - 8 - pdfAncho(MARCA_CARTEL, 9, "F1"), yb + 5, 9);
       const cod = e.interno ? "Cod: " + e.interno : "";
       const wf = pdfAncho(fecha, 6.5, "F4");
@@ -480,44 +493,26 @@
       s += b.ops + pdfTxt(b.texto, bx, y + 3, 5.5, { f: "F4", al: "c", max: bw });
       return s;
     }
-    // Tamaños de la etiqueta. "sistema" copia la hoja del sistema de la empresa: 60 × 34.6 mm, 21 por hoja,
-    // 3 mm entre etiquetas y 10 mm de margen arriba. Grande es la de antes y chica entra 36 por hoja.
-    const GONDOLA_TAM_KEY = "verificador_tamano_etiqueta_v1";
+    // Hoja de etiquetas como la del sistema de la empresa: recuadros de 59.8 × 34.6 mm, 21 por hoja (3 × 7),
+    // con 1 mm entre etiquetas, centrada a lo ancho y a 10 mm del borde de arriba.
     const MM = 72 / 25.4;
-    const GONDOLA_TAMANOS = {
-      // caja: medida del recuadro que se ve; paso: de una etiqueta a la siguiente; arriba: hasta el recuadro de la primera fila
-      sistema: { cols: 3, filas: 7, caja: [59.8 * MM, 34.6 * MM], paso: [62.9 * MM, 37.85 * MM], arriba: 10.1 * MM },
-      grande: { cols: 3, filas: 7, cw: null, ch: null },
-      chica: { cols: 4, filas: 9, cw: 48 * MM, ch: 30 * MM }
-    };
-    function gondolaTamano() {
-      const t = lsGet(GONDOLA_TAM_KEY);
-      return GONDOLA_TAMANOS[t] ? t : "sistema";
-    }
+    const GONDOLA_HOJA = { cols: 3, filas: 7, caja: [59.8 * MM, 34.6 * MM], espacio: 1 * MM, arriba: 10.1 * MM };
     /** Medidas de la hoja de etiquetas: columnas, filas, tamaño de cada una, márgenes y escala del dibujo. */
-    function gondolaGrilla(tam = gondolaTamano()) {
-      const G = 6; // espacio entre etiquetas (unos 2 mm), para recortarlas cómodas
-      const M = 14;
-      const t = GONDOLA_TAMANOS[tam] || GONDOLA_TAMANOS.sistema;
-      const chGrande = (PDF_H - 2 * M - 6 * G) / 7;
-      let cw = t.cw || (PDF_W - 2 * M - 2 * G) / 3;
-      let ch = t.ch || chGrande;
-      let gx = G;
-      let gy = G;
-      if (t.caja) {
-        // El recuadro se dibuja 1 punto (achicado) hacia adentro: se agranda la celda para que se vea justo de la medida
-        ch = t.caja[1] / (1 - 2 / chGrande);
-        cw = t.caja[0] + (2 * ch) / chGrande;
-        gx = t.paso[0] - cw;
-        gy = t.paso[1] - ch;
-      }
-      // Centrada a lo ancho; de alto, centrada o con el margen de arriba que tenga el tamaño
+    function gondolaGrilla() {
+      const t = GONDOLA_HOJA;
+      const base = 111.13; // alto de la etiqueta tal como se dibuja; se achica toda junta hasta la medida de la hoja
+      // El recuadro se dibuja 1 punto (achicado) hacia adentro: se agranda la celda para que se vea justo de la medida
+      const ch = t.caja[1] / (1 - 2 / base);
+      const k = ch / base;
+      const cw = t.caja[0] + 2 * k;
+      const gx = t.espacio - 2 * k;
+      const gy = t.espacio - 2 * k;
       const mx = (PDF_W - t.cols * cw - (t.cols - 1) * gx) / 2;
-      const my = t.arriba ? t.arriba - ch / chGrande : (PDF_H - t.filas * ch - (t.filas - 1) * gy) / 2;
-      return { cols: t.cols, filas: t.filas, porHoja: t.cols * t.filas, cw, ch, gx, gy, mx, my, k: Math.min(1, ch / chGrande) };
+      const my = t.arriba - k;
+      return { cols: t.cols, filas: t.filas, porHoja: t.cols * t.filas, cw, ch, gx, gy, mx, my, k };
     }
-    function gondolaPdf(etiquetas, fecha, tam) {
-      const g = gondolaGrilla(tam);
+    function gondolaPdf(etiquetas, fecha) {
+      const g = gondolaGrilla();
       const paginas = [];
       for (let i = 0; i < etiquetas.length; i += g.porHoja) {
         let s = "";

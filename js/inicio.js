@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 73, t: "Etiquetas de góndola como las del sistema", items: [], admin: ["El precio de las etiquetas de góndola sale con la misma letra que las etiquetas del sistema.", "Las etiquetas van con 1 mm de espacio entre ellas, siempre del tamaño de las del sistema (ya no hay que elegir el tamaño)."] },
       { v: 72, t: "Etiquetas de góndola del tamaño del sistema", items: [], admin: ["Las etiquetas de góndola salen por defecto del mismo tamaño que las del sistema: 60 × 34.6 mm, 21 por hoja.", "Si querés, elegís otro tamaño: Grande (la de antes, 21 por hoja) o Chica (36 por hoja). El diseño es el mismo."] },
       { v: 71, t: "Etiquetas de góndola más prolijas", items: [], admin: ["En el PDF de etiquetas de góndola los nombres ya no se salen del cuadro en ningún celular: si no entran en un renglón, van en dos.", "Las etiquetas tienen un poco de espacio entre ellas para recortarlas cómodas. Siguen siendo 21 por hoja."] },
       { v: 70, t: "Textos de los PDF siempre dentro del cuadro", items: [], admin: ["En los PDF de carteles y de etiquetas de góndola, los nombres y precios muy largos se achican para quedar dentro de su cuadro, con un poco de aire en los bordes."] },
@@ -265,9 +266,6 @@
     document.getElementById("btn-carteles-pdf").addEventListener("click", cartelesDescargarPdf);
     document.getElementById("btn-carteles-xlsx").addEventListener("click", cartelesDescargarExcel);
     document.getElementById("btn-gondola-pdf").addEventListener("click", gondolaDescargarPdf);
-    const gondolaTamanoSel = document.getElementById("gondola-tamano");
-    gondolaTamanoSel.value = gondolaTamano();
-    gondolaTamanoSel.addEventListener("change", () => lsSet(GONDOLA_TAM_KEY, gondolaTamanoSel.value));
     document.getElementById("btn-gondola-xlsx").addEventListener("click", gondolaDescargarExcel);
     document.getElementById("btn-gondola-vaciar").addEventListener("click", () => {
       if (window.confirm("¿Vaciar la lista de etiquetas de góndola?")) gondolaGuardar([]);

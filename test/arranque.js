@@ -237,23 +237,22 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba del ancho de letra del PDF: " + e.message);
   }
 
-  // Etiquetas de góndola de los tres tamaños: entran en la hoja A4 con margen y la etiqueta nunca se agranda
+  // Hoja de etiquetas de góndola como la del sistema: 21 por hoja, recuadro de 59.8 × 34.6 mm (el borde va
+  // 1 punto achicado hacia adentro), 1 mm entre etiquetas y 10.1 mm arriba
   try {
-    for (const [t, n] of [["sistema", 21], ["grande", 21], ["chica", 36]]) {
-      const g = w.eval(`gondolaGrilla("${t}")`);
-      if (g.porHoja !== n) falla(`Las etiquetas ${t} no son ${n} por hoja: ${g.porHoja}`);
-      if (g.mx < 10 || g.my < 10) falla(`Las etiquetas ${t} no dejan margen en la hoja: ${g.mx}, ${g.my}`);
-      if (g.k > 1) falla(`La etiqueta ${t} se dibuja más grande que la original`);
-    }
-    if (w.eval("gondolaTamano()") !== "sistema") falla("El tamaño de etiqueta por defecto no es el del sistema");
-    // Igual que la hoja del sistema: recuadro de 59.8 × 34.6 mm (el borde va 1 punto achicado hacia adentro), 10.1 mm arriba
-    const gs = w.eval('gondolaGrilla("sistema")');
+    const gs = w.eval("gondolaGrilla()");
     const mm = (v) => Math.round((v * 25.4) / 72 * 10) / 10;
     const b = 2 * gs.k;
-    if (mm(gs.cw - b) !== 59.8 || mm(gs.ch - b) !== 34.6 || mm(gs.my + gs.k) !== 10.1) falla(`La etiqueta del sistema no mide 59.8 × 34.6 mm con 10.1 mm arriba: ${mm(gs.cw - b)} × ${mm(gs.ch - b)}, ${mm(gs.my + gs.k)}`);
-    if (gs.my + 7 * gs.ch + 6 * gs.gy > 841.89 - 20) falla("Las 7 filas de etiquetas del sistema no entran en la hoja");
+    if (gs.porHoja !== 21) falla("Las etiquetas de góndola no son 21 por hoja: " + gs.porHoja);
+    if (mm(gs.cw - b) !== 59.8 || mm(gs.ch - b) !== 34.6 || mm(gs.my + gs.k) !== 10.1) falla(`La etiqueta no mide 59.8 × 34.6 mm con 10.1 mm arriba: ${mm(gs.cw - b)} × ${mm(gs.ch - b)}, ${mm(gs.my + gs.k)}`);
+    if (mm(gs.gx + b) !== 1 || mm(gs.gy + b) !== 1) falla(`El espacio entre etiquetas no es de 1 mm: ${mm(gs.gx + b)}, ${mm(gs.gy + b)}`);
+    if (gs.mx < 10 || gs.my + 7 * gs.ch + 6 * gs.gy > 841.89 - 20) falla("Las etiquetas de góndola no entran en la hoja");
+    // La letra del precio (JetBrains Mono) va dentro del PDF y se usa en el precio
+    const pdf = w.eval('String.fromCharCode(...gondolaPdf([{ barras: "7790710334535", interno: "803", nombre: "YERH CBSE H.SERRANAS 500X", precio: 2485 }], "29/12/2026"))');
+    if (!/\/FontFile2 9 0 R/.test(pdf) || !/\/BaseFont \/JetBrainsMono-Bold/.test(pdf)) falla("El PDF de etiquetas no lleva la letra del precio");
+    if (!/\/F5 [\d.]+ Tf [\d.]+ Tz [\d.]+ [\d.]+ Td \(\$ 2,485\) Tj/.test(pdf)) falla("El precio de la etiqueta no usa la letra del sistema");
   } catch (e) {
-    falla("Falló la prueba de los tamaños de etiqueta: " + e.message);
+    falla("Falló la prueba de la hoja de etiquetas: " + e.message);
   }
 
   // Formato de los importes: miles con coma, decimales con punto, siempre 2 decimales (no cambia el valor guardado)
@@ -901,7 +900,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
       if (!pdf.startsWith("%PDF-1.4") || !/\/Count 2 /.test(pdf) || !pdf.trimEnd().endsWith("%%EOF")) falla("El PDF de carteles está mal armado (9 carteles = 2 hojas)");
       if (!pdf.includes("(20% OFF)") || !pdf.includes("(4,000.00)")) falla("El PDF de carteles no tiene la etiqueta o el precio");
       const pdfG = texto(w.eval('gondolaPdf([{ barras: "7790895640490", interno: "9801", nombre: products[0].nombre, precio: 2500 }], "24/12/2026")'));
-      if (!/\/Count 1 /.test(pdfG) || !pdfG.includes("(2,500)") || !pdfG.includes("(.00)") || !pdfG.includes("\xd1AND\xda")) falla("La etiqueta de góndola no tiene el precio o el nombre con Ñ");
+      if (!/\/Count 1 /.test(pdfG) || !pdfG.includes("($ 2,500)") || !pdfG.includes("(.00)") || !pdfG.includes("\xd1AND\xda")) falla("La etiqueta de góndola no tiene el precio o el nombre con Ñ");
       if (!/re f/.test(pdfG)) falla("La etiqueta de góndola no tiene las barras");
       // Falta en góndola: con oferta va a carteles, sin oferta a etiquetas
       w.eval("cartelesGuardar([]); gondolaGuardar([])");
