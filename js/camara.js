@@ -40,8 +40,8 @@
       Object.entries(VISTAS).forEach(([k, id]) => document.getElementById(id).classList.toggle("hidden", k !== nombre));
       cerrarMenuMas();
       navRender();
-      // La cámara solo anda en Precios: al salir de ahí se apaga (como antes al pasar a "Excel y Gestión")
-      if (nombre !== "precios" && anterior === "precios") stopCamera();
+      // La cámara anda en la sección desde donde se prendió (Precios o Carteles): al cambiar de sección se apaga
+      if (nombre !== anterior) stopCamera();
       if (nombre === "precios" || nombre === "herramientas") renderQuickSamples();
       if (nombre === "productos") renderCatalogTable();
       if (nombre === "gestion") renderNotFound();
@@ -465,18 +465,91 @@
       };
     }
 
-    async function startCamera() {
+    // ----- Para qué se escanea: "precios" (la tarjeta del producto), "carteles" o "gondola" (se suma a esa lista) -----
+    let modoEscaneo = "precios";
+    const marcaCamara = document.createComment("lugar de la cámara");
+    readerWrapper.parentNode.insertBefore(marcaCamara, readerWrapper);
+    /** El visor vuelve a Precios (al apagar la cámara). */
+    function camaraASuLugar() {
+      if (readerWrapper.previousSibling !== marcaCamara) marcaCamara.after(readerWrapper, camTools);
+    }
+    function camEstado(t) {
+      scannerStatus.textContent = t;
+      if (modoEscaneo !== "precios") camMensaje(modoEscaneo, t, "info");
+    }
+    function camMensaje(modo, t, tipo) {
+      const el = document.getElementById("cam-msg-" + modo);
+      if (!el) return;
+      el.textContent = t;
+      el.className = "text-sm font-bold rounded-xl px-3 py-2 mb-2 " + (tipo === "ok" ? "bg-emerald-50 text-emerald-800" : tipo === "error" ? "bg-rose-50 text-rose-800" : tipo === "aviso" ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-700");
+    }
+    function camBotonesRender() {
+      document.querySelectorAll("[data-cam-modo]").forEach((b) => {
+        const activa = isScanning && modoEscaneo === b.dataset.camModo;
+        b.textContent = activa ? "⏹ Detener cámara" : b.dataset.camModo === "carteles" ? "📷 Escanear para cartelería" : "📷 Escanear para góndola";
+        b.classList.toggle("bg-rose-600", activa);
+        b.classList.toggle("hover:bg-rose-700", activa);
+        b.classList.toggle("bg-emerald-700", !activa);
+        b.classList.toggle("hover:bg-emerald-800", !activa);
+      });
+    }
+    /** Lo escaneado en Carteles: se suma a la lista de carteles o de etiquetas de góndola. */
+    let ultimoAgregado = { c: "", t: 0 };
+    function agregarEscaneado(modo, info) {
+      const hit = findProduct(info.candidates, false);
+      // Si se sigue apuntando al mismo producto, no se repite (y queda a la vista el "✓ Agregado")
+      const clave = modo + "|" + (hit ? hit.product.codigo_barras : info.raw);
+      const ahora = Date.now();
+      if (clave === ultimoAgregado.c && ahora - ultimoAgregado.t < 5000) {
+        ultimoAgregado.t = ahora;
+        return;
+      }
+      ultimoAgregado = { c: clave, t: ahora };
+      beep(Boolean(hit));
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate(80);
+        } catch {}
+      }
+      if (!hit) return camMensaje(modo, `No se encontró el código ${info.raw}.`, "error");
+      const p = hit.product;
+      if (modo === "gondola") {
+        if (p.es_combo) return camMensaje(modo, `${p.nombre}: los combos no llevan etiqueta de góndola.`, "aviso");
+        const nuevo = gondolaAgregar(p);
+        gondolaRender();
+        return camMensaje(modo, nuevo ? `✓ Agregada: ${p.nombre}` : `Ya estaba: ${p.nombre}`, nuevo ? "ok" : "aviso");
+      }
+      const nuevo = cartelesAgregar(p);
+      return camMensaje(modo, nuevo ? `✓ Agregado: ${p.nombre}` : `Ya estaba: ${p.nombre}`, nuevo ? "ok" : "aviso");
+    }
+    document.querySelectorAll("[data-cam-modo]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const modo = b.dataset.camModo;
+        if (isScanning && modoEscaneo === modo) return stopCamera();
+        if (isScanning) await stopCamera();
+        // La pantalla baja hasta el botón, para ver la cámara y lo que se va agregando
+        b.scrollIntoView({ behavior: "smooth", block: "start" });
+        startCamera(modo);
+      })
+    );
+
+    async function startCamera(modo = "precios") {
       if (isScanning) return;
+      modoEscaneo = typeof modo === "string" ? modo : "precios";
+      // La cámara se muestra en la sección desde donde se escanea
+      const destino = modoEscaneo === "precios" ? null : document.getElementById("cam-destino-" + modoEscaneo);
+      if (destino) destino.append(readerWrapper, camTools);
+      else camaraASuLugar();
       ensureAudio(); // antes de esperar la librería: el navegador solo habilita el sonido durante el toque
       if (!window.Html5Qrcode) {
         if (esperandoLibCamara) return; // ya se tocó "Iniciar" y se está cargando
         const pedido = ++pedidoCamara;
         esperandoLibCamara = true;
-        scannerStatus.textContent = "Preparando la cámara...";
+        camEstado("Preparando la cámara...");
         const cargada = await cargarLibCamara();
         esperandoLibCamara = false;
         if (!cargada) {
-          scannerStatus.textContent = "No se pudo cargar la librería de cámara. Revisá la conexión y probá de nuevo.";
+          camEstado("No se pudo cargar la librería de cámara. Revisá la conexión y probá de nuevo.");
           return;
         }
         if (pedido !== pedidoCamara || isScanning) return; // mientras cargaba se apagó la cámara
@@ -485,7 +558,7 @@
       try {
         readerWrapper.classList.remove("hidden");
         html5QrCode = html5QrCode || new window.Html5Qrcode("reader", opcionesLector());
-        scannerStatus.textContent = "Solicitando acceso a la cámara...";
+        camEstado("Solicitando acceso a la cámara...");
 
         await html5QrCode.start(
           { facingMode: "environment" },
@@ -497,6 +570,7 @@
             lastScanTime = now;
 
             const info = applyScanRule(decodedText, true);
+            if (modoEscaneo !== "precios") return agregarEscaneado(modoEscaneo, info);
             const hit = findProduct(info.candidates, false);
             searchInput.value = hit ? hit.matched : info.lookup;
             renderResultCard(info.lookup, info);
@@ -514,6 +588,7 @@
         );
 
         isScanning = true;
+        camBotonesRender();
         try {
           setupCamTools(); // la linterna y el zoom son un extra: si fallan, la cámara sigue funcionando
         } catch (err) {
@@ -521,12 +596,12 @@
         }
         btnStartCam.classList.add("hidden");
         btnStopCam.classList.remove("hidden");
-        scannerStatus.textContent = "Cámara activa. Apuntá al código de barras.";
+        camEstado(modoEscaneo === "precios" ? "Cámara activa. Apuntá al código de barras." : `Cámara activa: lo que escanees se suma a ${modoEscaneo === "carteles" ? "los carteles" : "las etiquetas de góndola"}.`);
       } catch {
         readerWrapper.classList.add("hidden");
         btnStopCam.classList.add("hidden");
         btnStartCam.classList.remove("hidden");
-        scannerStatus.textContent = "No se pudo activar la cámara. Verificá los permisos del navegador y que estés usando HTTPS.";
+        camEstado("No se pudo activar la cámara. Verificá los permisos del navegador y que estés usando HTTPS.");
       }
     }
 
@@ -536,6 +611,7 @@
       camTools.classList.add("hidden");
       if (!html5QrCode || !isScanning) {
         readerWrapper.classList.add("hidden");
+        camaraASuLugar();
         btnStopCam.classList.add("hidden");
         btnStartCam.classList.remove("hidden");
         return;
@@ -549,8 +625,11 @@
       btnStopCam.classList.add("hidden");
       btnStartCam.classList.remove("hidden");
       scannerStatus.textContent = "Cámara detenida.";
+      if (modoEscaneo !== "precios") camMensaje(modoEscaneo, "Cámara detenida.", "info");
+      camaraASuLugar();
+      camBotonesRender();
     }
 
-    btnStartCam.addEventListener("click", startCamera);
+    btnStartCam.addEventListener("click", () => startCamera("precios"));
     btnStopCam.addEventListener("click", stopCamera);
     btnCancelEdit.addEventListener("click", resetProductForm);

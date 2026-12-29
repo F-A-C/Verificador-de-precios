@@ -188,6 +188,32 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba de la navegación: " + e.message);
   }
 
+  // Escanear desde Carteles: lo leído va a la lista de carteles o a la de etiquetas de góndola, no a la tarjeta de Precios
+  if (esperaAdmin) try {
+    w.eval("localStorage.removeItem(CARTELES_KEY); localStorage.removeItem(GONDOLA_KEY); cartelesRender(); gondolaRender()");
+    const cod = w.eval("products.find((p) => !p.es_combo && p.codigo_barras).codigo_barras");
+    const tarjetaAntes = d.getElementById("result-card").innerHTML;
+    w.eval(`agregarEscaneado("gondola", applyScanRule("${cod}", true))`);
+    if (w.eval("gondolaItems().length") !== 1 || w.eval("cartelesProductos().length") !== 0) falla("Escanear para góndola no suma solo a las etiquetas de góndola");
+    if (!/✓ Agregada/.test(d.getElementById("cam-msg-gondola").textContent)) falla("Escanear para góndola no avisa qué agregó: " + d.getElementById("cam-msg-gondola").textContent);
+    w.eval(`agregarEscaneado("gondola", applyScanRule("${cod}", true))`);
+    if (!/✓ Agregada/.test(d.getElementById("cam-msg-gondola").textContent)) falla("Seguir apuntando al mismo producto tapa el aviso de agregado");
+    w.eval(`agregarEscaneado("carteles", applyScanRule("${cod}", true))`);
+    if (w.eval("cartelesProductos().length") !== 1 || !/✓ Agregado/.test(d.getElementById("cam-msg-carteles").textContent)) falla("Escanear para cartelería no suma a los carteles");
+    w.eval('agregarEscaneado("carteles", applyScanRule("0000000000017", true))');
+    if (!/No se encontró/.test(d.getElementById("cam-msg-carteles").textContent)) falla("Escanear un código que no está no avisa");
+    const combo = w.eval("(products.find((p) => p.es_combo) || {}).codigo_barras");
+    if (combo) {
+      w.eval(`agregarEscaneado("gondola", applyScanRule("${combo}", true))`);
+      if (w.eval("gondolaItems().length") !== 1 || !/combos no llevan/.test(d.getElementById("cam-msg-gondola").textContent)) falla("Un combo se agrega a las etiquetas de góndola");
+    }
+    if (d.getElementById("result-card").innerHTML !== tarjetaAntes) falla("Escanear desde Carteles cambia la tarjeta de Precios");
+    if (!d.getElementById("btn-cam-carteles") || !d.getElementById("btn-cam-gondola").closest("#gondola-section")) falla("Faltan los botones de escanear en Carteles");
+    w.eval("localStorage.removeItem(CARTELES_KEY); localStorage.removeItem(GONDOLA_KEY); cartelesRender(); gondolaRender(); ultimoAgregado = { c: '', t: 0 }");
+  } catch (e) {
+    falla("Falló la prueba de escanear desde Carteles: " + e.message);
+  }
+
   // Formato de los importes: miles con coma, decimales con punto, siempre 2 decimales (no cambia el valor guardado)
   try {
     const f = w.eval("[1000, 10000, 15999.9, 125000, 1250000.5, 0, 2530.257, -40].map(formatMoney)");

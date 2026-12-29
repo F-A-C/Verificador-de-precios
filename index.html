@@ -304,7 +304,11 @@
           <span class="flex items-center gap-3"><button id="btn-carteles-impresos" type="button" class="hidden text-xs font-bold text-slate-500 hover:text-emerald-700 cursor-pointer">Quitar impresos</button>
           <button id="btn-carteles-clear" type="button" class="text-xs font-bold text-slate-500 hover:text-rose-600 cursor-pointer">Vaciar</button></span>
         </div>
-        <label class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 py-1.5"><input id="carteles-auto" type="checkbox" checked /> Agregar solo lo que escaneo o busco</label>
+        <!-- Escanear con la cámara y sumar directo a los carteles -->
+        <button id="btn-cam-carteles" type="button" data-cam-modo="carteles" class="w-full my-2 px-4 py-3 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer">📷 Escanear para cartelería</button>
+        <div id="cam-destino-carteles"></div>
+        <p id="cam-msg-carteles" class="hidden text-sm font-bold rounded-xl px-3 py-2 mb-2"></p>
+        <label class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 py-1.5"><input id="carteles-auto" type="checkbox" checked /> Agregar solo lo que escaneo o busco en Precios</label>
         <div class="flex flex-wrap items-center gap-2 py-1.5 text-xs sm:text-sm font-semibold text-slate-700"><label class="flex items-center gap-1.5">Márgenes de la hoja <select id="carteles-margen" class="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-white"><option value="5">Chico</option><option value="8">Normal</option><option value="12">Grande</option></select></label><button id="btn-carteles-prueba" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Imprimir hoja de prueba</button></div>
         <p id="carteles-vacia" class="text-sm text-slate-500 py-2">Escaneá productos y se van juntando acá. Después los imprimís todos de una vez (8 carteles por hoja A4) o los bajás en PDF.</p>
         <div id="carteles-list" class="divide-y divide-slate-100"></div>
@@ -320,7 +324,11 @@
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Etiquetas de góndola <span id="gondola-cuenta" class="font-semibold">(0)</span></h2>
           <button id="btn-gondola-vaciar" type="button" class="text-xs font-bold text-slate-500 hover:text-rose-600 cursor-pointer">Vaciar</button>
         </div>
-        <p class="text-xs text-slate-500">Etiquetas chicas de precio con código de barras, 21 por hoja A4. Se agregan con "Falta en góndola" (si el producto no tiene oferta) o desde los cambios de precio.</p>
+        <p class="text-xs text-slate-500">Etiquetas chicas de precio con código de barras, 21 por hoja A4. Se agregan escaneando acá, con "Falta en góndola" (si el producto no tiene oferta) o desde los cambios de precio.</p>
+        <!-- Escanear con la cámara y sumar directo a las etiquetas de góndola -->
+        <button id="btn-cam-gondola" type="button" data-cam-modo="gondola" class="w-full my-2 px-4 py-3 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer">📷 Escanear para góndola</button>
+        <div id="cam-destino-gondola"></div>
+        <p id="cam-msg-gondola" class="hidden text-sm font-bold rounded-xl px-3 py-2 mb-2"></p>
         <div id="gondola-list" class="divide-y divide-slate-100"></div>
         <p id="gondola-aviso" class="text-xs font-semibold text-rose-700"></p>
         <div class="mt-2 grid grid-cols-2 gap-2">
@@ -929,7 +937,7 @@
 
   <script>
     // Versión de la app: subila cada vez que se publica un cambio (los celulares la leen de este archivo para avisar)
-    const APP_VERSION = "68";
+    const APP_VERSION = "69";
   </script>
   <!-- Programa: cada archivo es una parte (ver README) -->
   <script src="js/datos.js"></script>
