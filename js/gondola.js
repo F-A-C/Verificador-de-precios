@@ -55,20 +55,26 @@
     const PDF_W = 595.28; // A4 en puntos
     const PDF_H = 841.89;
     const pdfN = (n) => Number(n).toFixed(2);
-    let pdfCtx;
-    /** Ancho aproximado de un texto. F1/F3 Helvetica negrita (se mide con el navegador), F2/F4 Courier (ancho fijo). */
+    // Anchos de la Helvetica negrita del PDF (en milésimas del tamaño), del espacio (32) a "~" (126).
+    // Son los del propio PDF: así el ancho da igual en cualquier celular (antes se medía con la letra del
+    // celular, que en Android es más angosta, y algunos nombres se salían de la etiqueta).
+    const HELV_B = "278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 333 333 584 584 584 611 975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611 333 278 333 584 556 333 556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500 389 280 389 584".split(" ").map(Number);
+    const HELV_B_EXTRA = { "¡": 333, "¿": 611, "°": 400, "º": 365, "ª": 370, "´": 333, "¨": 333 };
+    function anchoLetraHelv(ch) {
+      const c = ch.charCodeAt(0);
+      if (c >= 32 && c <= 126) return HELV_B[c - 32];
+      if (HELV_B_EXTRA[ch]) return HELV_B_EXTRA[ch];
+      const base = ch.normalize("NFD")[0]; // Á → A, ñ → n
+      const b = base.charCodeAt(0);
+      return b >= 32 && b <= 126 ? HELV_B[b - 32] : 611;
+    }
+    /** Ancho de un texto en el PDF. F1/F3 Helvetica negrita, F2/F4 Courier (ancho fijo). */
     function pdfAncho(t, s, f) {
+      t = String(t ?? "");
       if (f === "F2" || f === "F4") return t.length * 0.6 * s;
-      if (pdfCtx === undefined) {
-        try {
-          pdfCtx = document.createElement("canvas").getContext("2d");
-        } catch {
-          pdfCtx = null;
-        }
-      }
-      if (!pdfCtx) return t.length * 0.62 * s;
-      pdfCtx.font = "bold 100px Arial, Helvetica, sans-serif";
-      return (pdfCtx.measureText(t).width * s) / 100;
+      let w = 0;
+      for (const ch of t) w += anchoLetraHelv(ch);
+      return (w * s) / 1000;
     }
     // El PDF usa la codificación de Windows: acentos y ñ andan; lo demás se reemplaza
     const pdfLimpio = (t) =>
@@ -285,7 +291,7 @@
       s += pdfTxt(MARCA_CARTEL, corte + 4, hy + hh * 0.28, Math.min(17, hh * 0.58), { al: "c", max: cw * 0.4 - 8 });
       Object.keys(ys).slice(1).forEach((k) => (s += pdfLin(x, ys[k][0] + ys[k][1], x + cw, ys[k][0] + ys[k][1], 0.6)));
       const [ny, nh] = ys.n;
-      const ln = pdfLineas(d.nombre, 11, "F1", cw - 16, 2);
+      const ln = pdfLineas(d.nombre, 12, "F1", cw - 16, 2); // se mide con la letra de un renglón (12)
       const tam = ln.length > 1 ? 10 : 12;
       ln.forEach((l, k) => (s += pdfTxt(l, x + 8, ny + nh / 2 + (ln.length > 1 ? 3 - k * 11 : -4), tam, { al: "c", max: cw - 16 })));
       const [sy, sh] = ys.s;
@@ -445,7 +451,9 @@
       let s = pdfCaja(x + 1, y + 1, cw - 2, ch - 2, 0.7);
       const yb = y + ch * 0.26;
       s += pdfLin(x + 1, yb, x + cw - 1, yb, 0.7);
-      const nombre = pdfLineas(e.nombre, 9.5, "F1", cw - 14, 2);
+      // En un renglón va con letra 11; si no entra así, en dos renglones con letra 9.5
+      let nombre = pdfLineas(e.nombre, 11, "F1", cw - 14, 1);
+      if (pdfAncho(nombre[0], 11, "F1") > cw - 14) nombre = pdfLineas(e.nombre, 9.5, "F1", 0, 2); // (0: partirlo siempre)
       const tn = nombre.length > 1 ? 9.5 : 11;
       nombre.forEach((l, k) => (s += pdfTxt(l, x + 7, y + ch - 14 - k * 11, tn, { al: "c", max: cw - 14 })));
       const [ent, dec] = precioPartes(e.precio);
@@ -472,12 +480,13 @@
     }
     function gondolaPdf(etiquetas, fecha) {
       const M = 14;
-      const cw = (PDF_W - 2 * M) / 3;
-      const ch = (PDF_H - 2 * M) / 7;
+      const G = 6; // espacio entre etiquetas (unos 2 mm), para recortarlas cómodas
+      const cw = (PDF_W - 2 * M - 2 * G) / 3;
+      const ch = (PDF_H - 2 * M - 6 * G) / 7;
       const paginas = [];
       for (let i = 0; i < etiquetas.length; i += 21) {
         let s = "";
-        etiquetas.slice(i, i + 21).forEach((e, k) => (s += pdfEtiquetaGondola(e, M + (k % 3) * cw, PDF_H - M - (Math.floor(k / 3) + 1) * ch, cw, ch, fecha)));
+        etiquetas.slice(i, i + 21).forEach((e, k) => (s += pdfEtiquetaGondola(e, M + (k % 3) * (cw + G), PDF_H - M - Math.floor(k / 3) * (ch + G) - ch, cw, ch, fecha)));
         paginas.push(s);
       }
       return pdfDocumento(paginas);

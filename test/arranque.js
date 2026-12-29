@@ -224,6 +224,19 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba de textos del PDF: " + e.message);
   }
 
+  // PDF: el ancho de las letras es el de la Helvetica del PDF, igual en cualquier celular (no la letra del navegador)
+  try {
+    const a = w.eval('pdfAncho("PASM ENTRENUTS MANI COCO 370X", 11, "F1")');
+    if (Math.abs(a - 198.022) > 0.01) falla("El ancho de la letra del PDF no es el de Helvetica negrita: " + a);
+    if (Math.abs(w.eval('pdfAncho("Ñ", 10, "F1")') - 7.22) > 0.001) falla("La Ñ no se mide como N en el PDF");
+    // Etiqueta de góndola (21 por hoja, con espacio entre etiquetas): ese nombre va en 2 renglones
+    const cw = (595.28 - 28 - 12) / 3;
+    const l = w.eval(`(() => { let n = pdfLineas("PASM ENTRENUTS MANI COCO 370X", 11, "F1", ${cw} - 14, 1); if (pdfAncho(n[0], 11, "F1") > ${cw} - 14) n = pdfLineas("PASM ENTRENUTS MANI COCO 370X", 9.5, "F1", 0, 2); return n; })()`);
+    if (l.length !== 2) falla("Un nombre que no entra en un renglón de la etiqueta no se parte en dos: " + JSON.stringify(l));
+  } catch (e) {
+    falla("Falló la prueba del ancho de letra del PDF: " + e.message);
+  }
+
   // Formato de los importes: miles con coma, decimales con punto, siempre 2 decimales (no cambia el valor guardado)
   try {
     const f = w.eval("[1000, 10000, 15999.9, 125000, 1250000.5, 0, 2530.257, -40].map(formatMoney)");
