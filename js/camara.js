@@ -493,6 +493,45 @@
         b.classList.toggle("hover:bg-emerald-800", !activa);
       });
     }
+    /** Aviso al escanear para góndola un producto en oferta: le conviene un cartel de oferta, o igual la etiqueta. */
+    function camAvisoOferta(p, r) {
+      const el = document.getElementById("cam-msg-gondola");
+      if (!el) return;
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate([80, 80, 80]);
+        } catch {}
+      }
+      el.className = "text-sm font-bold rounded-xl px-3 py-2 mb-2 bg-amber-100 text-amber-900 border border-amber-300";
+      el.textContent = "";
+      const t = document.createElement("span");
+      t.className = "block";
+      t.textContent = `🏷️ Este producto está en oferta: ${p.nombre}${r.pill ? ` (${r.pill})` : ""}, a ${formatMoney(r.price)}${r.kind === "llevando" ? " c/u" : ""}.`;
+      const t2 = document.createElement("span");
+      t2.className = "block font-semibold mt-0.5";
+      t2.textContent = "Mejor hacele un cartel de oferta.";
+      const botones = document.createElement("span");
+      botones.className = "flex flex-wrap gap-2 mt-2";
+      const boton = (texto, clase, fn) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "px-3 py-1.5 rounded-lg text-xs font-bold " + clase;
+        b.textContent = texto;
+        b.addEventListener("click", fn);
+        botones.append(b);
+        return b;
+      };
+      boton("Pasar a cartel de oferta", "bg-amber-600 hover:bg-amber-700 text-white", () => {
+        const nuevo = cartelesAgregar(p);
+        camMensaje("gondola", nuevo ? `✓ Pasado a carteles de oferta: ${p.nombre}` : `Ya estaba en carteles: ${p.nombre}`, nuevo ? "ok" : "aviso");
+      }).dataset.oferta = "cartel";
+      boton("Agregar igual a góndola", "bg-white border border-amber-400 text-amber-900 hover:bg-amber-50", () => {
+        const nuevo = gondolaAgregar(p);
+        gondolaRender();
+        camMensaje("gondola", nuevo ? `✓ Agregada a góndola: ${p.nombre}` : `Ya estaba: ${p.nombre}`, nuevo ? "ok" : "aviso");
+      }).dataset.oferta = "gondola";
+      el.append(t, t2, botones);
+    }
     /** Lo escaneado en Carteles: se suma a la lista de carteles o de etiquetas de góndola. */
     let ultimoAgregado = { c: "", t: 0 };
     function agregarEscaneado(modo, info) {
@@ -515,6 +554,9 @@
       const p = hit.product;
       if (modo === "gondola") {
         if (p.es_combo) return camMensaje(modo, `${p.nombre}: los combos no llevan etiqueta de góndola.`, "aviso");
+        // En oferta: mejor un cartel de oferta. No se agrega solo: se pregunta con dos botones
+        const r = getPriceSummary(withSiblingOffer(p));
+        if (r.kind !== "regular") return camAvisoOferta(p, r);
         const nuevo = gondolaAgregar(p);
         gondolaRender();
         return camMensaje(modo, nuevo ? `✓ Agregada: ${p.nombre}` : `Ya estaba: ${p.nombre}`, nuevo ? "ok" : "aviso");

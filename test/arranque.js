@@ -191,7 +191,8 @@ async function probar(nombre, hash, esperaAdmin, base) {
   // Escanear desde Carteles: lo leído va a la lista de carteles o a la de etiquetas de góndola, no a la tarjeta de Precios
   if (esperaAdmin) try {
     w.eval("localStorage.removeItem(CARTELES_KEY); localStorage.removeItem(GONDOLA_KEY); cartelesRender(); gondolaRender()");
-    const cod = w.eval("products.find((p) => !p.es_combo && p.codigo_barras).codigo_barras");
+    const sinOferta = "(p) => !p.es_combo && p.codigo_barras && getPriceSummary(withSiblingOffer(p)).kind === 'regular'";
+    const cod = w.eval(`products.find(${sinOferta}).codigo_barras`);
     const tarjetaAntes = d.getElementById("result-card").innerHTML;
     w.eval(`agregarEscaneado("gondola", applyScanRule("${cod}", true))`);
     if (w.eval("gondolaItems().length") !== 1 || w.eval("cartelesProductos().length") !== 0) falla("Escanear para góndola no suma solo a las etiquetas de góndola");
@@ -206,6 +207,23 @@ async function probar(nombre, hash, esperaAdmin, base) {
     if (combo) {
       w.eval(`agregarEscaneado("gondola", applyScanRule("${combo}", true))`);
       if (w.eval("gondolaItems().length") !== 1 || !/combos no llevan/.test(d.getElementById("cam-msg-gondola").textContent)) falla("Un combo se agrega a las etiquetas de góndola");
+    }
+    // Un producto en oferta escaneado para góndola: avisa, sugiere el cartel de oferta y no se agrega solo
+    const oferta = w.eval("(products.find((p) => !p.es_combo && p.codigo_barras && getPriceSummary(withSiblingOffer(p)).kind !== 'regular') || {}).codigo_barras");
+    if (!oferta) falla("Los datos de prueba no tienen un producto en oferta");
+    else {
+      w.eval("localStorage.removeItem(CARTELES_KEY); cartelesRender()");
+      const g0 = w.eval("gondolaItems().length");
+      w.eval(`agregarEscaneado("gondola", applyScanRule("${oferta}", true))`);
+      const msg = d.getElementById("cam-msg-gondola");
+      if (!/está en oferta/.test(msg.textContent) || !/cartel de oferta/.test(msg.textContent)) falla("Escanear para góndola un producto en oferta no avisa: " + msg.textContent);
+      if (w.eval("gondolaItems().length") !== g0 || w.eval("cartelesProductos().length") !== 0) falla("Un producto en oferta escaneado para góndola se agrega solo");
+      msg.querySelector('[data-oferta="cartel"]').click();
+      if (w.eval("cartelesProductos().length") !== 1 || w.eval("gondolaItems().length") !== g0) falla("\"Pasar a cartel de oferta\" no lo suma a carteles");
+      w.eval("ultimoAgregado = { c: '', t: 0 }");
+      w.eval(`agregarEscaneado("gondola", applyScanRule("${oferta}", true))`);
+      d.getElementById("cam-msg-gondola").querySelector('[data-oferta="gondola"]').click();
+      if (w.eval("gondolaItems().length") !== g0 + 1) falla("\"Agregar igual a góndola\" no lo suma a las etiquetas");
     }
     if (d.getElementById("result-card").innerHTML !== tarjetaAntes) falla("Escanear desde Carteles cambia la tarjeta de Precios");
     if (!d.getElementById("btn-cam-carteles") || !d.getElementById("btn-cam-gondola").closest("#gondola-section")) falla("Faltan los botones de escanear en Carteles");

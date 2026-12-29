@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 74, t: "Aviso de oferta al escanear para góndola", items: [], admin: ["Si escaneás para góndola un producto que está en oferta, te avisa que está en oferta y te sugiere hacerle un cartel de oferta. Con un toque lo pasás a carteles, o lo agregás igual a góndola."] },
       { v: 73, t: "Etiquetas de góndola como las del sistema", items: [], admin: ["El precio de las etiquetas de góndola sale con la misma letra que las etiquetas del sistema.", "Las etiquetas van con 1 mm de espacio entre ellas, siempre del tamaño de las del sistema (ya no hay que elegir el tamaño)."] },
       { v: 72, t: "Etiquetas de góndola del tamaño del sistema", items: [], admin: ["Las etiquetas de góndola salen por defecto del mismo tamaño que las del sistema: 60 × 34.6 mm, 21 por hoja.", "Si querés, elegís otro tamaño: Grande (la de antes, 21 por hoja) o Chica (36 por hoja). El diseño es el mismo."] },
       { v: 71, t: "Etiquetas de góndola más prolijas", items: [], admin: ["En el PDF de etiquetas de góndola los nombres ya no se salen del cuadro en ningún celular: si no entran en un renglón, van en dos.", "Las etiquetas tienen un poco de espacio entre ellas para recortarlas cómodas. Siguen siendo 21 por hoja."] },
