@@ -18,6 +18,15 @@
   <style>
     /* Modo cliente: solo la cámara y el precio, sin menús ni buscador */
     body.modo-cliente .oculto-cliente { display: none !important; }
+    /* Barra de secciones */
+    .nav-btn { color: #475569; }
+    .nav-btn:hover { color: #0f172a; background: #f1f5f9; }
+    .nav-btn.activa { background: #2563eb; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    body:not(.es-admin) .solo-admin { display: none !important; }
+    body.es-admin .nav-secundaria { display: none; }
+    body:not(.es-admin) .nav-mas { display: none !important; }
+    @media (min-width: 640px) { body.es-admin .nav-secundaria { display: flex; } }
+    body.modo-cliente #contenedor { padding-bottom: 1.25rem; }
     .modo-cliente-only { display: none; }
     /* Ocultos a pedido: pruebas rápidas y últimos consultados */
     #quick-samples, #quick-samples-titulo, #history-section { display: none !important; }
@@ -42,6 +51,10 @@
     #print-area .k4 .sig { font-size: 24pt; font-weight: 900; margin-right: 1.5mm; }
     #print-area .k4 .num { font-size: 36pt; font-weight: 900; letter-spacing: -0.4mm; }
     #print-area .k4 .cu { font-size: 11pt; font-weight: 900; margin-left: 1mm; }
+    #print-area .k4 .num.largo { font-size: 30pt; }
+    #print-area .k4 .num.muy-largo { font-size: 25pt; }
+    #print-area .kombo .k4 .num.largo { font-size: 26pt; }
+    #print-area .kombo .k4 .num.muy-largo { font-size: 22pt; }
     #print-area .k5 { display: flex; }
     #print-area .k5 > div { flex: 1; text-align: center; padding: 1mm 1mm 1.3mm; }
     #print-area .k5 > div + div { border-left: 0.4mm solid #1a1a1a; }
@@ -78,10 +91,10 @@
   <button id="aviso-version" type="button" class="hidden fixed top-0 inset-x-0 z-[60] bg-amber-500 text-white text-xs sm:text-sm font-bold px-4 py-2.5 text-center cursor-pointer oculto-cliente"><span id="aviso-version-txt"></span></button>
   <button id="btn-salir-cliente" type="button" aria-label="Salir del modo cliente (tocar 3 veces)" class="modo-cliente-only fixed top-2 right-2 z-[60] w-9 h-9 rounded-full bg-black/10 text-black/30 text-xs">✕</button>
   <!-- Contenedor principal -->
-  <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
+  <div id="contenedor" class="max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-28 sm:py-8">
 
     <!-- Encabezado con navegación por pestañas -->
-    <header class="oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <header class="oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-5">
       <div>
         <div class="flex items-center gap-2">
           <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
@@ -96,24 +109,25 @@
         </p>
       </div>
 
-      <!-- Pestañas principales -->
-      <nav id="main-nav" aria-label="Navegación principal" class="grid grid-cols-2 sm:flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl shrink-0">
-        <button
-          id="tab-scanner"
-          type="button"
-          class="px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer"
-        >
-          Escáner y Precios
-        </button>
-        <button
-          id="tab-admin"
-          type="button"
-          class="px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer"
-        >
-          Excel y Gestión
-        </button>
-      </nav>
     </header>
+
+    <!-- Navegación entre secciones: abajo en el celular, arriba en la computadora -->
+    <nav id="main-nav" aria-label="Secciones" class="oculto-cliente fixed sm:sticky bottom-0 sm:bottom-auto sm:top-2 inset-x-0 z-40 sm:mb-5 bg-white/95 backdrop-blur border-t sm:border border-slate-200 sm:rounded-2xl shadow-[0_-2px_10px_rgba(0,0,0,0.06)] sm:shadow-sm px-1.5 sm:px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:py-2">
+      <div class="flex sm:flex-wrap gap-1 sm:gap-1.5">
+        <button id="tab-scanner" type="button" data-ir-vista="precios" class="nav-btn flex-1 sm:flex-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-4 py-1.5 sm:py-2.5 rounded-lg text-[11px] sm:text-sm font-bold transition cursor-pointer"><span class="text-lg sm:text-base leading-none" aria-hidden="true">🔍</span><span class="nav-txt">Precios</span></button>
+        <button id="tab-carteles" type="button" data-ir-vista="carteles" class="nav-btn flex-1 sm:flex-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-4 py-1.5 sm:py-2.5 rounded-lg text-[11px] sm:text-sm font-bold transition cursor-pointer solo-admin"><span class="text-lg sm:text-base leading-none" aria-hidden="true">🖨</span><span class="nav-txt">Carteles</span></button>
+        <button id="tab-admin" type="button" data-ir-vista="productos" class="nav-btn flex-1 sm:flex-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-4 py-1.5 sm:py-2.5 rounded-lg text-[11px] sm:text-sm font-bold transition cursor-pointer solo-admin"><span class="text-lg sm:text-base leading-none" aria-hidden="true">📦</span><span class="nav-txt">Productos</span></button>
+        <button id="tab-gestion" type="button" data-ir-vista="gestion" class="nav-btn flex-1 sm:flex-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-4 py-1.5 sm:py-2.5 rounded-lg text-[11px] sm:text-sm font-bold transition cursor-pointer solo-admin"><span class="text-lg sm:text-base leading-none" aria-hidden="true">📊</span><span class="nav-txt">Gestión</span></button>
+        <button id="tab-stock" type="button" data-ir-vista="stock" class="nav-btn flex-1 sm:flex-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-4 py-1.5 sm:py-2.5 rounded-lg text-[11px] sm:text-sm font-bold transition cursor-pointer nav-secundaria"><span class="text-lg sm:text-base leading-none" aria-hidden="true">📅</span><span class="nav-txt">Stock y venc.</span></button>
+        <button id="tab-herramientas" type="button" data-ir-vista="herramientas" class="nav-btn flex-1 sm:flex-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-4 py-1.5 sm:py-2.5 rounded-lg text-[11px] sm:text-sm font-bold transition cursor-pointer nav-secundaria"><span class="text-lg sm:text-base leading-none" aria-hidden="true">🛠</span><span class="nav-txt">Herramientas</span></button>
+        <button id="tab-mas" type="button" aria-haspopup="true" aria-expanded="false" class="nav-btn nav-mas sm:hidden flex-1 sm:flex-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-4 py-1.5 sm:py-2.5 rounded-lg text-[11px] sm:text-sm font-bold transition cursor-pointer"><span class="text-lg leading-none" aria-hidden="true">☰</span><span class="nav-txt">Más</span></button>
+      </div>
+      <!-- Menú "Más" (celular) -->
+      <div id="nav-mas-menu" class="hidden absolute bottom-full right-2 mb-2 w-56 bg-white rounded-2xl shadow-lg border border-slate-200 p-2 space-y-1">
+        <button type="button" data-ir-vista="stock" class="w-full text-left px-3 py-3 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100 cursor-pointer">📅 Stock y vencimientos</button>
+        <button type="button" data-ir-vista="herramientas" class="w-full text-left px-3 py-3 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100 cursor-pointer">🛠 Herramientas</button>
+      </div>
+    </nav>
 
     <!-- Aviso cuando se abre desde file:// sobre la necesidad de HTTPS para usar la cámara -->
     <div id="protocol-banner" class="hidden mb-5 bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl p-4 shadow-sm">
@@ -133,7 +147,7 @@
     <!-- ===================================================================== -->
     <!-- VISTA 1: ESCÁNER Y PRECIOS                                            -->
     <!-- ===================================================================== -->
-    <main id="view-scanner" class="space-y-5">
+    <main id="view-scanner" data-vista class="space-y-5">
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -206,70 +220,18 @@
           <div id="multi-result" class="mt-3 overflow-auto"></div>
         </details>
 
-        <details id="faltantes-box" class="oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-          <summary class="cursor-pointer text-sm font-bold text-slate-700">Faltantes en góndola <span id="faltantes-cuenta" class="text-slate-500 font-semibold">(0)</span></summary>
-          <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "Falta en góndola" para sumarlo acá.</p>
-          <div id="faltantes-lista" class="mt-2 text-xs sm:text-sm"></div>
-          <div class="mt-2 flex flex-wrap gap-2">
-            <button id="faltantes-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar Excel</button>
-            <button id="faltantes-vaciar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Vaciar lista</button>
-          </div>
-        </details>
 
-        <details id="venc-box" class="hidden oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-          <summary class="cursor-pointer text-sm font-bold text-slate-700">📅 Vencimientos <span id="venc-cuenta" class="text-slate-500 font-semibold">(0)</span> <span id="venc-alerta" class="hidden ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700"></span></summary>
-          <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "📅 Vencimiento" y cargá la fecha y cuántas unidades son. Se ordenan por fecha: primero las que vencen antes. Si lo volvés a contar otra semana, cargalo con la misma fecha: el Excel lo pone en la columna de esa semana (Semana 1 a 4).</p>
-          <label class="mt-2 block text-xs font-bold text-slate-700">Sucursal (para el Excel)<br/><input id="venc-sucursal" type="text" maxlength="40" placeholder="Ej.: 17 - Nombre de la sucursal" class="mt-1 w-full sm:w-72 border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white font-normal" /></label>
-          <div id="venc-lista" class="mt-2 text-xs sm:text-sm"></div>
-          <div class="mt-2 flex flex-wrap gap-2">
-            <button id="venc-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar Excel</button>
-            <button id="venc-quitar-vencidos" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Quitar los ya vencidos</button>
-            <button id="venc-vaciar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Vaciar lista</button>
-          </div>
-        </details>
 
-        <details id="stock-box" class="hidden oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-          <summary class="cursor-pointer text-sm font-bold text-slate-700">📦 Stock <span id="stock-cuenta" class="text-slate-500 font-semibold">(0)</span> <span id="stock-alerta" class="hidden ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700"></span></summary>
-          <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "📦 Stock" y poné cuántas unidades hay, o cargalo desde un Excel en Excel y Gestión. Queda guardado solo en este dispositivo.</p>
-          <div class="mt-2 grid grid-cols-3 gap-2">
-            <button type="button" data-stock-filtro="todos" class="rounded-xl border border-slate-200 bg-white p-2 text-center cursor-pointer"><span class="block text-lg font-black text-slate-800">0</span><span class="block text-[11px] font-bold text-slate-600">Todos</span></button>
-            <button type="button" data-stock-filtro="sin" class="rounded-xl border border-rose-200 bg-rose-50 p-2 text-center cursor-pointer"><span class="block text-lg font-black text-rose-700">0</span><span class="block text-[11px] font-bold text-rose-800">Sin stock</span></button>
-            <button type="button" data-stock-filtro="poco" class="rounded-xl border border-amber-200 bg-amber-50 p-2 text-center cursor-pointer"><span class="block text-lg font-black text-amber-700">0</span><span class="block text-[11px] font-bold text-amber-800">Poco (3 o menos)</span></button>
-          </div>
-          <div id="stock-lista" class="mt-2 text-xs sm:text-sm max-h-96 overflow-auto"></div>
-          <div class="mt-2 flex flex-wrap gap-2">
-            <button id="stock-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar Excel</button>
-            <button id="stock-vaciar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Vaciar lista</button>
-          </div>
-          <div class="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-            <p class="text-sm font-bold text-slate-800">🧾 Pedido por proveedor</p>
-            <p id="pedido-resumen" class="text-xs text-slate-500 mt-0.5"></p>
-            <div id="pedido-lista" class="mt-1 text-xs sm:text-sm max-h-96 overflow-auto"></div>
-            <button id="pedido-xlsx" type="button" class="mt-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer disabled:opacity-50">⬇ Excel del pedido (una hoja por proveedor)</button>
-          </div>
-        </details>
 
-        <div class="flex flex-wrap gap-2 oculto-cliente">
-          <button id="btn-inventario" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">📋 Inventario</button>
-          <button id="btn-cuenta" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🧾 Cuenta rápida</button>
+
+        <div class="oculto-cliente flex flex-wrap items-center gap-2">
           <button id="btn-carteles" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">🖨 Imprimir carteles</button>
-          <button id="btn-letra" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🔠 Letra grande</button>
-          <button id="btn-cliente" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🖥 Modo cliente (pantalla completa)</button>
         </div>
-
-        <!-- Botones de pruebas rápidas -->
-        <div class="oculto-cliente pt-1 border-t border-slate-100">
-          <p id="quick-samples-titulo" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
-            Pruebas rápidas
-          </p>
-          <div id="quick-samples" class="flex flex-wrap gap-2"></div>
-          <p id="catalog-status" class="mt-3 text-[11px] text-slate-500"></p>
-          <button id="btn-install" type="button" class="hidden mt-3 px-4 py-2 rounded-xl text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 cursor-pointer">📲 Instalar la app en este celular</button>
-        </div>
+        <p id="catalog-status" class="oculto-cliente text-[11px] text-slate-500"></p>
       </section>
 
       <!-- Modo inventario (administrador). La barra queda fija abajo de la pantalla mientras se cuenta -->
-      <div id="inv-barra" class="hidden oculto-cliente sticky bottom-2 z-30 bg-white rounded-2xl shadow-lg border-2 border-blue-400 p-3 space-y-2">
+      <div id="inv-barra" class="hidden oculto-cliente sticky bottom-24 sm:bottom-2 z-30 bg-white rounded-2xl shadow-lg border-2 border-blue-400 p-3 space-y-2">
         <div id="inv-actual" class="text-sm"></div>
         <form id="inv-form" class="hidden flex flex-wrap items-end gap-2">
           <label class="text-xs font-bold text-slate-700">Unidades contadas<br /><input id="inv-cant" type="number" min="0" step="1" inputmode="numeric" class="mt-1 w-32 border border-slate-300 rounded-lg px-3 py-2 text-lg font-bold bg-white" /></label>
@@ -323,11 +285,18 @@
         <div id="cuenta-list" class="divide-y divide-slate-100"></div>
         <div class="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between">
           <span class="text-sm font-bold text-slate-600">Total</span>
-          <span id="cuenta-total" class="text-2xl sm:text-3xl font-black text-slate-900">$ 0,00</span>
+          <span id="cuenta-total" class="text-2xl sm:text-3xl font-black text-slate-900">$ 0.00</span>
         </div>
         <p id="cuenta-ahorro" class="hidden mt-1 text-sm font-bold text-emerald-700"></p>
         <p class="mt-1 text-[11px] text-slate-500">Total orientativo: confirmá el importe final en caja.</p>
       </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- CARTELES Y OFERTAS (administrador)                                    -->
+    <!-- ===================================================================== -->
+    <main id="view-carteles" data-vista class="hidden space-y-5">
       <!-- Carteles para imprimir -->
       <section id="carteles-section" class="hidden oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
         <div class="flex items-center justify-between mb-1">
@@ -345,7 +314,6 @@
           <button id="btn-carteles-xlsx" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer disabled:opacity-50">⬇ Bajar Excel</button>
         </div>
       </section>
-
       <!-- Etiquetas de precio de góndola (solo administrador; aparece cuando hay alguna en la lista) -->
       <section id="gondola-section" class="hidden oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
         <div class="flex items-center justify-between mb-1">
@@ -363,11 +331,10 @@
     </main>
 
     <!-- ===================================================================== -->
-    <!-- VISTA 2: EXCEL Y GESTIÓN                                              -->
+    <!-- PRODUCTOS Y CATÁLOGO (administrador)                                  -->
     <!-- ===================================================================== -->
-    <main id="view-admin" class="hidden space-y-5">
+    <main id="view-admin" data-vista class="hidden space-y-5">
       <div id="admin-aviso" class="hidden text-xs sm:text-sm font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3"></div>
-
       <!-- Resumen del catálogo -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
         <h2 class="text-base sm:text-lg font-bold text-slate-900">Resumen del catálogo</h2>
@@ -397,8 +364,6 @@
         <div id="extra-list" class="hidden"></div>
         <div id="summary-feedback"></div>
       </section>
-
-
       <!-- Catálogo compartido: publicación en GitHub (no está en la copia para un kiosco) -->
       <section id="publicar-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
         <div>
@@ -478,7 +443,6 @@
         </div>
         <p id="publish-check" class="hidden text-xs sm:text-sm font-bold rounded-xl p-3"></p>
       </section>
-
       <!-- Búsqueda de códigos escaneados (automática) -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-2">
         <h2 class="text-base sm:text-lg font-bold text-slate-900">Búsqueda por código de barras</h2>
@@ -486,256 +450,32 @@
           Al escanear o escribir un código largo (8 dígitos o más), la app busca primero el <strong>código completo</strong> y, si no lo encuentra, lo busca <strong>sin el último dígito</strong>. No hace falta configurar nada.
         </p>
       </section>
-
-      <!-- Importación multi-hoja (.xlsx): 4 hojas de ofertas + hoja de productos -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">Importar Excel (.xlsx) de 5 hojas</h2>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Lee <strong>mensual</strong> (13 cols), <strong>destacado</strong> (13 cols), <strong>combo</strong> (10 cols) y <strong>pdp</strong> (13 cols) son las ofertas. <strong>productos</strong> (4 cols: código interno, código de barras, descripción, precio) es la lista de precios de todo lo demás.
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              id="btn-download-template"
-              type="button"
-              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
-            >
-              Descargar plantilla 5 hojas (.xlsx)
-            </button>
-            <button
-              id="btn-clear-offers"
-              type="button"
-              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 transition cursor-pointer"
-            >
-              Limpiar ofertas actuales
-            </button>
-            <button
-              id="btn-reset-demo"
-              type="button"
-              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
-            >
-              Restaurar ejemplos
-            </button>
-          </div>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-          <input
-            id="excel-file-input"
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 file:cursor-pointer cursor-pointer"
-          />
-        </div>
-
-        <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
-          <input id="import-replace-all" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
-          <span>
-            <strong class="text-slate-800">Reemplazar todo el catálogo.</strong>
-            Por defecto, al importar solo se agregan los productos nuevos y se actualizan los que cambiaron; los que no estén en el archivo se conservan. Marcá esta casilla para borrar lo anterior y quedarte solo con lo del archivo.
-          </span>
-        </label>
-
-        <div id="import-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-          Listo para importar tu archivo .xlsx con las hojas <strong>mensual</strong>, <strong>destacado</strong>, <strong>combo</strong>, <strong>pdp</strong> y <strong>productos</strong> (la de productos es opcional).
-        </div>
-      </section>
-
-      <!-- Deshacer la última carga -->
+      <!-- Tabla del catálogo cargado -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Deshacer la última carga</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
-            Antes de cada carga de Excel (ofertas, 5 hojas, precios del día) se guarda una copia del catálogo en este dispositivo. Si el archivo venía mal, podés volver a la versión anterior.
-          </p>
+        <div class="flex items-center justify-between">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+            Productos cargados (<span id="product-count">0</span>)
+          </h2>
         </div>
-        <p id="undo-info" class="text-xs sm:text-sm text-slate-700"></p>
-        <button id="btn-undo" type="button" disabled class="opacity-50 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-white shadow-sm transition cursor-pointer">
-          ↩ Volver a la versión anterior
-        </button>
-        <div id="undo-hist" class="space-y-1"></div>
-        <div id="undo-feedback"></div>
-      </section>
 
-      <!-- Códigos no encontrados -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Códigos no encontrados</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
-            Los códigos que se escanearon o buscaron en <strong>este dispositivo</strong> y no estaban en el catálogo. Sirven para saber qué falta cargar en el Excel. Salen de la lista solos cuando el producto se carga.
-          </p>
-        </div>
-        <p id="notfound-info" class="text-xs sm:text-sm text-slate-700"></p>
-        <ul id="notfound-list" class="text-xs sm:text-sm max-h-64 overflow-y-auto divide-y divide-slate-100"></ul>
-        <div class="flex gap-2">
-          <button id="btn-notfound-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer">⬇ Descargar Excel</button>
-          <button id="btn-notfound-copy" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer disabled:opacity-50">Copiar lista</button>
-          <button id="btn-notfound-clear" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer disabled:opacity-50">Borrar lista</button>
+        <input id="catalog-filtro" type="search" placeholder="Buscar en el catálogo (nombre, código de barras o código interno)…" class="w-full mb-2 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm" />
+        <p id="catalog-nota" class="hidden mb-2 text-xs text-slate-500"></p>
+        <div class="overflow-x-auto">
+          <table class="tabla-tarjetas w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                <th class="py-2.5 pr-3">Código</th>
+                <th class="py-2.5 pr-3">Artículo</th>
+                <th class="py-2.5 pr-3">Origen</th>
+                <th class="py-2.5 pr-3">Precio</th>
+                <th class="py-2.5 pr-3">Oferta</th>
+                <th class="py-2.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
         </div>
       </section>
-
-      <!-- Historial de precios -->
-      <section id="histp-section" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <h2 class="text-base sm:text-lg font-bold text-slate-900">Historial de precios</h2>
-        <p id="histp-info" class="text-xs sm:text-sm text-slate-500"></p>
-        <input id="histp-buscar" type="search" placeholder="Buscar un producto por nombre o código interno" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-        <ul id="histp-lista" class="text-xs sm:text-sm max-h-80 overflow-y-auto divide-y divide-slate-100"></ul>
-      </section>
-
-      <!-- Productos más consultados -->
-      <section id="cons-section" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <h2 class="text-base sm:text-lg font-bold text-slate-900">Más consultados</h2>
-        <p class="text-xs sm:text-sm text-slate-500">Cuenta las consultas hechas <strong>en este dispositivo</strong>.</p>
-        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Productos más consultados</p>
-        <ul id="cons-lista" class="text-xs sm:text-sm divide-y divide-slate-100"></ul>
-        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Códigos sin encontrar más buscados</p>
-        <ul id="cons-noenc" class="text-xs sm:text-sm divide-y divide-slate-100"></ul>
-        <button id="btn-cons-clear" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Reiniciar contador</button>
-      </section>
-
-      <!-- Cargar Ofertas (4 hojas) -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar Ofertas</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
-            Excel con las 4 hojas de ofertas: <strong>mensual</strong>, <strong>destacado</strong> y <strong>pdp</strong> (13 columnas cada una) y <strong>combo</strong> (10 columnas).
-            Se cargan las ofertas y, si el archivo trae otro <strong>precio regular</strong>, también se actualiza (en todos los códigos de barras del artículo). <strong>No se cambian los nombres ni los demás datos</strong> de los productos que ya están cargados.
-          </p>
-        </div>
-
-        <input
-          id="offers-file-input"
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-amber-50 file:text-amber-800 hover:file:bg-amber-100 file:cursor-pointer cursor-pointer"
-        />
-
-        <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
-          <input id="offers-clear-old" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer" />
-          <span>Quitar las ofertas anteriores que no estén en este archivo (así quedan solo las ofertas del archivo nuevo)</span>
-        </label>
-
-        <div id="offers-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-          Listo para cargar el archivo de ofertas.
-        </div>
-      </section>
-
-      <!-- Actualización diaria de precios (Excel de 6 columnas) -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Actualizar precios del día</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Cargá el Excel con los cambios de precio (primera hoja), o el <strong>Padrón de Artículos Simplificado</strong> (se reconocen sus columnas por el encabezado). Sin encabezados, las columnas van en este orden:
-            <strong>código interno</strong>, <strong>código de barras</strong>, <strong>descripción</strong>, <strong>precio</strong>, <strong>fecha</strong> y <strong>sector</strong>.
-            Solo se cambia el precio de los productos que cambiaron; el resto del catálogo y las ofertas no se tocan.
-          </p>
-        </div>
-
-        <input
-          id="price-file-input"
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer cursor-pointer"
-        />
-
-        <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
-          <input id="price-add-new" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
-          Agregar los productos del archivo que todavía no estén en el catálogo
-        </label>
-
-        <div id="price-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-          Listo para cargar el archivo de precios del día.
-        </div>
-      </section>
-
-      <!-- Cambios de precio del turno (se arma solo al cargar los precios del día) -->
-      <section id="turno-box" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cambios de precio del turno</h2>
-          <p id="turno-info" class="text-xs sm:text-sm text-slate-500 mt-0.5"></p>
-        </div>
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" data-turno="subieron" class="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-center cursor-pointer"><span class="block text-xl font-black text-rose-700">0</span><span class="block text-[11px] font-bold text-rose-800">▲ Subieron (urgente)</span></button>
-          <button type="button" data-turno="bajaron" class="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-center cursor-pointer"><span class="block text-xl font-black text-emerald-700">0</span><span class="block text-[11px] font-bold text-emerald-800">▼ Bajaron</span></button>
-          <button type="button" data-turno="todos" class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-center cursor-pointer"><span class="block text-xl font-black text-slate-800">0</span><span class="block text-[11px] font-bold text-slate-600">Todos</span></button>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="turno-filtro" type="search" placeholder="Buscar producto o código…" class="flex-1 min-w-[10rem] px-3 py-1.5 rounded-lg border border-slate-300 text-xs" />
-          <select id="turno-sector" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"><option value="">Todos los sectores</option></select>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="turno-carteles" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">＋ A carteles</button>
-          <button id="turno-gondola" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">＋ A etiquetas de góndola</button>
-          <button id="turno-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Bajar Excel</button>
-          <span id="turno-msg" class="text-xs font-semibold text-slate-700"></span>
-        </div>
-        <div id="turno-tabla" class="max-h-96 overflow-auto"></div>
-      </section>
-
-      <!-- Padrón de artículos: sector, razón social y código de proveedor -->
-      <!-- Stock desde un Excel -->
-      <section id="stock-carga-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar stock</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Excel con una columna de <strong>código interno</strong> o de <strong>código de barras</strong> y una de <strong>stock</strong> (también sirve "existencia", "saldo" o "cantidad").
-            Pone el stock de esos productos; los demás quedan como estaban. Queda guardado solo en este dispositivo.
-          </p>
-        </div>
-        <input
-          id="stock-file-input"
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer"
-        />
-        <div id="stock-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">Listo para cargar el stock.</div>
-      </section>
-
-      <section id="padron-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar padrón de artículos</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Cargá el Excel del padrón (por ejemplo, la planilla de próximos a vencer). Se buscan por el encabezado las columnas
-            <strong>codigo scanner</strong>, <strong>Codigo Interno</strong>, <strong>Codigo Interno Proveedor</strong>, <strong>Descrip Sector</strong> y <strong>Razon Social</strong>.
-            Completa esos datos en los productos que ya están en el catálogo, buscándolos por código interno (por código de barras solo si falta el interno): no cambia precios ni ofertas, ni agrega productos.
-          </p>
-        </div>
-        <input
-          id="padron-file-input"
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer"
-        />
-        <div id="padron-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-          Listo para cargar el padrón.
-        </div>
-      </section>
-
-      <!-- Base maestra: códigos de barras alternativos de cada artículo -->
-      <section id="base-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Base maestra de artículos (códigos alternativos)</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Cargá la base de artículos sin precios (por ejemplo <strong>base de datos.xlsx</strong>, con <strong>codigo_productos</strong>, <strong>producto</strong>, <strong>cod1</strong>, <strong>cod2</strong>).
-            Los códigos de barras que todavía no están se agregan con el precio y la oferta de su artículo, así el producto aparece con cualquiera de sus códigos. No cambia precios ni nombres.
-          </p>
-        </div>
-        <input
-          id="base-file-input"
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer"
-        />
-        <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
-          <input id="base-sin-precio" type="checkbox" class="w-4 h-4 rounded border-slate-300 cursor-pointer" />
-          Agregar también los artículos que no tienen precio en el catálogo (aparecen como "sin precio")
-        </label>
-        <div id="base-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">Listo para cargar la base maestra.</div>
-      </section>
-
       <!-- Alta o edición manual de producto -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
         <div class="flex items-center justify-between gap-2">
@@ -854,31 +594,334 @@
           </div>
         </form>
       </section>
+      <!-- Base maestra: códigos de barras alternativos de cada artículo -->
+      <section id="base-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Base maestra de artículos (códigos alternativos)</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Cargá la base de artículos sin precios (por ejemplo <strong>base de datos.xlsx</strong>, con <strong>codigo_productos</strong>, <strong>producto</strong>, <strong>cod1</strong>, <strong>cod2</strong>).
+            Los códigos de barras que todavía no están se agregan con el precio y la oferta de su artículo, así el producto aparece con cualquiera de sus códigos. No cambia precios ni nombres.
+          </p>
+        </div>
+        <input
+          id="base-file-input"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer"
+        />
+        <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+          <input id="base-sin-precio" type="checkbox" class="w-4 h-4 rounded border-slate-300 cursor-pointer" />
+          Agregar también los artículos que no tienen precio en el catálogo (aparecen como "sin precio")
+        </label>
+        <div id="base-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">Listo para cargar la base maestra.</div>
+      </section>
+      <section id="padron-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar padrón de artículos</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Cargá el Excel del padrón (por ejemplo, la planilla de próximos a vencer). Se buscan por el encabezado las columnas
+            <strong>codigo scanner</strong>, <strong>Codigo Interno</strong>, <strong>Codigo Interno Proveedor</strong>, <strong>Descrip Sector</strong> y <strong>Razon Social</strong>.
+            Completa esos datos en los productos que ya están en el catálogo, buscándolos por código interno (por código de barras solo si falta el interno): no cambia precios ni ofertas, ni agrega productos.
+          </p>
+        </div>
+        <input
+          id="padron-file-input"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer"
+        />
+        <div id="padron-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          Listo para cargar el padrón.
+        </div>
+      </section>
+      <!-- Historial de precios -->
+      <section id="histp-section" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Historial de precios</h2>
+        <p id="histp-info" class="text-xs sm:text-sm text-slate-500"></p>
+        <input id="histp-buscar" type="search" placeholder="Buscar un producto por nombre o código interno" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        <ul id="histp-lista" class="text-xs sm:text-sm max-h-80 overflow-y-auto divide-y divide-slate-100"></ul>
+      </section>
+      <!-- Productos más consultados -->
+      <section id="cons-section" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Más consultados</h2>
+        <p class="text-xs sm:text-sm text-slate-500">Cuenta las consultas hechas <strong>en este dispositivo</strong>.</p>
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Productos más consultados</p>
+        <ul id="cons-lista" class="text-xs sm:text-sm divide-y divide-slate-100"></ul>
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Códigos sin encontrar más buscados</p>
+        <ul id="cons-noenc" class="text-xs sm:text-sm divide-y divide-slate-100"></ul>
+        <button id="btn-cons-clear" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Reiniciar contador</button>
+      </section>
+    </main>
 
-      <!-- Tabla del catálogo cargado -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">
-            Productos cargados (<span id="product-count">0</span>)
-          </h2>
+    <!-- ===================================================================== -->
+    <!-- GESTIÓN DE PRECIOS (administrador)                                    -->
+    <!-- ===================================================================== -->
+    <main id="view-gestion" data-vista class="hidden space-y-5">
+      <!-- Importación multi-hoja (.xlsx): 4 hojas de ofertas + hoja de productos -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Importar Excel (.xlsx) de 5 hojas</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Lee <strong>mensual</strong> (13 cols), <strong>destacado</strong> (13 cols), <strong>combo</strong> (10 cols) y <strong>pdp</strong> (13 cols) son las ofertas. <strong>productos</strong> (4 cols: código interno, código de barras, descripción, precio) es la lista de precios de todo lo demás.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-download-template"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
+            >
+              Descargar plantilla 5 hojas (.xlsx)
+            </button>
+            <button
+              id="btn-clear-offers"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 transition cursor-pointer"
+            >
+              Limpiar ofertas actuales
+            </button>
+            <button
+              id="btn-reset-demo"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
+            >
+              Restaurar ejemplos
+            </button>
+          </div>
         </div>
 
-        <input id="catalog-filtro" type="search" placeholder="Buscar en el catálogo (nombre, código de barras o código interno)…" class="w-full mb-2 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm" />
-        <p id="catalog-nota" class="hidden mb-2 text-xs text-slate-500"></p>
-        <div class="overflow-x-auto">
-          <table class="tabla-tarjetas w-full text-left border-collapse text-xs sm:text-sm">
-            <thead>
-              <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                <th class="py-2.5 pr-3">Código</th>
-                <th class="py-2.5 pr-3">Artículo</th>
-                <th class="py-2.5 pr-3">Origen</th>
-                <th class="py-2.5 pr-3">Precio</th>
-                <th class="py-2.5 pr-3">Oferta</th>
-                <th class="py-2.5 text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="catalog-tbody" class="divide-y divide-slate-100"></tbody>
-          </table>
+        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+          <input
+            id="excel-file-input"
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 file:cursor-pointer cursor-pointer"
+          />
+        </div>
+
+        <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+          <input id="import-replace-all" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+          <span>
+            <strong class="text-slate-800">Reemplazar todo el catálogo.</strong>
+            Por defecto, al importar solo se agregan los productos nuevos y se actualizan los que cambiaron; los que no estén en el archivo se conservan. Marcá esta casilla para borrar lo anterior y quedarte solo con lo del archivo.
+          </span>
+        </label>
+
+        <div id="import-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          Listo para importar tu archivo .xlsx con las hojas <strong>mensual</strong>, <strong>destacado</strong>, <strong>combo</strong>, <strong>pdp</strong> y <strong>productos</strong> (la de productos es opcional).
+        </div>
+      </section>
+      <!-- Actualización diaria de precios (Excel de 6 columnas) -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Actualizar precios del día</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Cargá el Excel con los cambios de precio (primera hoja), o el <strong>Padrón de Artículos Simplificado</strong> (se reconocen sus columnas por el encabezado). Sin encabezados, las columnas van en este orden:
+            <strong>código interno</strong>, <strong>código de barras</strong>, <strong>descripción</strong>, <strong>precio</strong>, <strong>fecha</strong> y <strong>sector</strong>.
+            Solo se cambia el precio de los productos que cambiaron; el resto del catálogo y las ofertas no se tocan.
+          </p>
+        </div>
+
+        <input
+          id="price-file-input"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer cursor-pointer"
+        />
+
+        <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+          <input id="price-add-new" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+          Agregar los productos del archivo que todavía no estén en el catálogo
+        </label>
+
+        <div id="price-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          Listo para cargar el archivo de precios del día.
+        </div>
+      </section>
+      <!-- Cambios de precio del turno (se arma solo al cargar los precios del día) -->
+      <section id="turno-box" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cambios de precio del turno</h2>
+          <p id="turno-info" class="text-xs sm:text-sm text-slate-500 mt-0.5"></p>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-turno="subieron" class="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-center cursor-pointer"><span class="block text-xl font-black text-rose-700">0</span><span class="block text-[11px] font-bold text-rose-800">▲ Subieron (urgente)</span></button>
+          <button type="button" data-turno="bajaron" class="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-center cursor-pointer"><span class="block text-xl font-black text-emerald-700">0</span><span class="block text-[11px] font-bold text-emerald-800">▼ Bajaron</span></button>
+          <button type="button" data-turno="todos" class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-center cursor-pointer"><span class="block text-xl font-black text-slate-800">0</span><span class="block text-[11px] font-bold text-slate-600">Todos</span></button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="turno-filtro" type="search" placeholder="Buscar producto o código…" class="flex-1 min-w-[10rem] px-3 py-1.5 rounded-lg border border-slate-300 text-xs" />
+          <select id="turno-sector" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"><option value="">Todos los sectores</option></select>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="turno-carteles" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">＋ A carteles</button>
+          <button id="turno-gondola" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">＋ A etiquetas de góndola</button>
+          <button id="turno-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Bajar Excel</button>
+          <span id="turno-msg" class="text-xs font-semibold text-slate-700"></span>
+        </div>
+        <div id="turno-tabla" class="max-h-96 overflow-auto"></div>
+      </section>
+      <!-- Cargar Ofertas (4 hojas) -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar Ofertas</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+            Excel con las 4 hojas de ofertas: <strong>mensual</strong>, <strong>destacado</strong> y <strong>pdp</strong> (13 columnas cada una) y <strong>combo</strong> (10 columnas).
+            Se cargan las ofertas y, si el archivo trae otro <strong>precio regular</strong>, también se actualiza (en todos los códigos de barras del artículo). <strong>No se cambian los nombres ni los demás datos</strong> de los productos que ya están cargados.
+          </p>
+        </div>
+
+        <input
+          id="offers-file-input"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-amber-50 file:text-amber-800 hover:file:bg-amber-100 file:cursor-pointer cursor-pointer"
+        />
+
+        <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+          <input id="offers-clear-old" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer" />
+          <span>Quitar las ofertas anteriores que no estén en este archivo (así quedan solo las ofertas del archivo nuevo)</span>
+        </label>
+
+        <div id="offers-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          Listo para cargar el archivo de ofertas.
+        </div>
+      </section>
+      <!-- Atajos a las ofertas vigentes y por vencer (los listados están en Productos > Resumen del catálogo) -->
+      <section id="ofertas-atajos" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Ofertas vigentes y por vencer</h2>
+        <p class="text-xs sm:text-sm text-slate-500">Abre el listado en Productos &gt; Resumen del catálogo.</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-atajo="btn-show-live" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Ofertas vigentes</button>
+          <button type="button" data-atajo="btn-show-today" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Vencen hoy</button>
+          <button type="button" data-atajo="btn-show-ending" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Terminan esta semana</button>
+          <button type="button" data-atajo="btn-show-expired" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">Ya vencidas</button>
+        </div>
+      </section>
+      <!-- Deshacer la última carga -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Deshacer la última carga</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+            Antes de cada carga de Excel (ofertas, 5 hojas, precios del día) se guarda una copia del catálogo en este dispositivo. Si el archivo venía mal, podés volver a la versión anterior.
+          </p>
+        </div>
+        <p id="undo-info" class="text-xs sm:text-sm text-slate-700"></p>
+        <button id="btn-undo" type="button" disabled class="opacity-50 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-white shadow-sm transition cursor-pointer">
+          ↩ Volver a la versión anterior
+        </button>
+        <div id="undo-hist" class="space-y-1"></div>
+        <div id="undo-feedback"></div>
+      </section>
+      <!-- Códigos no encontrados -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Códigos no encontrados</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+            Los códigos que se escanearon o buscaron en <strong>este dispositivo</strong> y no estaban en el catálogo. Sirven para saber qué falta cargar en el Excel. Salen de la lista solos cuando el producto se carga.
+          </p>
+        </div>
+        <p id="notfound-info" class="text-xs sm:text-sm text-slate-700"></p>
+        <ul id="notfound-list" class="text-xs sm:text-sm max-h-64 overflow-y-auto divide-y divide-slate-100"></ul>
+        <div class="flex gap-2">
+          <button id="btn-notfound-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer">⬇ Descargar Excel</button>
+          <button id="btn-notfound-copy" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer disabled:opacity-50">Copiar lista</button>
+          <button id="btn-notfound-clear" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer disabled:opacity-50">Borrar lista</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- STOCK Y VENCIMIENTOS                                                  -->
+    <!-- ===================================================================== -->
+    <main id="view-stock" data-vista class="hidden space-y-5">
+      <section class="oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <h2 id="stock-vista-titulo" class="text-base sm:text-lg font-bold text-slate-900">Stock y vencimientos</h2>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-inventario" type="button" class="hidden px-4 py-3 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">📋 Inventario</button>
+        </div>
+        <details id="stock-box" class="hidden oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <summary class="cursor-pointer text-sm font-bold text-slate-700">📦 Stock <span id="stock-cuenta" class="text-slate-500 font-semibold">(0)</span> <span id="stock-alerta" class="hidden ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700"></span></summary>
+          <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "📦 Stock" y poné cuántas unidades hay, o cargalo desde un Excel con "Cargar stock", más abajo. Queda guardado solo en este dispositivo.</p>
+          <div class="mt-2 grid grid-cols-3 gap-2">
+            <button type="button" data-stock-filtro="todos" class="rounded-xl border border-slate-200 bg-white p-2 text-center cursor-pointer"><span class="block text-lg font-black text-slate-800">0</span><span class="block text-[11px] font-bold text-slate-600">Todos</span></button>
+            <button type="button" data-stock-filtro="sin" class="rounded-xl border border-rose-200 bg-rose-50 p-2 text-center cursor-pointer"><span class="block text-lg font-black text-rose-700">0</span><span class="block text-[11px] font-bold text-rose-800">Sin stock</span></button>
+            <button type="button" data-stock-filtro="poco" class="rounded-xl border border-amber-200 bg-amber-50 p-2 text-center cursor-pointer"><span class="block text-lg font-black text-amber-700">0</span><span class="block text-[11px] font-bold text-amber-800">Poco (3 o menos)</span></button>
+          </div>
+          <div id="stock-lista" class="mt-2 text-xs sm:text-sm max-h-96 overflow-auto"></div>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button id="stock-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar Excel</button>
+            <button id="stock-vaciar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Vaciar lista</button>
+          </div>
+          <div class="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+            <p class="text-sm font-bold text-slate-800">🧾 Pedido por proveedor</p>
+            <p id="pedido-resumen" class="text-xs text-slate-500 mt-0.5"></p>
+            <div id="pedido-lista" class="mt-1 text-xs sm:text-sm max-h-96 overflow-auto"></div>
+            <button id="pedido-xlsx" type="button" class="mt-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer disabled:opacity-50">⬇ Excel del pedido (una hoja por proveedor)</button>
+          </div>
+        </details>
+        <details id="faltantes-box" class="oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <summary class="cursor-pointer text-sm font-bold text-slate-700">Faltantes en góndola <span id="faltantes-cuenta" class="text-slate-500 font-semibold">(0)</span></summary>
+          <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "Falta en góndola" para sumarlo acá.</p>
+          <div id="faltantes-lista" class="mt-2 text-xs sm:text-sm"></div>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button id="faltantes-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar Excel</button>
+            <button id="faltantes-vaciar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Vaciar lista</button>
+          </div>
+        </details>
+        <details id="venc-box" class="hidden oculto-cliente rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <summary class="cursor-pointer text-sm font-bold text-slate-700">📅 Vencimientos <span id="venc-cuenta" class="text-slate-500 font-semibold">(0)</span> <span id="venc-alerta" class="hidden ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700"></span></summary>
+          <p class="text-xs text-slate-500 mt-2">Al ver un producto, tocá "📅 Vencimiento" y cargá la fecha y cuántas unidades son. Se ordenan por fecha: primero las que vencen antes. Si lo volvés a contar otra semana, cargalo con la misma fecha: el Excel lo pone en la columna de esa semana (Semana 1 a 4).</p>
+          <label class="mt-2 block text-xs font-bold text-slate-700">Sucursal (para el Excel)<br/><input id="venc-sucursal" type="text" maxlength="40" placeholder="Ej.: 17 - Nombre de la sucursal" class="mt-1 w-full sm:w-72 border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white font-normal" /></label>
+          <div id="venc-lista" class="mt-2 text-xs sm:text-sm"></div>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button id="venc-xlsx" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">⬇ Descargar Excel</button>
+            <button id="venc-quitar-vencidos" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Quitar los ya vencidos</button>
+            <button id="venc-vaciar" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Vaciar lista</button>
+          </div>
+        </details>
+      </section>
+      <!-- Padrón de artículos: sector, razón social y código de proveedor -->
+      <!-- Stock desde un Excel -->
+      <section id="stock-carga-box" data-plegable class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Cargar stock</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Excel con una columna de <strong>código interno</strong> o de <strong>código de barras</strong> y una de <strong>stock</strong> (también sirve "existencia", "saldo" o "cantidad").
+            Pone el stock de esos productos; los demás quedan como estaban. Queda guardado solo en este dispositivo.
+          </p>
+        </div>
+        <input
+          id="stock-file-input"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs sm:file:text-sm file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer"
+        />
+        <div id="stock-feedback" class="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">Listo para cargar el stock.</div>
+      </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- HERRAMIENTAS                                                          -->
+    <!-- ===================================================================== -->
+    <main id="view-herramientas" data-vista class="hidden space-y-5">
+      <section class="oculto-cliente bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Herramientas</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btn-cuenta" type="button" class="px-4 py-3 rounded-xl text-sm text-left font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🧾 Cuenta rápida</button>
+          <button id="btn-letra" type="button" class="px-4 py-3 rounded-xl text-sm text-left font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🔠 Letra grande</button>
+          <button id="btn-cliente" type="button" class="px-4 py-3 rounded-xl text-sm text-left font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🖥 Modo cliente (pantalla completa)</button>
+          <button id="btn-ver-novedades" type="button" class="px-4 py-3 rounded-xl text-sm text-left font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🆕 Ver las novedades de la app</button>
+          <button id="btn-install" type="button" class="hidden px-4 py-2 rounded-xl text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 cursor-pointer">📲 Instalar la app en este celular</button>
+        </div>
+        <!-- Botones de pruebas rápidas -->
+        <div class="oculto-cliente pt-1 border-t border-slate-100">
+          <p id="quick-samples-titulo" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+            Pruebas rápidas
+          </p>
+          <div id="quick-samples" class="flex flex-wrap gap-2"></div>
         </div>
       </section>
     </main>
@@ -886,7 +929,7 @@
 
   <script>
     // Versión de la app: subila cada vez que se publica un cambio (los celulares la leen de este archivo para avisar)
-    const APP_VERSION = "67";
+    const APP_VERSION = "68";
   </script>
   <!-- Programa: cada archivo es una parte (ver README) -->
   <script src="js/datos.js"></script>

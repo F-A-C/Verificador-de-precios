@@ -209,10 +209,10 @@
       window.XLSX.utils.book_append_sheet(wb, ws, hoja);
       window.XLSX.writeFile(wb, nombre);
     }
-    /** Precio en dos partes, como se escribe en Argentina: "1.234" y "56". */
+    /** Precio en dos partes: "1,234" y "56" (los decimales van chicos, después de un punto). */
     function precioPartes(n) {
       const t = formatMoney(n).replace(/^\$\s*/, "");
-      const i = t.lastIndexOf(",");
+      const i = t.lastIndexOf(".");
       return i < 0 ? [t, "00"] : [t.slice(0, i), t.slice(i + 1)];
     }
 
@@ -396,7 +396,7 @@
       if (!el("gondola-list")) return;
       const items = gondolaItems();
       const total = items.reduce((a, x) => a + x.q, 0);
-      el("gondola-section").classList.toggle("hidden", !isAdmin || !items.length);
+      el("gondola-section").classList.toggle("hidden", !isAdmin);
       el("gondola-cuenta").textContent = `(${total})`;
       el("btn-gondola-pdf").disabled = !total;
       el("btn-gondola-xlsx").disabled = !total;
@@ -445,7 +445,7 @@
       nombre.forEach((l, k) => (s += pdfTxt(l, x + 7, y + ch - 14 - k * 11, tn, { al: "c", max: cw - 14 })));
       const [ent, dec] = precioPartes(e.precio);
       let S = 40;
-      const ancho = (S) => pdfAncho("$", S * 0.6, "F1") + S * 0.12 + pdfAncho(ent, S, "F1") + S * 0.06 + pdfAncho("," + dec, S * 0.4, "F1");
+      const ancho = (S) => pdfAncho("$", S * 0.6, "F1") + S * 0.12 + pdfAncho(ent, S, "F1") + S * 0.06 + pdfAncho("." + dec, S * 0.4, "F1");
       while (S > 14 && ancho(S) > cw - 24) S -= 1;
       let px = x + (cw - ancho(S)) / 2;
       const base = yb + (ch * 0.48) * 0.28 + (nombre.length > 1 ? 0 : 3);
@@ -453,7 +453,7 @@
       px += pdfAncho("$", S * 0.6, "F1") + S * 0.12;
       s += pdfTxt(ent, px, base, S);
       px += pdfAncho(ent, S, "F1") + S * 0.06;
-      s += pdfTxt("," + dec, px, base + S * 0.4, S * 0.4);
+      s += pdfTxt("." + dec, px, base + S * 0.4, S * 0.4);
       s += pdfTxt(MARCA_CARTEL, x + cw - 8 - pdfAncho(MARCA_CARTEL, 9, "F1"), yb + 5, 9);
       const cod = e.interno ? "Cod: " + e.interno : "";
       const wf = pdfAncho(fecha, 6.5, "F4");

@@ -5,23 +5,71 @@
     // =========================================================================
     // PESTAÑAS Y CÁMARA
     // =========================================================================
-    tabScanner.addEventListener("click", () => {
-      viewScanner.classList.remove("hidden");
-      viewAdmin.classList.add("hidden");
-      tabScanner.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
-      tabAdmin.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
-      renderQuickSamples();
+    // Secciones: Precios, Carteles, Productos, Gestión, Stock y vencimientos, Herramientas.
+    // Solo se muestra una; las demás quedan ocultas pero con todo lo que tenían (listas, formularios, búsquedas).
+    const VISTAS = {
+      precios: "view-scanner",
+      carteles: "view-carteles",
+      productos: "view-admin",
+      gestion: "view-gestion",
+      stock: "view-stock",
+      herramientas: "view-herramientas"
+    };
+    const VISTAS_ADMIN = ["carteles", "productos", "gestion"];
+    let vistaActual = "precios";
+    function navRender() {
+      document.body.classList.toggle("es-admin", Boolean(isAdmin));
+      // Sin administrador, "Stock y vencimientos" solo tiene los faltantes de góndola
+      const t = document.querySelector("#tab-stock .nav-txt");
+      if (t) t.textContent = isAdmin ? "Stock y venc." : "Faltantes";
+      const titulo = document.getElementById("stock-vista-titulo");
+      if (titulo) titulo.textContent = isAdmin ? "Stock y vencimientos" : "Faltantes en góndola";
+      document.querySelectorAll("[data-ir-vista]").forEach((b) => b.classList.toggle("activa", b.dataset.irVista === vistaActual && b.classList.contains("nav-btn")));
+      const enMas = vistaActual === "stock" || vistaActual === "herramientas";
+      document.getElementById("tab-mas").classList.toggle("activa", enMas);
+    }
+    function cerrarMenuMas() {
+      document.getElementById("nav-mas-menu").classList.add("hidden");
+      document.getElementById("tab-mas").setAttribute("aria-expanded", "false");
+    }
+    /** Muestra una sección y oculta las demás. Devuelve el nombre de la que quedó. */
+    function mostrarVista(nombre) {
+      if (!VISTAS[nombre] || (VISTAS_ADMIN.includes(nombre) && !isAdmin)) nombre = "precios";
+      const anterior = vistaActual;
+      vistaActual = nombre;
+      Object.entries(VISTAS).forEach(([k, id]) => document.getElementById(id).classList.toggle("hidden", k !== nombre));
+      cerrarMenuMas();
+      navRender();
+      // La cámara solo anda en Precios: al salir de ahí se apaga (como antes al pasar a "Excel y Gestión")
+      if (nombre !== "precios" && anterior === "precios") stopCamera();
+      if (nombre === "precios" || nombre === "herramientas") renderQuickSamples();
+      if (nombre === "productos") renderCatalogTable();
+      if (nombre === "gestion") renderNotFound();
+      if (nombre === "carteles") {
+        cartelesAbierto = true; // desde acá, lo que se escanea se suma a los carteles (si está tildado)
+        cartelesRender();
+        gondolaRender();
+      }
+      if (anterior !== nombre) window.scrollTo({ top: 0 });
+      return nombre;
+    }
+    document.querySelectorAll("[data-ir-vista]").forEach((b) => b.addEventListener("click", () => mostrarVista(b.dataset.irVista)));
+    document.getElementById("tab-mas").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const menu = document.getElementById("nav-mas-menu");
+      const abrir = menu.classList.contains("hidden");
+      menu.classList.toggle("hidden", !abrir);
+      document.getElementById("tab-mas").setAttribute("aria-expanded", abrir ? "true" : "false");
     });
-
-    tabAdmin.addEventListener("click", async () => {
-      await stopCamera();
-      renderNotFound();
-      viewAdmin.classList.remove("hidden");
-      viewScanner.classList.add("hidden");
-      tabAdmin.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer";
-      tabScanner.className = "px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
-      renderCatalogTable();
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest || !e.target.closest("#nav-mas-menu")) cerrarMenuMas();
     });
+    /** La sección (nombre) donde está un elemento. */
+    function vistaDe(el) {
+      const main = el && el.closest ? el.closest("[data-vista]") : null;
+      return main ? Object.keys(VISTAS).find((k) => VISTAS[k] === main.id) || null : null;
+    }
+    navRender();
 
     // Búsqueda por texto: sin tildes ni mayúsculas, y la descripción debe contener TODAS las palabras.
     function normalizeText(t) {

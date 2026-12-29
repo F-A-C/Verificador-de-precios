@@ -95,7 +95,7 @@
       const copias = cartelesAImprimir().reduce((a, x) => a + x.q, 0);
       const btn = document.getElementById("btn-carteles");
       btn.textContent = `🖨 Imprimir carteles${copias ? ` (${copias})` : ""}`;
-      document.getElementById("carteles-section").classList.toggle("hidden", !cartelesAbierto);
+      document.getElementById("carteles-section").classList.toggle("hidden", !isAdmin);
       document.getElementById("carteles-vacia").classList.toggle("hidden", items.length > 0);
       document.getElementById("btn-carteles-print").disabled = !items.length;
       document.getElementById("btn-carteles-print").textContent = items.length && !pendientes.length ? `🖨 Volver a imprimir todo (${copias})` : `🖨 Imprimir ${copias} ${copias === 1 ? "cartel" : "carteles"}${impresos ? ` pendientes (${impresos} ya impresos)` : ""}`;
@@ -214,6 +214,7 @@
         if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
         if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
       } catch {}
+      if (on) mostrarVista("precios"); // el modo cliente es solo el verificador
       if (on) startCamera();
       else stopCamera();
     }

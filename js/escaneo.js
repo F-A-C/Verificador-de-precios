@@ -333,7 +333,7 @@
         resultCard.innerHTML = `
           <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900 mb-2">NO ENCONTRADO</span>
           <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">Producto no registrado</h3>
-          <p class="text-xs sm:text-sm text-slate-600 mt-1">Consultá el precio en caja o cargalo en la pestaña <strong>Excel y Gestión</strong>.</p>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">Consultá el precio en caja o cargalo en <strong>Productos</strong>.</p>
           ${codeInfoHtml}
         `;
         return;

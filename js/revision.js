@@ -162,7 +162,7 @@
         const n = cartelesAgregarVarios(l.map((o) => o.p));
         cartelesAbierto = true;
         cartelesRender();
-        document.getElementById("vig-cuenta").textContent = `${n} agregados a la lista de carteles${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se imprimen desde Escáner y Precios.`;
+        document.getElementById("vig-cuenta").textContent = `${n} agregados a la lista de carteles${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se imprimen desde Carteles.`;
       });
       document.getElementById("vig-print").addEventListener("click", () => {
         const l = sel();
@@ -248,7 +248,8 @@
         html = html.replace(escapeHtml(x.texto), `<span data-ir="${x.ir}" class="block my-1 underline cursor-pointer">${escapeHtml(x.texto)}</span>`);
       });
       box.innerHTML = html;
-      tabAdmin.textContent = msg ? "Excel y Gestión ●" : "Excel y Gestión";
+      // Punto de aviso en el botón de Productos (donde está el aviso)
+      tabAdmin.querySelector(".nav-txt").textContent = msg ? "Productos ●" : "Productos";
     }
     // ----- Revisión de datos del catálogo -----
     const TITULO_PRECIOS_DISTINTOS = "Mismo código interno con distinto precio regular";

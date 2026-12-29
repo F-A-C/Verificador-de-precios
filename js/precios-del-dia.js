@@ -258,7 +258,7 @@
               cartelesAbierto = true;
               cartelesRender();
               bc.disabled = true;
-              bc.textContent = `${n} agregados a la lista de carteles${aCartel.length - n ? ` (${aCartel.length - n} ya estaban)` : ""}. Se imprimen desde Escáner y Precios.`;
+              bc.textContent = `${n} agregados a la lista de carteles${aCartel.length - n ? ` (${aCartel.length - n} ya estaban)` : ""}. Se imprimen desde Carteles.`;
             });
             priceFeedback.appendChild(bc);
           }

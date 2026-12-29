@@ -5,7 +5,8 @@ Página para consultar precios y ofertas escaneando el código de barras con la 
 ## Cómo se usa
 
 - **Consulta (todos):** se abre el link y se escanea o se busca. También se pueden escanear las etiquetas de la balanza (Kretz): `2` + código de 6 dígitos + cantidad en milésimas de kg o de unidad + dígito verificador; la app busca el producto `2` + esos 6 dígitos + `00000` y muestra el importe del paquete con el precio de hoy. El catálogo se baja solo y se actualiza cada 10 minutos (o al volver a la app). Si no cambió, no se vuelve a descargar.
-- **Administrador:** se abre el link con `#admin` al final. Si hay un PIN de administrador publicado, se pide la primera vez en cada dispositivo. Desde **Excel y gestión** se cargan los precios del día, las ofertas y el padrón, y se publica el catálogo.
+- **Administrador:** se abre el link con `#admin` al final. Si hay un PIN de administrador publicado, se pide la primera vez en cada dispositivo. La app está dividida en secciones, con una barra abajo en el celular y arriba en la computadora: **Precios** (escáner y búsqueda), **Carteles** (carteles y etiquetas de góndola), **Productos** (catálogo, publicación, padrón y base maestra), **Gestión** (Excel de 5 hojas, precios del día y ofertas) y, en **Más**, **Stock y vencimientos** y **Herramientas**. Un usuario común ve solo Precios, Faltantes y Herramientas.
+- **Precios:** se muestran como `$ 1,250,000.50` (miles con coma, decimales con punto, siempre 2 decimales), en pantalla, en los carteles y en los PDF. Es solo la forma de mostrarlos: los precios guardados no cambian.
 
 ## Publicar el catálogo
 

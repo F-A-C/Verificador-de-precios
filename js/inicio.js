@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 68, t: "App ordenada por secciones", items: ["La app ahora está dividida en secciones con una barra abajo (en la computadora, arriba): Precios, Stock y Herramientas. Ya no hay que bajar por una página larga.", "Los precios se ven con coma para los miles y punto para los centavos: $ 1,250.50."], admin: ["Secciones del administrador: Precios, Carteles, Productos, Gestión y \"Más\" (Stock y vencimientos, Herramientas). Lo que dejás cargado en una sección sigue ahí al volver.", "Los carteles y las etiquetas de góndola (en pantalla, impresos y en PDF) usan el mismo formato de precio: $ 1,250.50."] },
       { v: 67, t: "Datos internos en un repositorio privado", items: [], admin: ["Al publicar se guardan dos cosas: lo de los clientes (códigos, nombre, sector, precio y ofertas) en el repositorio público, y todo completo (proveedores, stock, vencimientos, faltantes e historial de precios) en un repositorio privado de GitHub. \"Traer el catálogo publicado\" en otro celular de administrador trae todo. Se configura en \"Catálogo compartido\"."] },
       { v: 66, t: "Modo inventario y pedido por proveedor", items: [], admin: ["Nuevo botón \"📋 Inventario\" (en Escáner y Precios): escaneás, ponés cuántas unidades contaste, Enter, y al siguiente. Si el mismo producto está en dos lugares, se suma. El stock queda con lo contado, cada carga se puede deshacer y bajás el Excel del conteo. También anda con lector de mano.", "En \"📦 Stock\", el \"Pedido por proveedor\": junta lo que está sin stock, con poco stock y los faltantes de góndola, agrupado por proveedor (del padrón). Lo bajás en Excel, con una hoja por proveedor, o copiás el pedido de cada uno para mandarlo por WhatsApp."] },
       { v: 65, t: "Stock de los productos", items: [], admin: ["Nuevo: al ver un producto, tocá \"📦 Stock\" y poné cuántas unidades hay (con − y + para ajustar).", "En \"📦 Stock\" (pestaña Escáner y Precios) ves la lista con los que están sin stock y con poco stock (3 o menos), y la bajás en Excel.", "En Excel y Gestión, \"Cargar stock\": subís un Excel con código interno o de barras y stock, y se carga todo junto.", "El stock queda guardado en este dispositivo y entra en la copia de seguridad."] },
@@ -231,10 +232,19 @@
     });
 
     // ----- Cuenta rápida y modo cliente -----
-    document.getElementById("btn-carteles").addEventListener("click", () => {
-      cartelesAbierto = !cartelesAbierto;
-      cartelesRender();
-    });
+    document.getElementById("btn-carteles").addEventListener("click", () => mostrarVista("carteles"));
+    // Atajos de Gestión a los listados de ofertas (están en Productos > Resumen del catálogo)
+    document.querySelectorAll("[data-atajo]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const btn = document.getElementById(b.dataset.atajo);
+        const s = seccionesAdmin.find((x) => x.cuerpo.contains(btn));
+        if (s) abrirSeccionAdmin(s.seccion);
+        btn.click();
+        const lista = document.getElementById(b.dataset.atajo === "btn-show-expired" ? "expired-list" : "extra-list");
+        lista.scrollIntoView({ behavior: "smooth", block: "start" });
+      })
+    );
+    document.getElementById("btn-ver-novedades").addEventListener("click", () => mostrarNovedades(Number(APP_VERSION) - 6));
     document.getElementById("btn-carteles-print").addEventListener("click", () => {
       const aImprimir = cartelesAImprimir();
       if (!aImprimir.length) return;
@@ -289,7 +299,7 @@
             ? '<strong class="text-rose-700">No se encontraron los encabezados.</strong> La primera hoja tiene que tener una columna "Código interno" o "Código de barras" y una "Stock" (o "Existencia", "Saldo", "Cantidad").'
             : `<strong>Stock cargado (${escapeHtml(file.name)}):</strong> ${st.articulos} ${st.articulos === 1 ? "artículo" : "artículos"} (${st.cargados} de ${st.leidos} filas; si un artículo aparece varias veces, queda la última).${
                 st.noEncontrados.length ? `<br/>• ${st.noEncontrados.length} códigos no están en el catálogo: ${escapeHtml(st.noEncontrados.slice(0, 5).join(", "))}${st.noEncontrados.length > 5 ? "…" : ""}` : ""
-              }<br/>Lo ves en 📦 Stock (pestaña Escáner y Precios).`;
+              }<br/>Lo ves en 📦 Stock (sección Stock y vencimientos).`;
         } catch (err) {
           console.error("Error leyendo el Excel de stock:", err);
           fb.textContent = "Error al leer el archivo. Verificá que sea un Excel.";
@@ -306,7 +316,11 @@
       if (inventarioActivo && cuentaActiva) document.getElementById("btn-cuenta").click(); // no las dos a la vez
       invActual = null;
       invRender();
-      if (inventarioActivo) document.getElementById("inv-section").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      // Se cuenta escaneando en Precios
+      if (inventarioActivo) {
+        mostrarVista("precios");
+        document.getElementById("inv-section").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
     });
     document.getElementById("inv-terminar").addEventListener("click", () => {
       inventarioActivo = false;
@@ -351,12 +365,12 @@
       const n = cartelesAgregarVarios(l);
       cartelesAbierto = true;
       cartelesRender();
-      document.getElementById("turno-msg").textContent = `${n} agregados a carteles${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se imprimen desde Escáner y Precios.`;
+      document.getElementById("turno-msg").textContent = `${n} agregados a carteles${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se imprimen desde Carteles.`;
     });
     document.getElementById("turno-gondola").addEventListener("click", () => {
       const l = cambiosTurnoProductos();
       const n = gondolaAgregarVarios(l);
-      document.getElementById("turno-msg").textContent = `${n} etiquetas agregadas${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se bajan desde Escáner y Precios.`;
+      document.getElementById("turno-msg").textContent = `${n} etiquetas agregadas${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se bajan desde Carteles.`;
     });
     document.getElementById("turno-xlsx").addEventListener("click", cambiosTurnoExcel);
     cambiosTurnoRender();
@@ -452,6 +466,8 @@
       }
       document.getElementById("btn-cuenta").textContent = cuentaActiva ? "🧾 Cuenta rápida: activada" : "🧾 Cuenta rápida";
       cuentaRender();
+      // La cuenta se arma escaneando en Precios
+      if (cuentaActiva) mostrarVista("precios");
     });
     document.getElementById("btn-cuenta-clear").addEventListener("click", () => {
       cuenta = [];
@@ -476,6 +492,8 @@
     // ----- Secciones de "Excel y gestión": cada una es un botón que se abre y se cierra -----
     const seccionesAdmin = [];
     function abrirSeccionAdmin(seccion) {
+      // Si la sección está en otra parte de la app, se pasa a esa parte
+      if (seccion && vistaDe(seccion) && vistaDe(seccion) !== vistaActual) mostrarVista(vistaDe(seccion));
       seccionesAdmin.forEach((s) => {
         const abrir = s.seccion === seccion;
         s.cuerpo.classList.toggle("hidden", !abrir);
@@ -484,7 +502,7 @@
       });
     }
     function prepararSeccionesAdmin() {
-      document.querySelectorAll("#view-admin > section").forEach((seccion) => {
+      document.querySelectorAll("#view-admin > section, #view-gestion > section, #view-stock > section[data-plegable]").forEach((seccion) => {
         const h2 = seccion.querySelector("h2");
         if (!h2) return;
         const titulo = h2.textContent.replace(/\s+/g, " ").trim();
@@ -672,8 +690,7 @@
     }
     if (pedirPinAlIniciar) pedirPinAdmin();
     if (!isAdmin) {
-      // Los demás dispositivos solo consultan: no ven la pestaña de gestión
-      document.getElementById("main-nav").classList.add("hidden");
+      // Los demás dispositivos solo consultan: no ven Carteles, Productos ni Gestión (ver navRender)
       syncSharedCatalog();
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden && Date.now() - lastSharedSync > 60000) syncSharedCatalog();

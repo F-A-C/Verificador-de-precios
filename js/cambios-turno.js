@@ -90,7 +90,7 @@
               <td class="py-1.5 pr-2" data-label="Producto"><span class="font-semibold text-slate-900">${escapeHtml(x.n)}</span> <span class="text-slate-500">${escapeHtml(x.i || x.b)} · ${escapeHtml(x.sector)}</span></td>
               <td class="py-1.5 pr-2 text-slate-500" data-label="Antes">${formatMoney(x.a)}</td>
               <td class="py-1.5 pr-2 font-black" data-label="Ahora">${formatMoney(x.d)}</td>
-              <td class="py-1.5 pr-2 font-bold ${x.subio ? "text-rose-700" : "text-emerald-700"}" data-label="Cambio">${x.subio ? "▲" : "▼"} ${Math.abs(x.pct).toLocaleString("es-AR")}%</td></tr>`
+              <td class="py-1.5 pr-2 font-bold ${x.subio ? "text-rose-700" : "text-emerald-700"}" data-label="Cambio">${x.subio ? "▲" : "▼"} ${Math.abs(x.pct).toLocaleString("en-US")}%</td></tr>`
             )
             .join("")}</tbody></table>${l.length > 300 ? `<p class="mt-1 text-xs text-slate-500">Se muestran 300 de ${l.length}: usá el buscador o el sector.</p>` : ""}`
         : `<p class="text-xs text-slate-500 py-2">${todos.length ? "No hay cambios en esta vista." : ""}</p>`;

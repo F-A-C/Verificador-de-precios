@@ -78,7 +78,7 @@
               return `<div class="flex justify-between items-start gap-2 border-t border-slate-200 py-1.5"><span>${escapeHtml(s.nombre)} <span class="text-slate-500">${escapeHtml(s.codigo)}</span><br/><strong class="${color}">${q <= 0 ? "Sin stock" : stockUnidades(q)}</strong> <span class="text-slate-500">· ${stockFecha(s.x.t)}</span></span><button type="button" data-sq="${escapeHtml(s.k)}" class="text-rose-600 font-bold cursor-pointer" aria-label="Sacar de la lista">✕</button></div>`;
             })
             .join("") + (l.length > 400 ? `<p class="text-slate-500 pt-1">Se muestran 400 de ${l.length}. El Excel tiene todos.</p>` : "")
-        : `<p class="text-slate-500">${todos.length ? "No hay productos en esta vista." : 'Todavía no cargaste stock. Al ver un producto, tocá "📦 Stock", o cargalo desde un Excel en Excel y Gestión.'}</p>`;
+        : `<p class="text-slate-500">${todos.length ? "No hay productos en esta vista." : 'Todavía no cargaste stock. Al ver un producto, tocá "📦 Stock", o cargalo desde un Excel con \"Cargar stock\", más abajo.'}</p>`;
       box.querySelectorAll("[data-sq]").forEach((b) => b.addEventListener("click", () => stockQuitar(b.dataset.sq)));
       pedidoRender();
     }

@@ -373,14 +373,18 @@
         .replace(/"/g, "&quot;");
     }
 
+    /**
+     * Importe para mostrar e imprimir: "$ 1,250,000.50" (miles con coma, decimales con punto, siempre 2 decimales).
+     * Solo cambia cómo se ve: los precios guardados y las cuentas no cambian.
+     */
+    function formatNumero(num) {
+      const n = Number(num);
+      return (Number.isFinite(n) ? n : 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
     function formatMoney(num) {
       const n = Number(num);
-      if (!Number.isFinite(n)) return "$0";
-      return n.toLocaleString("es-AR", {
-        style: "currency",
-        currency: "ARS",
-        maximumFractionDigits: 2
-      });
+      if (!Number.isFinite(n)) return "$ 0.00";
+      return (n < 0 ? "-$ " : "$ ") + formatNumero(Math.abs(n));
     }
 
     function parseNumOrNull(val) {

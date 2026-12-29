@@ -514,6 +514,7 @@
       if (r.vence) lsSet(TOKEN_VENCE_KEY, r.vence);
       isAdmin = true;
       document.getElementById("btn-carteles").classList.remove("hidden");
+      navRender();
       ghTokenInput.value = "";
       renderCatalogTable();
       refreshPublishUI();

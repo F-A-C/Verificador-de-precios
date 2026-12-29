@@ -153,8 +153,51 @@ async function probar(nombre, hash, esperaAdmin, base) {
   }
 
   const vistaAdmin = d.getElementById("view-admin");
-  const navVisible = !d.getElementById("nav-main")?.classList.contains("hidden");
-  if (esperaAdmin === false && vistaAdmin && !vistaAdmin.classList.contains("hidden")) falla("Un usuario común ve 'Excel y gestión'");
+    if (esperaAdmin === false && vistaAdmin && !vistaAdmin.classList.contains("hidden")) falla("Un usuario común ve 'Excel y gestión'");
+
+  // Navegación por secciones: se ve una sola, se resalta su botón y no se pierde lo cargado
+  try {
+    const vistas = ["view-scanner", "view-carteles", "view-admin", "view-gestion", "view-stock", "view-herramientas"];
+    const visibles = () => vistas.filter((id) => !d.getElementById(id).classList.contains("hidden"));
+    if (visibles().join() !== "view-scanner") falla("Al abrir la app no se ve solo Precios: " + visibles());
+    d.getElementById("search-input").value = "texto que no se borra";
+    d.querySelector('#nav-mas-menu [data-ir-vista="stock"]').click();
+    if (visibles().join() !== "view-stock") falla("El menú Más no lleva a Stock y vencimientos: " + visibles());
+    if (!d.getElementById("tab-mas").classList.contains("activa")) falla("No se resalta Más estando en Stock y vencimientos");
+    d.getElementById("tab-herramientas").click();
+    if (visibles().join() !== "view-herramientas" || !d.getElementById("tab-herramientas").classList.contains("activa")) falla("No se puede ir a Herramientas");
+    d.getElementById("tab-gestion").click();
+    if (esperaAdmin && visibles().join() !== "view-gestion") falla("No se puede ir a Gestión");
+    if (!esperaAdmin && visibles().join() !== "view-scanner") falla("Un usuario común entra a Gestión");
+    if (d.body.classList.contains("es-admin") !== Boolean(esperaAdmin)) falla("La barra no sabe si es administrador");
+    d.getElementById("tab-scanner").click();
+    if (visibles().join() !== "view-scanner" || !d.getElementById("tab-scanner").classList.contains("activa")) falla("No se vuelve a Precios");
+    if (d.getElementById("search-input").value !== "texto que no se borra") falla("Cambiar de sección borra la búsqueda");
+    d.getElementById("search-input").value = "";
+    // Cada sección plegable está en una de las partes de la app
+    if (esperaAdmin) {
+      const en = (id) => d.getElementById(id).closest("[data-vista]")?.id;
+      const donde = { "carteles-section": "view-carteles", "gondola-section": "view-carteles", "publicar-box": "view-admin", "base-box": "view-admin", "padron-box": "view-admin", "histp-section": "view-admin", "cons-section": "view-admin", "catalog-tbody": "view-admin", "excel-file-input": "view-gestion", "turno-box": "view-gestion", "stock-box": "view-stock", "faltantes-box": "view-stock", "venc-box": "view-stock", "stock-carga-box": "view-stock", "btn-cuenta": "view-herramientas", "btn-cliente": "view-herramientas", "result-card": "view-scanner", "multi-box": "view-scanner" };
+      Object.entries(donde).forEach(([id, v]) => { if (en(id) !== v) falla(`${id} está en ${en(id)} y no en ${v}`); });
+      // Abrir una sección de otra parte (por ejemplo, desde un aviso) pasa a esa parte
+      w.eval('abrirSeccionAdmin(document.getElementById("turno-box"))');
+      if (visibles().join() !== "view-gestion") falla("Abrir una sección de Gestión desde otra parte no pasa a Gestión");
+      w.eval("abrirSeccionAdmin(null); mostrarVista('precios')");
+    }
+  } catch (e) {
+    falla("Falló la prueba de la navegación: " + e.message);
+  }
+
+  // Formato de los importes: miles con coma, decimales con punto, siempre 2 decimales (no cambia el valor guardado)
+  try {
+    const f = w.eval("[1000, 10000, 15999.9, 125000, 1250000.5, 0, 2530.257, -40].map(formatMoney)");
+    const esperado = ["$ 1,000.00", "$ 10,000.00", "$ 15,999.90", "$ 125,000.00", "$ 1,250,000.50", "$ 0.00", "$ 2,530.26", "-$ 40.00"];
+    if (JSON.stringify(f) !== JSON.stringify(esperado)) falla("El formato de los precios no es 1,000.00: " + JSON.stringify(f));
+    if (JSON.stringify(w.eval("[1250000.5, 99].map(precioPartes)")) !== JSON.stringify([["1,250,000", "50"], ["99", "00"]])) falla("El precio partido para la etiqueta de góndola está mal");
+    if (w.eval('claseLargoPrecio("1,250,000.00")') !== " muy-largo" || w.eval('claseLargoPrecio("999.00")') !== "") falla("Los precios largos no se achican en el cartel");
+  } catch (e) {
+    falla("Falló la prueba del formato de precios: " + e.message);
+  }
 
   // Búsqueda de punta a punta (con el catálogo compartido, solo para el usuario común)
   if (esperaAdmin === false) try {
@@ -201,7 +244,8 @@ async function probar(nombre, hash, esperaAdmin, base) {
     if (!a1 || a2) falla("El cartel repetido no se evitó");
     w.eval("cartelesAgregar(products[1])");
     if (w.eval("cartelesProductos().length") !== n0 + 2) falla("No se juntaron los carteles");
-    if (d.getElementById("carteles-section").classList.contains("hidden")) falla("No se abrió el panel de carteles");
+    if (esperaAdmin && (d.getElementById("carteles-section").classList.contains("hidden") || d.getElementById("view-carteles").classList.contains("hidden"))) falla("No se abrió la sección de carteles");
+    if (!esperaAdmin && !d.getElementById("view-carteles").classList.contains("hidden")) falla("Un usuario común entra a la sección de carteles");
     if (esperaAdmin) {
       // Al escanear (o buscar) un producto con el panel abierto, se agrega solo
       const antes = w.eval("cartelesProductos().length");
@@ -270,9 +314,9 @@ async function probar(nombre, hash, esperaAdmin, base) {
     for (const cod of ["9990000000011", "9990000000022"]) {
       w.eval(`renderResultCard("${cod}", { raw: "${cod}", lookup: "${cod}", stripped: false, candidates: ["${cod}"] })`);
       const tarjeta = d.getElementById("result-card").innerHTML;
-      if (!tarjeta.includes("Este producto tiene combo") || !tarjeta.includes("COMBO A + B DE PRUEBA") || !tarjeta.includes("4.400")) falla("La tarjeta del producto " + cod + " no muestra el combo con su precio");
+      if (!tarjeta.includes("Este producto tiene combo") || !tarjeta.includes("COMBO A + B DE PRUEBA") || !tarjeta.includes("4,400.00")) falla("La tarjeta del producto " + cod + " no muestra el combo con su precio");
       const popup = w.eval(`showScanPopup(products.find((p) => p.codigo_barras === "${cod}"), "${cod}", 1000, "${cod}"), document.getElementById("scan-popup-box").innerHTML`);
-      if (!popup.includes("Este producto tiene combo") || !popup.includes("4.400")) falla("La pantalla completa del producto " + cod + " no muestra el combo");
+      if (!popup.includes("Este producto tiene combo") || !popup.includes("4,400.00")) falla("La pantalla completa del producto " + cod + " no muestra el combo");
       w.eval("hideScanPopup()");
     }
     // En la lista de resultados de una búsqueda también se avisa
@@ -787,9 +831,9 @@ async function probar(nombre, hash, esperaAdmin, base) {
       const texto = (bytes) => Buffer.from(bytes).toString("latin1");
       const pdf = texto(w.eval("cartelesPdf(Array(9).fill(cartelDatos(products[1])))"));
       if (!pdf.startsWith("%PDF-1.4") || !/\/Count 2 /.test(pdf) || !pdf.trimEnd().endsWith("%%EOF")) falla("El PDF de carteles está mal armado (9 carteles = 2 hojas)");
-      if (!pdf.includes("(20% OFF)") || !pdf.includes("(4.000,00)")) falla("El PDF de carteles no tiene la etiqueta o el precio");
+      if (!pdf.includes("(20% OFF)") || !pdf.includes("(4,000.00)")) falla("El PDF de carteles no tiene la etiqueta o el precio");
       const pdfG = texto(w.eval('gondolaPdf([{ barras: "7790895640490", interno: "9801", nombre: products[0].nombre, precio: 2500 }], "24/12/2026")'));
-      if (!/\/Count 1 /.test(pdfG) || !pdfG.includes("(2.500)") || !pdfG.includes("(,00)") || !pdfG.includes("\xd1AND\xda")) falla("La etiqueta de góndola no tiene el precio o el nombre con Ñ");
+      if (!/\/Count 1 /.test(pdfG) || !pdfG.includes("(2,500)") || !pdfG.includes("(.00)") || !pdfG.includes("\xd1AND\xda")) falla("La etiqueta de góndola no tiene el precio o el nombre con Ñ");
       if (!/re f/.test(pdfG)) falla("La etiqueta de góndola no tiene las barras");
       // Falta en góndola: con oferta va a carteles, sin oferta a etiquetas
       w.eval("cartelesGuardar([]); gondolaGuardar([])");
@@ -928,7 +972,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
     if (oso?.importe !== 6000 || oso.importeRegular !== 7500 || !oso.oferta) falla("El importe con oferta está mal: " + JSON.stringify(oso));
     w.eval(`(() => { const info = applyScanRule("2008536004705", true); renderResultCard(info.lookup, info); })()`);
     const tarjeta = d.getElementById("result-card").textContent;
-    if (!/Este paquete/.test(tarjeta) || !/1\.189,22/.test(tarjeta) || !/0,470 kg/.test(tarjeta)) falla("La tarjeta no muestra el importe del paquete de la etiqueta");
+    if (!/Este paquete/.test(tarjeta) || !/1,189\.22/.test(tarjeta) || !/0,470 kg/.test(tarjeta)) falla("La tarjeta no muestra el importe del paquete de la etiqueta");
     w.eval(`products = JSON.parse(${JSON.stringify(copia)})`);
   } catch (e) {
     falla("Falló la prueba de las etiquetas de balanza: " + e.message);
@@ -1124,12 +1168,12 @@ async function probar(nombre, hash, esperaAdmin, base) {
   try {
     w.eval(`products.push({ codigo_interno: "9451", codigo_barras: "9990000000451", nombre: "AHORRO DE PRUEBA", precio_regular: 100, en_oferta: true, precio_oferta: 80, concepto: "OFERTA", sector: "SECTOR COMPARTIR" }, { codigo_interno: "9452", codigo_barras: "9990000000452", nombre: "SIN AHORRO DE PRUEBA", precio_regular: 50 }); cuentaActiva = true; cuenta.length = 0; cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000451")); cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000451")); cuentaAgregar(products.find((x) => x.codigo_barras === "9990000000452"))`);
     const ah = d.getElementById("cuenta-ahorro");
-    if (ah.classList.contains("hidden") || !/40,00/.test(ah.textContent)) falla("La cuenta rápida no muestra el ahorro con ofertas (" + ah.textContent + ")");
+    if (ah.classList.contains("hidden") || !/\$ 40\.00/.test(ah.textContent)) falla("La cuenta rápida no muestra el ahorro con ofertas (" + ah.textContent + ")");
     w.eval("cuenta.length = 0; cuentaRender()");
     if (!ah.classList.contains("hidden")) falla("Sin productos, la cuenta no debería mostrar ahorro");
     w.eval("cuentaActiva = false; cuentaRender()");
     const tp = w.eval('textoProducto(products.find((x) => x.codigo_barras === "9990000000451"))');
-    if (!/AHORRO DE PRUEBA/.test(tp) || !/OFERTA: \$\s80,00/.test(tp) || !/regular: \$\s100,00/.test(tp)) falla("El texto para compartir el producto está mal: " + tp);
+    if (!/AHORRO DE PRUEBA/.test(tp) || !/OFERTA: \$\s80\.00/.test(tp) || !/regular: \$\s100\.00/.test(tp)) falla("El texto para compartir el producto está mal: " + tp);
     let abierto = "";
     const openReal = w.open;
     w.open = (u) => { abierto = String(u); return null; };
@@ -1142,7 +1186,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
     }
     w.open = openReal;
     const to = w.eval('textoOfertasDelDia("SECTOR COMPARTIR")');
-    if (!/\*SECTOR COMPARTIR\*/.test(to) || !/• AHORRO DE PRUEBA: \$\s80,00 \(antes \$\s100,00\)/.test(to) || /SIN AHORRO/.test(to)) falla("El texto de las ofertas del día está mal: " + to);
+    if (!/\*SECTOR COMPARTIR\*/.test(to) || !/• AHORRO DE PRUEBA: \$\s80\.00 \(antes \$\s100\.00\)/.test(to) || /SIN AHORRO/.test(to)) falla("El texto de las ofertas del día está mal: " + to);
     w.eval('products = products.filter((x) => !String(x.nombre).includes("DE PRUEBA"))');
   } catch (e) {
     falla("Falló la prueba de ahorro y compartir: " + e.message);
@@ -1725,7 +1769,7 @@ async function probar(nombre, hash, esperaAdmin, base) {
   }
 
   w.close();
-  return navVisible;
+  return true;
 }
 
 (async () => {

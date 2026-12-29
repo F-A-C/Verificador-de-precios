@@ -258,18 +258,24 @@
       if (/DESTA/.test(c)) return "DESTACADO";
       return c.length <= 14 ? c : "OFERTA";
     }
+    /** Los precios largos (como 1,250,000.00) van un poco más chicos para que entren en una línea del cartel. */
+    function claseLargoPrecio(txt) {
+      const n = String(txt).length;
+      return n >= 12 ? " muy-largo" : n >= 9 ? " largo" : "";
+    }
     /** Cartel de combo: los dos (o más) productos, el precio del combo y cuánto se ahorra. */
     function cartelComboBloque(p) {
       const s = getPriceSummary(p);
       const partes = String(p.nombre || "").split("+").map((x) => x.trim()).filter(Boolean);
       const ahorro = s.regular > s.price ? Math.round((s.regular - s.price) * 100) / 100 : 0;
       const num = escapeHtml(formatMoney(s.price).replace(/^\$\s*/, ""));
+      const largo = claseLargoPrecio(num);
       const skus = partesCombo(p.codigo_interno).join("|");
       const lista = ahorro
         ? `<div class="k5"><div><b>PRECIO DE LISTA</b><span>${escapeHtml(formatMoney(s.regular))} C/U</span></div><div><b>AHORRASTE</b><span>${escapeHtml(formatMoney(ahorro))} C/U</span></div></div>`
         : "";
       const validez = p.desde || p.hasta ? `<div class="k6">OFERTA VÁLIDA ${p.desde ? `DESDE ${escapeHtml(p.desde)} ` : ""}${p.hasta ? `HASTA ${escapeHtml(p.hasta)}` : ""}</div>` : "";
-      return `<div class="k kombo"><div class="k1"><div class="off">COMBO</div><div class="marca">${escapeHtml(MARCA_CARTEL)}</div></div><div class="k2 kc"><span>${escapeHtml(partes.join(" + "))}</span></div><div class="k3"><span>SKU ${escapeHtml(skus)}</span><span></span></div><div class="k4"><span class="sig">$</span><span class="num">${num}</span><span class="cu">c/u</span></div>${lista}${validez}</div>`;
+      return `<div class="k kombo"><div class="k1"><div class="off">COMBO</div><div class="marca">${escapeHtml(MARCA_CARTEL)}</div></div><div class="k2 kc"><span>${escapeHtml(partes.join(" + "))}</span></div><div class="k3"><span>SKU ${escapeHtml(skus)}</span><span></span></div><div class="k4"><span class="sig">$</span><span class="num${largo}">${num}</span><span class="cu">c/u</span></div>${lista}${validez}</div>`;
     }
     /** HTML de un cartel de precio (formato de góndola: una tarjeta, 8 por hoja). */
     function cartelBloque(producto, opts) {
@@ -289,7 +295,7 @@
         : "";
       let validez = "";
       if (esOferta && (p.desde || p.hasta)) validez = `<div class="k6">OFERTA VÁLIDA ${p.desde ? `DESDE ${escapeHtml(p.desde)} ` : ""}${p.hasta ? `HASTA ${escapeHtml(p.hasta)}` : ""}</div>`;
-      return `<div class="k"><div class="k1"><div class="off">${escapeHtml(arriba)}</div><div class="marca">${escapeHtml(MARCA_CARTEL)}</div></div><div class="k2">${escapeHtml(p.nombre || "")}</div><div class="k3"><span>SKU ${escapeHtml(String(p.codigo_interno || p.codigo_barras || ""))}</span><span>${escapeHtml(linea)}</span></div><div class="k4"><span class="sig">$</span><span class="num">${num(s.price)}</span><span class="cu">${unidad}</span></div>${lista}${validez}</div>`;
+      return `<div class="k"><div class="k1"><div class="off">${escapeHtml(arriba)}</div><div class="marca">${escapeHtml(MARCA_CARTEL)}</div></div><div class="k2">${escapeHtml(p.nombre || "")}</div><div class="k3"><span>SKU ${escapeHtml(String(p.codigo_interno || p.codigo_barras || ""))}</span><span>${escapeHtml(linea)}</span></div><div class="k4"><span class="sig">$</span><span class="num${claseLargoPrecio(num(s.price))}">${num(s.price)}</span><span class="cu">${unidad}</span></div>${lista}${validez}</div>`;
     }
     // ----- Margen de impresión y hoja de prueba (solo administrador) -----
     const MARGEN_KEY = "verificador_margen_cartel_v1";
@@ -384,7 +390,7 @@
         const n = cartelesAgregarVarios(pend.map((x) => x.p), { regular: true });
         cartelesAbierto = true;
         cartelesRender();
-        document.getElementById("retirar-cuenta").textContent = `${n} carteles de precio regular agregados a la lista${pend.length - n ? ` (${pend.length - n} ya estaban)` : ""}. Se imprimen desde Escáner y Precios.`;
+        document.getElementById("retirar-cuenta").textContent = `${n} carteles de precio regular agregados a la lista${pend.length - n ? ` (${pend.length - n} ya estaban)` : ""}. Se imprimen desde Carteles.`;
       });
     }
     // ----- Ofertas que empiezan pronto y resumen por sector (administrador) -----
@@ -416,7 +422,7 @@
         const n = cartelesAgregarVarios(l.map((x) => x.p));
         cartelesAbierto = true;
         cartelesRender();
-        document.getElementById("empiezan-cuenta").textContent = `${n} carteles agregados a la lista${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se imprimen desde Escáner y Precios.`;
+        document.getElementById("empiezan-cuenta").textContent = `${n} carteles agregados a la lista${l.length - n ? ` (${l.length - n} ya estaban)` : ""}. Se imprimen desde Carteles.`;
       });
     }
     function resumenSectores() {
