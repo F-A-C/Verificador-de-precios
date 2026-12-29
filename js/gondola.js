@@ -422,9 +422,10 @@
       const total = items.reduce((a, x) => a + x.q, 0);
       el("gondola-section").classList.toggle("hidden", !isAdmin);
       el("gondola-cuenta").textContent = `(${total})`;
+      el("btn-gondola-ver").disabled = !total;
       el("btn-gondola-pdf").disabled = !total;
       el("btn-gondola-xlsx").disabled = !total;
-      el("btn-gondola-pdf").textContent = `⬇ PDF (${total} ${total === 1 ? "etiqueta" : "etiquetas"})`;
+      el("btn-gondola-ver").textContent = `👁 Ver e imprimir ${total} ${total === 1 ? "etiqueta" : "etiquetas"}`;
       const box = el("gondola-list");
       box.innerHTML = "";
       items.forEach(({ p, q }) => {
@@ -512,18 +513,7 @@
       return { cols: t.cols, filas: t.filas, porHoja: t.cols * t.filas, cw, ch, gx, gy, mx, my, k };
     }
     function gondolaPdf(etiquetas, fecha) {
-      const g = gondolaGrilla();
-      const paginas = [];
-      for (let i = 0; i < etiquetas.length; i += g.porHoja) {
-        let s = "";
-        etiquetas.slice(i, i + g.porHoja).forEach((e, n) => {
-          const col = n % g.cols;
-          const fila = Math.floor(n / g.cols);
-          s += pdfEtiquetaGondola(e, g.mx + col * (g.cw + g.gx), PDF_H - g.my - fila * (g.ch + g.gy) - g.ch, g.cw, g.ch, fecha, g.k);
-        });
-        paginas.push(s);
-      }
-      return pdfDocumento(paginas);
+      return pdfDocumento(gondolaPaginas(etiquetas, fecha));
     }
     function fechaHoyTexto() {
       const h = new Date();
@@ -532,6 +522,177 @@
     function gondolaDescargarPdf() {
       const etiquetas = gondolaEtiquetas();
       if (etiquetas.length) descargarArchivo(gondolaPdf(etiquetas, fechaHoyTexto()), nombrePdfHoy("etiquetas_gondola"), "application/pdf");
+    }
+
+    // VISTA PREVIA DE LAS ETIQUETAS: se dibujan en pantalla las mismas hojas del PDF (las mismas órdenes de
+    // dibujo), así se ve exactamente lo que va a salir, y desde ahí se imprime o se baja el PDF.
+    let fuentePrecioLista = null;
+    function cargarFuentePrecio() {
+      if (!fuentePrecioLista) {
+        fuentePrecioLista = (async () => {
+          try {
+            const bin = atob(FUENTE_PRECIO);
+            const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+            const f = new FontFace("PrecioEtiqueta", bytes.buffer);
+            await f.load();
+            document.fonts.add(f);
+          } catch {}
+        })();
+      }
+      return fuentePrecioLista;
+    }
+    const FUENTES_PANTALLA = {
+      F1: (s) => `bold ${s}px Arial, Helvetica, sans-serif`,
+      F2: (s) => `bold ${s}px "Courier New", Courier, monospace`,
+      F3: (s) => `italic bold ${s}px Arial, Helvetica, sans-serif`,
+      F4: (s) => `${s}px "Courier New", Courier, monospace`,
+      F5: (s) => `${s}px PrecioEtiqueta, "Courier New", monospace`
+    };
+    /** Dibuja en un canvas las órdenes de una página del PDF (las pocas que usa esta app). */
+    function pdfDibujarPagina(ctx, ops, esc) {
+      ctx.setTransform(esc, 0, 0, -esc, 0, PDF_H * esc);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, PDF_W, PDF_H);
+      ctx.fillStyle = ctx.strokeStyle = "#000";
+      const pila = [];
+      let txt = { f: "F1", s: 10, z: 100, x: 0, y: 0 };
+      const tokens = ops.match(/\((?:\\.|[^\\)])*\)|\/[A-Za-z0-9]+|-?\d*\.?\d+|[A-Za-z*]+/g) || [];
+      const n = (i) => Number(pila[pila.length - i]);
+      const color = () => `rgb(${n(3) * 255}, ${n(2) * 255}, ${n(1) * 255})`;
+      for (const t of tokens) {
+        if (t[0] === "(" || t[0] === "/" || /^-?\d*\.?\d+$/.test(t)) {
+          pila.push(t);
+          continue;
+        }
+        switch (t) {
+          case "q": ctx.save(); break;
+          case "Q": ctx.restore(); break;
+          case "cm": ctx.transform(n(6), n(5), n(4), n(3), n(2), n(1)); break;
+          case "rg": ctx.fillStyle = color(); break;
+          case "RG": ctx.strokeStyle = color(); break;
+          case "w": ctx.lineWidth = n(1); break;
+          case "m": ctx.beginPath(); ctx.moveTo(n(2), n(1)); break;
+          case "l": ctx.lineTo(n(2), n(1)); break;
+          case "re": ctx.beginPath(); ctx.rect(n(4), n(3), n(2), n(1)); break;
+          case "f": ctx.fill(); break;
+          case "S": ctx.stroke(); break;
+          case "BT": txt = { ...txt, x: 0, y: 0, z: 100 }; break;
+          case "Tf": txt.f = pila[pila.length - 2].slice(1); txt.s = n(1); break;
+          case "Tz": txt.z = n(1); break;
+          case "Td": txt.x += n(2); txt.y += n(1); break;
+          case "Tj": {
+            const s = pila[pila.length - 1].slice(1, -1).replace(/\\(.)/g, "$1");
+            ctx.save();
+            ctx.translate(txt.x, txt.y);
+            ctx.scale(1, -1);
+            ctx.font = (FUENTES_PANTALLA[txt.f] || FUENTES_PANTALLA.F1)(txt.s);
+            // Mismo ancho que en el PDF, aunque la letra de la pantalla sea un poco distinta
+            const medida = ctx.measureText(s).width;
+            const ancho = (pdfAncho(s, txt.s, txt.f) * txt.z) / 100;
+            if (medida > 0) ctx.scale(ancho / medida, 1);
+            ctx.fillText(s, 0, 0);
+            ctx.restore();
+            break;
+          }
+        }
+        pila.length = 0;
+      }
+    }
+    function gondolaPaginas(etiquetas, fecha) {
+      const g = gondolaGrilla();
+      const paginas = [];
+      for (let i = 0; i < etiquetas.length; i += g.porHoja) {
+        let s = "";
+        etiquetas.slice(i, i + g.porHoja).forEach((e, n) => {
+          s += pdfEtiquetaGondola(e, g.mx + (n % g.cols) * (g.cw + g.gx), PDF_H - g.my - Math.floor(n / g.cols) * (g.ch + g.gy) - g.ch, g.cw, g.ch, fecha, g.k);
+        });
+        paginas.push(s);
+      }
+      return paginas;
+    }
+    function hojaCanvas(ops, esc) {
+      const c = document.createElement("canvas");
+      c.width = Math.round(PDF_W * esc);
+      c.height = Math.round(PDF_H * esc);
+      pdfDibujarPagina(c.getContext("2d"), ops, esc);
+      return c;
+    }
+    /** Imprime las hojas ya dibujadas (como imágenes de una hoja A4 cada una), sin ventanas emergentes. */
+    function imprimirHojas(paginas) {
+      let area = document.getElementById("print-area");
+      if (!area) {
+        area = document.createElement("div");
+        area.id = "print-area";
+        document.body.appendChild(area);
+      }
+      area.innerHTML = "";
+      paginas.forEach((ops) => {
+        const img = document.createElement("img");
+        img.className = "hoja-img";
+        img.alt = "";
+        img.src = hojaCanvas(ops, 300 / 72).toDataURL("image/png"); // 300 puntos por pulgada: barras nítidas
+        area.append(img);
+      });
+      document.body.classList.add("imprimiendo");
+      const limpiar = () => {
+        document.body.classList.remove("imprimiendo");
+        area.innerHTML = "";
+        window.removeEventListener("afterprint", limpiar);
+      };
+      window.addEventListener("afterprint", limpiar);
+      setTimeout(() => window.print(), 250);
+    }
+    async function gondolaVistaPrevia() {
+      const etiquetas = gondolaEtiquetas();
+      if (!etiquetas.length) return;
+      await cargarFuentePrecio();
+      const fecha = fechaHoyTexto();
+      const paginas = gondolaPaginas(etiquetas, fecha);
+      document.getElementById("gondola-preview")?.remove();
+      const fondo = document.createElement("div");
+      fondo.id = "gondola-preview";
+      fondo.className = "fixed inset-0 z-50 bg-slate-600 flex flex-col";
+      fondo.setAttribute("role", "dialog");
+      fondo.setAttribute("aria-label", "Vista previa de las etiquetas de góndola");
+      const barra = document.createElement("div");
+      barra.className = "flex flex-wrap items-center gap-2 bg-white px-3 py-2 shadow";
+      const titulo = document.createElement("p");
+      titulo.className = "flex-1 min-w-[10rem] text-xs sm:text-sm font-bold text-slate-800";
+      titulo.textContent = `Vista previa · ${etiquetas.length} ${etiquetas.length === 1 ? "etiqueta" : "etiquetas"} · ${paginas.length} ${paginas.length === 1 ? "hoja" : "hojas"} A4`;
+      const boton = (texto, clase, fn) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "px-3 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer " + clase;
+        b.textContent = texto;
+        b.addEventListener("click", fn);
+        return b;
+      };
+      const cerrar = () => {
+        fondo.remove();
+        document.removeEventListener("keydown", tecla);
+      };
+      const tecla = (e) => {
+        if (e.key === "Escape") cerrar();
+      };
+      document.addEventListener("keydown", tecla);
+      barra.append(
+        titulo,
+        boton("🖨 Imprimir", "bg-blue-600 hover:bg-blue-700 text-white", () => imprimirHojas(paginas)),
+        boton("⬇ Bajar PDF", "bg-slate-800 hover:bg-slate-900 text-white", () => descargarArchivo(gondolaPdf(etiquetas, fecha), nombrePdfHoy("etiquetas_gondola"), "application/pdf")),
+        boton("✕ Cerrar", "bg-slate-100 hover:bg-slate-200 text-slate-700", cerrar)
+      );
+      barra.lastChild.dataset.cerrar = "";
+      const hojas = document.createElement("div");
+      hojas.className = "flex-1 overflow-auto p-3 sm:p-6 flex flex-col items-center gap-4";
+      const esc = Math.min(3, Math.max(1.5, (Math.min(window.innerWidth, 900) * (window.devicePixelRatio || 1)) / PDF_W));
+      paginas.forEach((ops, i) => {
+        const c = hojaCanvas(ops, esc);
+        c.className = "w-full max-w-[900px] h-auto bg-white shadow-lg";
+        c.setAttribute("aria-label", `Hoja ${i + 1}`);
+        hojas.append(c);
+      });
+      fondo.append(barra, hojas);
+      document.body.append(fondo);
     }
     function gondolaDescargarExcel() {
       const filas = gondolaItems().map(({ p, q }) => [String(p.codigo_barras || ""), String(p.codigo_interno || ""), p.nombre || "", parseNumOrNull(p.precio_regular) ?? "", q]);

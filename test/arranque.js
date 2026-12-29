@@ -226,6 +226,10 @@ async function probar(nombre, hash, esperaAdmin, base) {
       if (w.eval("gondolaItems().length") !== g0 + 1) falla("\"Agregar igual a góndola\" no lo suma a las etiquetas");
     }
     if (d.getElementById("result-card").innerHTML !== tarjetaAntes) falla("Escanear desde Carteles cambia la tarjeta de Precios");
+    // Vista previa de las etiquetas: el botón existe y las hojas que muestra son las mismas del PDF
+    if (!d.getElementById("btn-gondola-ver")) falla("Falta el botón de vista previa de las etiquetas de góndola");
+    const e22 = Array(22).fill({ barras: "7790895640490", interno: "9801", nombre: "PRUEBA", precio: 2500 });
+    if (w.eval(`gondolaPaginas(${JSON.stringify(e22)}, "29/12/2026").length`) !== 2) falla("La vista previa no arma 2 hojas para 22 etiquetas");
     if (!d.getElementById("btn-cam-carteles") || !d.getElementById("btn-cam-gondola").closest("#gondola-section")) falla("Faltan los botones de escanear en Carteles");
     w.eval("localStorage.removeItem(CARTELES_KEY); localStorage.removeItem(GONDOLA_KEY); cartelesRender(); gondolaRender(); ultimoAgregado = { c: '', t: 0 }");
   } catch (e) {
