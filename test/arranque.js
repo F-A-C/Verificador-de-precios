@@ -237,6 +237,19 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba del ancho de letra del PDF: " + e.message);
   }
 
+  // Etiquetas de góndola de los tres tamaños: entran en la hoja A4 con margen y la etiqueta nunca se agranda
+  try {
+    for (const [t, n] of [["grande", 21], ["mediana", 24], ["chica", 36]]) {
+      const g = w.eval(`gondolaGrilla("${t}")`);
+      if (g.porHoja !== n) falla(`Las etiquetas ${t} no son ${n} por hoja: ${g.porHoja}`);
+      if (g.mx < 10 || g.my < 10) falla(`Las etiquetas ${t} no dejan margen en la hoja: ${g.mx}, ${g.my}`);
+      if (g.k > 1) falla(`La etiqueta ${t} se dibuja más grande que la original`);
+    }
+    if (w.eval("gondolaTamano()") !== "mediana") falla("El tamaño de etiqueta por defecto no es el mediano");
+  } catch (e) {
+    falla("Falló la prueba de los tamaños de etiqueta: " + e.message);
+  }
+
   // Formato de los importes: miles con coma, decimales con punto, siempre 2 decimales (no cambia el valor guardado)
   try {
     const f = w.eval("[1000, 10000, 15999.9, 125000, 1250000.5, 0, 2530.257, -40].map(formatMoney)");
