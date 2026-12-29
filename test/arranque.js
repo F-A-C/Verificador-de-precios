@@ -214,6 +214,16 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba de escanear desde Carteles: " + e.message);
   }
 
+  // PDF: un texto que no entra se angosta y, si ni así entra, se achica la letra (nunca se pasa de su caja)
+  try {
+    const anchoFinal = (txt, s, max) => w.eval(`(() => { const r = pdfTxt(${JSON.stringify(txt)}, 0, 0, ${s}, { max: ${max} }); const m = r.match(/\\/F1 ([\\d.]+) Tf ([\\d.]+) Tz/); return pdfAncho(${JSON.stringify(txt)}, Number(m[1]), "F1") * Number(m[2]) / 100; })()`);
+    const largo = anchoFinal("SUPERCALIFRAGILISTICOESPIALIDOSOEXTRALARGOSINESPACIOSYMAS", 9.5, 120);
+    if (!(largo <= 120.01)) falla("Una palabra muy larga se sale de su caja en el PDF: " + largo);
+    if (Math.abs(anchoFinal("CORTO", 9.5, 120) - w.eval('pdfAncho("CORTO", 9.5, "F1")')) > 0.01) falla("Un texto corto cambia de tamaño en el PDF");
+  } catch (e) {
+    falla("Falló la prueba de textos del PDF: " + e.message);
+  }
+
   // Formato de los importes: miles con coma, decimales con punto, siempre 2 decimales (no cambia el valor guardado)
   try {
     const f = w.eval("[1000, 10000, 15999.9, 125000, 1250000.5, 0, 2530.257, -40].map(formatMoney)");

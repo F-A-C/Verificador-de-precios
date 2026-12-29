@@ -87,6 +87,11 @@
       let z = 100;
       if (o.max && w > o.max) {
         z = Math.max(50, (o.max / w) * 100);
+        // Si ni angostándolo a la mitad entra (una palabra muy larga), también se achica la letra
+        if ((w * z) / 100 > o.max) {
+          s = (s * o.max) / ((w * z) / 100);
+          w = pdfAncho(t, s, f);
+        }
         w = (w * z) / 100;
       }
       let px = x;
@@ -301,8 +306,8 @@
         const [ly, lh] = ys.l;
         const mid = x + cw / 2;
         s += pdfLin(mid, ly, mid, ly + lh, 0.6);
-        s += pdfTxt("PRECIO DE LISTA", x, ly + lh * 0.68, 6.5, { al: "c", max: cw / 2 }) + pdfTxt(formatMoney(d.lista) + " C/U", x, ly + lh * 0.22, 11, { f: "F2", al: "c", max: cw / 2 - 6 });
-        s += pdfTxt("AHORRASTE", mid, ly + lh * 0.68, 6.5, { al: "c", max: cw / 2 }) + pdfTxt(formatMoney(d.ahorro) + " C/U", mid, ly + lh * 0.22, 11, { f: "F2", al: "c", max: cw / 2 - 6 });
+        s += pdfTxt("PRECIO DE LISTA", x, ly + lh * 0.68, 6.5, { al: "c", max: cw / 2 }) + pdfTxt(formatMoney(d.lista) + " C/U", x + 3, ly + lh * 0.22, 11, { f: "F2", al: "c", max: cw / 2 - 6 });
+        s += pdfTxt("AHORRASTE", mid, ly + lh * 0.68, 6.5, { al: "c", max: cw / 2 }) + pdfTxt(formatMoney(d.ahorro) + " C/U", mid + 3, ly + lh * 0.22, 11, { f: "F2", al: "c", max: cw / 2 - 6 });
       }
       if (d.validez) {
         const [vy, vh] = ys.v;
