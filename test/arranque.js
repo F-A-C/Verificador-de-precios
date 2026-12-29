@@ -239,13 +239,19 @@ async function probar(nombre, hash, esperaAdmin, base) {
 
   // Etiquetas de góndola de los tres tamaños: entran en la hoja A4 con margen y la etiqueta nunca se agranda
   try {
-    for (const [t, n] of [["grande", 21], ["mediana", 24], ["chica", 36]]) {
+    for (const [t, n] of [["sistema", 21], ["grande", 21], ["chica", 36]]) {
       const g = w.eval(`gondolaGrilla("${t}")`);
       if (g.porHoja !== n) falla(`Las etiquetas ${t} no son ${n} por hoja: ${g.porHoja}`);
       if (g.mx < 10 || g.my < 10) falla(`Las etiquetas ${t} no dejan margen en la hoja: ${g.mx}, ${g.my}`);
       if (g.k > 1) falla(`La etiqueta ${t} se dibuja más grande que la original`);
     }
-    if (w.eval("gondolaTamano()") !== "mediana") falla("El tamaño de etiqueta por defecto no es el mediano");
+    if (w.eval("gondolaTamano()") !== "sistema") falla("El tamaño de etiqueta por defecto no es el del sistema");
+    // Igual que la hoja del sistema: recuadro de 59.8 × 34.6 mm (el borde va 1 punto achicado hacia adentro), 10.1 mm arriba
+    const gs = w.eval('gondolaGrilla("sistema")');
+    const mm = (v) => Math.round((v * 25.4) / 72 * 10) / 10;
+    const b = 2 * gs.k;
+    if (mm(gs.cw - b) !== 59.8 || mm(gs.ch - b) !== 34.6 || mm(gs.my + gs.k) !== 10.1) falla(`La etiqueta del sistema no mide 59.8 × 34.6 mm con 10.1 mm arriba: ${mm(gs.cw - b)} × ${mm(gs.ch - b)}, ${mm(gs.my + gs.k)}`);
+    if (gs.my + 7 * gs.ch + 6 * gs.gy > 841.89 - 20) falla("Las 7 filas de etiquetas del sistema no entran en la hoja");
   } catch (e) {
     falla("Falló la prueba de los tamaños de etiqueta: " + e.message);
   }

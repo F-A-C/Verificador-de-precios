@@ -8,7 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
-      { v: 72, t: "Etiquetas de góndola más chicas", items: [], admin: ["Ahora elegís el tamaño de la etiqueta de góndola: Grande (21 por hoja), Mediana (24 por hoja, la nueva por defecto) o Chica (36 por hoja). El diseño es el mismo, solo más chico."] },
+      { v: 72, t: "Etiquetas de góndola del tamaño del sistema", items: [], admin: ["Las etiquetas de góndola salen por defecto del mismo tamaño que las del sistema: 60 × 34.6 mm, 21 por hoja.", "Si querés, elegís otro tamaño: Grande (la de antes, 21 por hoja) o Chica (36 por hoja). El diseño es el mismo."] },
       { v: 71, t: "Etiquetas de góndola más prolijas", items: [], admin: ["En el PDF de etiquetas de góndola los nombres ya no se salen del cuadro en ningún celular: si no entran en un renglón, van en dos.", "Las etiquetas tienen un poco de espacio entre ellas para recortarlas cómodas. Siguen siendo 21 por hoja."] },
       { v: 70, t: "Textos de los PDF siempre dentro del cuadro", items: [], admin: ["En los PDF de carteles y de etiquetas de góndola, los nombres y precios muy largos se achican para quedar dentro de su cuadro, con un poco de aire en los bordes."] },
       { v: 69, t: "Escanear desde Carteles", items: [], admin: ["En Carteles hay dos botones de cámara: \"📷 Escanear para cartelería\" suma lo que escaneás a la lista de carteles, y \"📷 Escanear para góndola\" lo suma a las etiquetas de góndola. Cada uno va a su lista y no cambia lo que ves en Precios."] },

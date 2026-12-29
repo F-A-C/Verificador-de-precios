@@ -480,30 +480,41 @@
       s += b.ops + pdfTxt(b.texto, bx, y + 3, 5.5, { f: "F4", al: "c", max: bw });
       return s;
     }
-    // Tamaños de la etiqueta: grande (la de siempre, 21 por hoja), mediana (58 × 34 mm, 24 por hoja) y chica (48 × 30 mm, 36 por hoja)
+    // Tamaños de la etiqueta. "sistema" copia la hoja del sistema de la empresa: 60 × 34.6 mm, 21 por hoja,
+    // 3 mm entre etiquetas y 10 mm de margen arriba. Grande es la de antes y chica entra 36 por hoja.
     const GONDOLA_TAM_KEY = "verificador_tamano_etiqueta_v1";
     const MM = 72 / 25.4;
     const GONDOLA_TAMANOS = {
-      grande: { cols: 3, filas: 7, cw: null, ch: null, nombre: "Grande (65 × 39 mm, 21 por hoja)" },
-      mediana: { cols: 3, filas: 8, cw: 58 * MM, ch: 34 * MM, nombre: "Mediana (58 × 34 mm, 24 por hoja)" },
-      chica: { cols: 4, filas: 9, cw: 48 * MM, ch: 30 * MM, nombre: "Chica (48 × 30 mm, 36 por hoja)" }
+      // caja: medida del recuadro que se ve; paso: de una etiqueta a la siguiente; arriba: hasta el recuadro de la primera fila
+      sistema: { cols: 3, filas: 7, caja: [59.8 * MM, 34.6 * MM], paso: [62.9 * MM, 37.85 * MM], arriba: 10.1 * MM },
+      grande: { cols: 3, filas: 7, cw: null, ch: null },
+      chica: { cols: 4, filas: 9, cw: 48 * MM, ch: 30 * MM }
     };
     function gondolaTamano() {
       const t = lsGet(GONDOLA_TAM_KEY);
-      return GONDOLA_TAMANOS[t] ? t : "mediana";
+      return GONDOLA_TAMANOS[t] ? t : "sistema";
     }
     /** Medidas de la hoja de etiquetas: columnas, filas, tamaño de cada una, márgenes y escala del dibujo. */
     function gondolaGrilla(tam = gondolaTamano()) {
       const G = 6; // espacio entre etiquetas (unos 2 mm), para recortarlas cómodas
       const M = 14;
-      const t = GONDOLA_TAMANOS[tam] || GONDOLA_TAMANOS.mediana;
+      const t = GONDOLA_TAMANOS[tam] || GONDOLA_TAMANOS.sistema;
       const chGrande = (PDF_H - 2 * M - 6 * G) / 7;
-      const cw = t.cw || (PDF_W - 2 * M - 2 * G) / 3;
-      const ch = t.ch || chGrande;
-      // Centrada en la hoja
-      const mx = (PDF_W - t.cols * cw - (t.cols - 1) * G) / 2;
-      const my = (PDF_H - t.filas * ch - (t.filas - 1) * G) / 2;
-      return { cols: t.cols, filas: t.filas, porHoja: t.cols * t.filas, cw, ch, G, mx, my, k: Math.min(1, ch / chGrande) };
+      let cw = t.cw || (PDF_W - 2 * M - 2 * G) / 3;
+      let ch = t.ch || chGrande;
+      let gx = G;
+      let gy = G;
+      if (t.caja) {
+        // El recuadro se dibuja 1 punto (achicado) hacia adentro: se agranda la celda para que se vea justo de la medida
+        ch = t.caja[1] / (1 - 2 / chGrande);
+        cw = t.caja[0] + (2 * ch) / chGrande;
+        gx = t.paso[0] - cw;
+        gy = t.paso[1] - ch;
+      }
+      // Centrada a lo ancho; de alto, centrada o con el margen de arriba que tenga el tamaño
+      const mx = (PDF_W - t.cols * cw - (t.cols - 1) * gx) / 2;
+      const my = t.arriba ? t.arriba - ch / chGrande : (PDF_H - t.filas * ch - (t.filas - 1) * gy) / 2;
+      return { cols: t.cols, filas: t.filas, porHoja: t.cols * t.filas, cw, ch, gx, gy, mx, my, k: Math.min(1, ch / chGrande) };
     }
     function gondolaPdf(etiquetas, fecha, tam) {
       const g = gondolaGrilla(tam);
@@ -513,7 +524,7 @@
         etiquetas.slice(i, i + g.porHoja).forEach((e, n) => {
           const col = n % g.cols;
           const fila = Math.floor(n / g.cols);
-          s += pdfEtiquetaGondola(e, g.mx + col * (g.cw + g.G), PDF_H - g.my - fila * (g.ch + g.G) - g.ch, g.cw, g.ch, fecha, g.k);
+          s += pdfEtiquetaGondola(e, g.mx + col * (g.cw + g.gx), PDF_H - g.my - fila * (g.ch + g.gy) - g.ch, g.cw, g.ch, fecha, g.k);
         });
         paginas.push(s);
       }
