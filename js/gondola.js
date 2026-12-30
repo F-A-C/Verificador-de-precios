@@ -422,6 +422,7 @@
       const total = items.reduce((a, x) => a + x.q, 0);
       el("gondola-section").classList.toggle("hidden", !isAdmin);
       el("gondola-cuenta").textContent = `(${total})`;
+      if (!total) gondolaImpresasOcultar();
       el("btn-gondola-ver").disabled = !total;
       el("btn-gondola-pdf").disabled = !total;
       el("btn-gondola-xlsx").disabled = !total;
@@ -521,7 +522,19 @@
     }
     function gondolaDescargarPdf() {
       const etiquetas = gondolaEtiquetas();
-      if (etiquetas.length) descargarArchivo(gondolaPdf(etiquetas, fechaHoyTexto()), nombrePdfHoy("etiquetas_gondola"), "application/pdf");
+      if (!etiquetas.length) return;
+      descargarArchivo(gondolaPdf(etiquetas, fechaHoyTexto()), nombrePdfHoy("etiquetas_gondola"), "application/pdf");
+      gondolaPreguntarVaciar();
+    }
+    /** Después de imprimir o bajar el PDF: pregunta si ya se imprimieron, para vaciar la lista y no repetirlas. */
+    function gondolaPreguntarVaciar() {
+      const box = document.getElementById("gondola-impresas");
+      if (!box || !gondolaItems().length) return;
+      box.classList.remove("hidden");
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    function gondolaImpresasOcultar() {
+      document.getElementById("gondola-impresas")?.classList.add("hidden");
     }
 
     // VISTA PREVIA DE LAS ETIQUETAS: se dibujan en pantalla las mismas hojas del PDF (las mismas órdenes de
@@ -618,7 +631,7 @@
       return c;
     }
     /** Imprime las hojas ya dibujadas (como imágenes de una hoja A4 cada una), sin ventanas emergentes. */
-    function imprimirHojas(paginas) {
+    function imprimirHojas(paginas, alTerminar) {
       let area = document.getElementById("print-area");
       if (!area) {
         area = document.createElement("div");
@@ -638,6 +651,7 @@
         document.body.classList.remove("imprimiendo");
         area.innerHTML = "";
         window.removeEventListener("afterprint", limpiar);
+        if (alTerminar) alTerminar();
       };
       window.addEventListener("afterprint", limpiar);
       setTimeout(() => window.print(), 250);
@@ -667,18 +681,39 @@
         b.addEventListener("click", fn);
         return b;
       };
-      const cerrar = () => {
+      // El botón "atrás" del celular cierra la vista previa (y no sale de la pantalla de la app)
+      let conHistoria = false;
+      try {
+        history.pushState({ vistaPrevia: 1 }, "");
+        conHistoria = true;
+      } catch {}
+      const quitar = () => {
         fondo.remove();
         document.removeEventListener("keydown", tecla);
+        window.removeEventListener("popstate", quitar);
+      };
+      const cerrar = () => {
+        if (conHistoria && history.state && history.state.vistaPrevia) history.back(); // dispara popstate → quitar
+        else quitar();
       };
       const tecla = (e) => {
         if (e.key === "Escape") cerrar();
       };
       document.addEventListener("keydown", tecla);
+      window.addEventListener("popstate", quitar);
       barra.append(
         titulo,
-        boton("🖨 Imprimir", "bg-blue-600 hover:bg-blue-700 text-white", () => imprimirHojas(paginas)),
-        boton("⬇ Bajar PDF", "bg-slate-800 hover:bg-slate-900 text-white", () => descargarArchivo(gondolaPdf(etiquetas, fecha), nombrePdfHoy("etiquetas_gondola"), "application/pdf")),
+        boton("🖨 Imprimir", "bg-blue-600 hover:bg-blue-700 text-white", () =>
+          imprimirHojas(paginas, () => {
+            cerrar();
+            gondolaPreguntarVaciar();
+          })
+        ),
+        boton("⬇ Bajar PDF", "bg-slate-800 hover:bg-slate-900 text-white", () => {
+          descargarArchivo(gondolaPdf(etiquetas, fecha), nombrePdfHoy("etiquetas_gondola"), "application/pdf");
+          cerrar();
+          gondolaPreguntarVaciar();
+        }),
         boton("✕ Cerrar", "bg-slate-100 hover:bg-slate-200 text-slate-700", cerrar)
       );
       barra.lastChild.dataset.cerrar = "";

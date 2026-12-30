@@ -228,6 +228,14 @@ async function probar(nombre, hash, esperaAdmin, base) {
     if (d.getElementById("result-card").innerHTML !== tarjetaAntes) falla("Escanear desde Carteles cambia la tarjeta de Precios");
     // Vista previa de las etiquetas: el botón existe y las hojas que muestra son las mismas del PDF
     if (!d.getElementById("btn-gondola-ver")) falla("Falta el botón de vista previa de las etiquetas de góndola");
+    // Después de bajar el PDF pregunta si ya se imprimieron; "Sí, vaciar" vacía la lista
+    w.eval("descargarArchivo = () => {}");
+    if (w.eval("gondolaItems().length")) {
+      d.getElementById("btn-gondola-pdf").click();
+      if (d.getElementById("gondola-impresas").classList.contains("hidden")) falla("Después de bajar el PDF de etiquetas no pregunta si ya se imprimieron");
+      d.getElementById("btn-gondola-impresas-vaciar").click();
+      if (w.eval("gondolaItems().length") !== 0 || !d.getElementById("gondola-impresas").classList.contains("hidden")) falla("\"Sí, vaciar la lista\" no vacía las etiquetas");
+    } else falla("No hay etiquetas para probar la pregunta de vaciar");
     const e22 = Array(22).fill({ barras: "7790895640490", interno: "9801", nombre: "PRUEBA", precio: 2500 });
     if (w.eval(`gondolaPaginas(${JSON.stringify(e22)}, "29/12/2026").length`) !== 2) falla("La vista previa no arma 2 hojas para 22 etiquetas");
     if (!d.getElementById("btn-cam-carteles") || !d.getElementById("btn-cam-gondola").closest("#gondola-section")) falla("Faltan los botones de escanear en Carteles");
