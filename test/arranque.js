@@ -188,6 +188,21 @@ async function probar(nombre, hash, esperaAdmin, base) {
     falla("Falló la prueba de la navegación: " + e.message);
   }
 
+  // Pausa de la cámara: 3 s después de cada lectura y el mismo producto no se repite mientras se lo apunta
+  try {
+    w.eval("lastScanCode = ''; lastScanTime = 0; pausaEscaneoHasta = 0");
+    const ok = (c, t) => w.eval(`escaneoAceptado("${c}", ${t})`);
+    if (!ok("111", 1000)) falla("La primera lectura no se toma");
+    if (ok("222", 2500)) falla("Se lee otro código antes de los 3 segundos");
+    if (!ok("222", 4100)) falla("Pasados 3 segundos no se lee otro código");
+    // Sigue apuntando al 222 (lecturas cada medio segundo): no se repite
+    for (let t = 4600; t <= 9100; t += 500) if (ok("222", t)) falla("Se repite el mismo producto mientras se lo sigue apuntando: " + t);
+    if (!ok("222", 12200)) falla("El mismo producto, sacado y vuelto a apuntar, no se lee");
+    w.eval("lastScanCode = ''; lastScanTime = 0; pausaEscaneoHasta = 0");
+  } catch (e) {
+    falla("Falló la prueba de la pausa de la cámara: " + e.message);
+  }
+
   // Escanear desde Carteles: lo leído va a la lista de carteles o a la de etiquetas de góndola, no a la tarjeta de Precios
   if (esperaAdmin) try {
     w.eval("localStorage.removeItem(CARTELES_KEY); localStorage.removeItem(GONDOLA_KEY); cartelesRender(); gondolaRender()");

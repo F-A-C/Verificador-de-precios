@@ -318,6 +318,10 @@
     let isScanning = false;
     let lastScanCode = "";
     let lastScanTime = 0;
+    // Después de cada lectura la cámara espera 3 segundos antes de leer otro código; y si se sigue apuntando
+    // al mismo producto, no lo vuelve a tomar hasta que se lo saque de la cámara 3 segundos
+    const PAUSA_ESCANEO_MS = 3000;
+    let pausaEscaneoHasta = 0;
 
     const tabScanner = document.getElementById("tab-scanner");
     const tabAdmin = document.getElementById("tab-admin");

@@ -575,6 +575,24 @@
       })
     );
 
+    /** ¿Se toma esta lectura? Pausa de 3 s después de cada una y el mismo producto no se repite mientras se lo sigue apuntando. */
+    function escaneoAceptado(codigo, now) {
+      const mismo = codigo === lastScanCode;
+      if (now < pausaEscaneoHasta) {
+        if (mismo) lastScanTime = now;
+        return false;
+      }
+      // Al contar (cuenta o inventario) el mismo producto sí se repite, pero recién pasada la pausa
+      const contando = cuentaActiva || inventarioActivo;
+      if (mismo && !contando && now - lastScanTime < PAUSA_ESCANEO_MS) {
+        lastScanTime = now;
+        return false;
+      }
+      lastScanCode = codigo;
+      lastScanTime = now;
+      pausaEscaneoHasta = now + PAUSA_ESCANEO_MS;
+      return true;
+    }
     async function startCamera(modo = "precios") {
       if (isScanning) return;
       modoEscaneo = typeof modo === "string" ? modo : "precios";
@@ -607,9 +625,7 @@
           { fps: 15, qrbox: zonaDeLectura },
           (decodedText) => {
             const now = Date.now();
-            if (decodedText === lastScanCode && now - lastScanTime < 1500) return;
-            lastScanCode = decodedText;
-            lastScanTime = now;
+            if (!escaneoAceptado(decodedText, now)) return;
 
             const info = applyScanRule(decodedText, true);
             if (modoEscaneo !== "precios") return agregarEscaneado(modoEscaneo, info);

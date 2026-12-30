@@ -8,6 +8,7 @@
     // ----- Aviso de versión nueva: si hay una versión más nueva publicada, se ofrece actualizar -----
     /** Novedades por versión (la más nueva primero). Al publicar un cambio, sumar una entrada acá. */
     const NOVEDADES = [
+      { v: 76, t: "La cámara no repite el mismo producto", items: ["Después de leer un código, la cámara espera 3 segundos antes de leer otro. Y si seguís apuntando al mismo producto, no lo vuelve a tomar."], admin: [] },
       { v: 75, t: "Vista previa de las etiquetas de góndola", items: [], admin: ["Nuevo botón \"Ver e imprimir\" en Etiquetas de góndola: muestra las hojas tal cual van a salir, y desde ahí imprimís o bajás el PDF. El botón \"atrás\" del celular la cierra.", "Después de imprimir o bajar el PDF, te pregunta si ya imprimiste las etiquetas, para vaciar la lista con un toque y no repetirlas."] },
       { v: 74, t: "Aviso de oferta al escanear para góndola", items: [], admin: ["Si escaneás para góndola un producto que está en oferta, te avisa que está en oferta y te sugiere hacerle un cartel de oferta. Con un toque lo pasás a carteles, o lo agregás igual a góndola."] },
       { v: 73, t: "Etiquetas de góndola como las del sistema", items: [], admin: ["El precio de las etiquetas de góndola sale con la misma letra que las etiquetas del sistema.", "Las etiquetas van con 1 mm de espacio entre ellas, siempre del tamaño de las del sistema (ya no hay que elegir el tamaño)."] },
